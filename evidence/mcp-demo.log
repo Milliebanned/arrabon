@@ -1,0 +1,61 @@
+bond-mcp: ready on stdio (Stellar testnet, test funds only)
+tools: get_repo_rule, post_bond, check_bond
+
+== get_repo_rule
+{
+  "ok": true,
+  "repo": "milliebanned/submission-bond-sandbox",
+  "maintainer": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
+  "token": "CAWV2WTAVUXHHDIZOVSDHRZWGKVYHBMTKIJRTZKUKVA5FBARVKXYPJPK",
+  "minAmount": "100000000",
+  "minAmountFormatted": "10.0000000",
+  "timeoutSecs": "259200",
+  "active": true,
+  "note": "Amounts are in test tokens (7 decimals). The bond is refunded if the maintainer accepts or does not decide before the window ends; it goes to the maintainer only if they judge the submission spam."
+}
+
+== post_bond
+{
+  "ok": true,
+  "marker": "Bond-Nonce: 679e7322a8a2f1f34aca2ba9bf31f1b2",
+  "instruction": "Add this exact line to the body of the issue or pull request authored by GitHub user \"demo-mcp-agent\": Bond-Nonce: 679e7322a8a2f1f34aca2ba9bf31f1b2",
+  "nonce": "679e7322a8a2f1f34aca2ba9bf31f1b2",
+  "bond_id": "edbd9652dc2c214891856f74a6ac2582dd7c4113b74e5138dc5609be38dad139",
+  "amount": "10.0000000",
+  "amount_units": "100000000",
+  "payer": "GANQYKV5GF37BF3ZMTXMVZRPHLN6Y6IIE5DTJSVDPYWXGAFHCBMDKXQD",
+  "maintainer": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
+  "token": "CAWV2WTAVUXHHDIZOVSDHRZWGKVYHBMTKIJRTZKUKVA5FBARVKXYPJPK",
+  "max_lockup_secs": "259200",
+  "transaction_hash": "ac9ec20345cc29c03d1feaf93e7b2686a3cddfdb337068f2bf1f327cc3688ee1",
+  "explorer_url": "https://stellar.expert/explorer/testnet/tx/ac9ec20345cc29c03d1feaf93e7b2686a3cddfdb337068f2bf1f327cc3688ee1"
+}
+
+== check_bond
+{
+  "ok": true,
+  "bond_id": "edbd9652dc2c214891856f74a6ac2582dd7c4113b74e5138dc5609be38dad139",
+  "found": true,
+  "valid": true,
+  "label": "bond:posted",
+  "problems": [],
+  "bond": {
+    "repo": "milliebanned/submission-bond-sandbox",
+    "payer": "GANQYKV5GF37BF3ZMTXMVZRPHLN6Y6IIE5DTJSVDPYWXGAFHCBMDKXQD",
+    "maintainer": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
+    "token": "CAWV2WTAVUXHHDIZOVSDHRZWGKVYHBMTKIJRTZKUKVA5FBARVKXYPJPK",
+    "amount": "100000000",
+    "amountFormatted": "10.0000000",
+    "createdAt": "1797964102",
+    "deadline": "1798223302",
+    "deadlineIso": "2026-12-25T18:28:22.000Z",
+    "status": "Open"
+  }
+}
+
+== post_bond above the spending cap (must be refused) (error result)
+{
+  "ok": false,
+  "error": "AmountCapError",
+  "message": "Refusing to post 500.0000000: it exceeds the spending cap of 15.0000000 (set BOND_MAX_AMOUNT to change the cap)."
+}

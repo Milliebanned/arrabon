@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "network": "testnet",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "contract": "CCLE24GV4Z5INZZJKHCB5LDXOQBDU7SW5PX33QQU65UERHKJD23OIOOE",
+  "repo": "milliebanned/submission-bond-sandbox",
+  "maintainer": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
+  "token": "CAWV2WTAVUXHHDIZOVSDHRZWGKVYHBMTKIJRTZKUKVA5FBARVKXYPJPK",
+  "trusted": [],
+  "trustedAssociations": ["OWNER", "MEMBER", "COLLABORATOR"],
+  "graceHours": 24
+}

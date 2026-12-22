@@ -1,0 +1,110 @@
+{
+  "network": "testnet",
+  "passphrase": "Test SDF Network ; September 2015",
+  "contract": "CCLE24GV4Z5INZZJKHCB5LDXOQBDU7SW5PX33QQU65UERHKJD23OIOOE",
+  "wasmHash": "5ff36b64c1f8e6c2e2ae834d7af01a666bdb84a150cf1954de16390892211b79",
+  "testToken": {
+    "code": "BOND",
+    "issuer": "GAWLFEBJTH6QTWZ36GJWFHFAHGMXQDIHJDRGPIFUABLTKIPD4GDM6QME",
+    "contract": "CAWV2WTAVUXHHDIZOVSDHRZWGKVYHBMTKIJRTZKUKVA5FBARVKXYPJPK",
+    "note": "A test asset issued for this project. It is not USDC and has no value."
+  },
+  "accounts": {
+    "maintainer": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
+    "payer": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+    "agent": "GANQYKV5GF37BF3ZMTXMVZRPHLN6Y6IIE5DTJSVDPYWXGAFHCBMDKXQD",
+    "deployer": "GDU6ULUKZ3RWRZDVMVWSCJWO2XQKLXMRPMOYOCB7TKS4SHJKFXBHVFTE"
+  },
+  "repos": [
+    {
+      "repo": "milliebanned/submission-bond-sandbox",
+      "maintainer": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
+      "minAmountUnits": "100000000",
+      "timeoutSecs": 259200
+    },
+    {
+      "repo": "milliebanned/submission-bond-fastdemo",
+      "maintainer": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
+      "minAmountUnits": "100000000",
+      "timeoutSecs": 60
+    }
+  ],
+  "transactions": [
+    {
+      "id": "deploy-contract",
+      "hash": "af8ee6b293801bb558e3bc0029db8424e0a5138b9df2d01b101c942fff009560",
+      "what": "Deploy the bond contract"
+    },
+    {
+      "id": "register-sandbox",
+      "hash": "0ff40017011f269334c019cf1136bdef1d8edef1991df4888f97135a4aa6b841",
+      "what": "register_repo for the sandbox repo (3 day window)"
+    },
+    {
+      "id": "register-fastdemo",
+      "hash": "e0f38f0291846d0f72b92dcc07b834e11682196464943996f923dcec331d43c2",
+      "what": "register_repo for the fast demo repo (60 second window)"
+    },
+    {
+      "id": "accept-post",
+      "hash": "cef4be602225207b445d6d6ea33f5257acd2e165619710f18e13dfb64e1e1e36",
+      "what": "post_bond, 10 BOND from payer",
+      "bondId": "0b65f860e17b71fcf8d524849e15f82ccb11e5a18cf3f081fc34aa53b65f507c"
+    },
+    {
+      "id": "accept",
+      "hash": "39faf1ebe443b7f2de79df986ab90e1a9d325ee26fc3f8ad76121cf76e18a053",
+      "what": "accept: maintainer refunds the payer",
+      "bondId": "0b65f860e17b71fcf8d524849e15f82ccb11e5a18cf3f081fc34aa53b65f507c"
+    },
+    {
+      "id": "slash-post",
+      "hash": "756bdfa955e5ad267e2a92934a60bd5a923c10b47430ad6b9a05ad7979fa29c6",
+      "what": "post_bond, 10 BOND from agent",
+      "bondId": "26c0b938fbd00e12636bf1a94695b068c24ecf87c84f7a94fb7ec434f6cb02b1"
+    },
+    {
+      "id": "slash",
+      "hash": "2baea8bb49d99ff148eb963b360472030637a6092b3188a32a2d9041940cd53f",
+      "what": "slash: maintainer takes the deposit",
+      "bondId": "26c0b938fbd00e12636bf1a94695b068c24ecf87c84f7a94fb7ec434f6cb02b1"
+    },
+    {
+      "id": "timeout-post",
+      "hash": "a7ea39ef4ed9440114c995b98b64507723845f8e6764a10e11d57882ebaf5bbb",
+      "what": "post_bond, 10 BOND from payer, 60 second window",
+      "bondId": "6a596fd8f20e53ba93f0b82c1f127f7d4789e330d4da5834253791ec58d5321b"
+    },
+    {
+      "id": "timeout-claim",
+      "hash": "af83443be14c673600da960f604ec37708a55bba71ed3efe06e8f62738afe4fc",
+      "what": "claim_timeout by a third party after the deadline: payer refunded",
+      "bondId": "6a596fd8f20e53ba93f0b82c1f127f7d4789e330d4da5834253791ec58d5321b"
+    },
+    {
+      "id": "mcp-agent-post",
+      "hash": "ac9ec20345cc29c03d1feaf93e7b2686a3cddfdb337068f2bf1f327cc3688ee1",
+      "what": "post_bond made by an AI agent through the bond-mcp server (see evidence/mcp-demo.log)",
+      "bondId": "edbd9652dc2c214891856f74a6ac2582dd7c4113b74e5138dc5609be38dad139"
+    },
+    {
+      "id": "mcp-agent-accept",
+      "hash": "d693a3bf9e9d32cbbc097703f4d1c245fa28a42a86aed689e71158ae036383de",
+      "what": "accept: maintainer refunds the agent",
+      "bondId": "edbd9652dc2c214891856f74a6ac2582dd7c4113b74e5138dc5609be38dad139"
+    }
+  ],
+  "superseded": [
+    {
+      "contract": "CDLZCS3WSUE72E7SX3UEW74JMS7A5DZKKFEW3FIABK3EOHHGPDVFNJLW",
+      "why": "First build. Extended the contract instance on every call, which cost thousands of XLM of rent on testnet. Replaced; never used for a bond."
+    },
+    {
+      "contract": "CCKIS6HRY3UEN6LI7DVLXO3GKETBKKVJIYYRX4OCX5GQBK6D3TXS57DG",
+      "why": "Second build. Extended each entry by a flat 60 days, about 160 XLM per registration on testnet. Replaced; never used for a bond."
+    }
+  ],
+  "minimumBondBalances": {
+    "maintainer": "10.0000000"
+  }
+}
