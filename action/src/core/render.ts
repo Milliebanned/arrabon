@@ -76,16 +76,17 @@ function howTo(c: RenderContext): string {
   else lines.push('With the command line (Node 22+, git):');
   const funding =
     config.token === TESTNET_XLM
-      ? 'It needs testnet XLM for the deposit and fees, which is free: open `https://friendbot.stellar.org/?addr=` followed by the account address (`G...`).'
-      : `It needs testnet XLM for fees and the deposit token \`${config.token}\`. If you cannot get that token, say so in a comment here and a maintainer can decide.`;
+      ? 'It also gets free testnet XLM from Stellar\'s faucet (Friendbot), which covers the deposit and fees.'
+      : `It also gets free testnet XLM for fees. You need the deposit token as well: \`${config.token}\`. If you cannot get that token, say so in a comment here and a maintainer can decide.`;
   lines.push(
     '',
     '```sh',
     `git clone ${PROJECT_URL} && cd submission-bond/client && npm ci && npm run build`,
-    `node dist/cli.js post --contract ${config.contract} --repo ${config.repo} --maintainer ${config.maintainer} --login ${submission.author.login} --key-file ./testnet.key`,
+    'node dist/cli.js setup',
+    `node dist/cli.js post --repo ${config.repo} --login ${submission.author.login}`,
     '```',
     '',
-    `\`testnet.key\` holds the secret key of a Stellar **testnet** account used only for this. ${funding} Never paste a secret key on GitHub.`,
+    `\`setup\` creates a new Stellar **testnet** key on your computer. ${funding} Never paste a secret key on GitHub.`,
     '',
     `You get one line back, \`Bond-Nonce: ...\`. Edit the **description** of this ${kindOf(c)} (not a comment) and add it on a line of its own.`,
   );

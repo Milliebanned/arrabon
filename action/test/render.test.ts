@@ -35,13 +35,14 @@ test('H6 the first comment gives a stranger everything needed', () => {
   assert.match(b, /\*\*1 testnet tokens\*\*/);
   assert.match(b, /You get it back/);
   assert.match(b, /If nobody decides within 1 day/);
-  assert.ok(b.includes(`node dist/cli.js post --contract ${CONTRACT} --repo acme/widgets --maintainer ${MAINTAINER} --login Octocat --key-file ./testnet.key`));
+  assert.ok(b.includes('node dist/cli.js setup\nnode dist/cli.js post --repo acme/widgets --login Octocat\n'));
+  assert.ok(!b.includes('--contract'), 'nobody is told to trust a contract named by a repo file');
   assert.ok(b.includes(PROJECT_URL));
   assert.doesNotMatch(b, /BOND_SECRET_KEY|export /);
   assert.match(b, /description\*\* of this issue \(not a comment\)/);
   assert.match(b, /closed automatically after \*\*2026-03-11 12:00 UTC\*\*/);
   assert.ok(b.includes(TOKEN));
-  assert.doesNotMatch(b, /Start here|friendbot|faucet/i, 'nothing is promised that is not configured');
+  assert.doesNotMatch(b, /Start here|faucet/i, 'nothing is promised that is not configured');
 });
 
 test('H6 helpUrl comes before the command line when configured', () => {
@@ -53,7 +54,7 @@ test('H6 native XLM is named and its free source given', () => {
   assert.equal(TESTNET_XLM, Asset.native().contractId('Test SDF Network ; September 2015'));
   const b = bodyOf({ ...unbonded, config: okConfig({ token: TESTNET_XLM }), repoLookup: { kind: 'ok', value: repoInfo({ token: TESTNET_XLM }) } });
   assert.match(b, /\*\*1 testnet XLM\*\*/);
-  assert.match(b, /friendbot\.stellar\.org/);
+  assert.match(b, /free testnet XLM from Stellar's faucet/);
 });
 
 test('slash_to: the comments name where a lost deposit goes, and never claim it without the field', () => {
