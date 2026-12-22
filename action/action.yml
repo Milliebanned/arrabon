@@ -1,0 +1,43 @@
+name: 'Submission Bond check'
+description: 'Require a refundable Stellar (Soroban) deposit from unknown issue/PR authors. Read-only: never needs a secret key.'
+author: 'Submission Bond'
+branding:
+  icon: 'shield'
+  color: 'blue'
+inputs:
+  github-token:
+    description: 'Token used to read the config file, label, comment and close. The default GITHUB_TOKEN needs issues: write, pull-requests: write, contents: read. Use the default so the bot comment is authored by a Bot account.'
+    required: false
+    default: ${{ github.token }}
+  config-path:
+    description: 'Path of the repo config file, read from the default branch via the API (never from the PR).'
+    required: false
+    default: '.github/submission-bond.json'
+  grace-hours:
+    description: 'Override graceHours from the config file: hours an unbonded submission stays open before it is closed.'
+    required: false
+    default: ''
+  dry-run:
+    description: 'Log what would be done without labelling, commenting or closing anything.'
+    required: false
+    default: 'false'
+  comment-when-unprotected:
+    description: 'Post a comment on submissions when the repository is not protected (name registered by another maintainer, or not registered). Default is to only log a warning.'
+    required: false
+    default: 'false'
+  max-items:
+    description: 'Scheduled runs only: maximum number of open bond-labelled items to re-check per run.'
+    required: false
+    default: '100'
+outputs:
+  status:
+    description: 'Status of the first processed item: unconfigured, config_invalid, unprotected, rpc_error, exempt, required, posted, accepted, slashed, expired, or none.'
+  bond-id:
+    description: 'Derived bond id (64 hex chars) of the first processed item, if it carried a nonce.'
+  processed:
+    description: 'Number of issues/PRs processed.'
+  closed:
+    description: 'Number of issues/PRs closed in this run.'
+runs:
+  using: 'node20'
+  main: 'dist/index.js'

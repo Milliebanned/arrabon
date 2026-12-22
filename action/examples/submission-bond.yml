@@ -1,0 +1,29 @@
+# Copy to .github/workflows/submission-bond.yml
+name: Submission Bond
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+  pull_request_target:            # safe here: the Action never checks out or runs PR code (see README)
+    types: [opened, edited, reopened]
+  schedule:
+    - cron: '17 * * * *'          # hourly: refresh bond status, close unbonded items after graceHours
+  workflow_dispatch:
+
+permissions:
+  contents: read                  # to read .github/submission-bond.json from the default branch
+  issues: write                   # labels, comments, closing issues (also needed for PRs)
+  pull-requests: write            # closing pull requests
+
+concurrency:
+  group: submission-bond-${{ github.event.issue.number || github.event.pull_request.number || 'sweep' }}
+  cancel-in-progress: false
+
+jobs:
+  bond:
+    runs-on: ubuntu-latest
+    steps:
+      # No actions/checkout step: the Action reads everything through the API.
+      - uses: OWNER/submission-bond/action@REF   # replace OWNER and REF (a tag or commit SHA)
+        with:
+          dry-run: 'false'        # set 'true' first to see what it would do in the log

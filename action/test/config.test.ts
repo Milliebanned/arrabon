@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { parseConfig } from '../src/core/config';
+import { CONTRACT, MAINTAINER, TOKEN } from './helpers';
+
+const good = {
+  version: 1,
+  network: 'testnet',
+  rpcUrl: 'https://soroban-testnet.stellar.org',
+  contract: CONTRACT,
+  repo: 'acme/widgets',
+  maintainer: MAINTAINER,
+  token: TOKEN,
+  trusted: ['Friend'],
+  trustedAssociations: ['owner', 'member'],
+  graceHours: 12,
+};
+const j = (o: unknown) => JSON.stringify(o);
+const errs = (text: string | null) => {
+  const r = parseConfig(text);
+  assert.equal(r.kind, 'invalid');
+  return r.kind === 'invalid' ? r.errors.join(' | ') : '';
+};
+
+test('missing file', () => assert.deepEqual(parseConfig(null), { kind: 'missing' }));
+
+test('valid config; associations upper-cased', () => {
+  const r = parseConfig(j(good));
+  assert.equal(r.kind, 'ok');
+  if (r.kind === 'ok') {
+    assert.deepEqual(r.config.trustedAssociations, ['OWNER', 'MEMBER']);
+    assert.equal(r.config.graceHours, 12);
+    assert.deepEqual(r.config.trusted, ['Friend']);
+  }
+});
+
+test('defaults: network, rpcUrl, trusted, associations, graceHours', () => {
+  const { network, rpcUrl, trusted, trustedAssociations, graceHours, ...min } = good;
+  void network; void rpcUrl; void trusted; void trustedAssociations; void graceHours;
+  const r = parseConfig(j(min));
+  assert.equal(r.kind, 'ok');
+  if (r.kind === 'ok') {
+    assert.equal(r.config.graceHours, 24);
+    assert.equal(r.config.rpcUrl, 'https://soroban-testnet.stellar.org');
+    assert.deepEqual(r.config.trustedAssociations, ['OWNER', 'MEMBER', 'COLLABORATOR']);
+    assert.deepEqual(r.config.trusted, []);
+  }
+});
+
+test('malformed JSON, arrays and scalars are invalid, never a throw', () => {
+  assert.match(errs('{not json'), /not valid JSON/);
+  assert.match(errs('[]'), /JSON object/);
+  assert.match(errs('42'), /JSON object/);
+  assert.match(errs('null'), /JSON object/);
+  assert.match(errs(''), /not valid JSON/);
+});
+
+test('each required field is validated', () => {
+  assert.match(errs(j({ ...good, version: 2 })), /version/);
+  assert.match(errs(j({ ...good, contract: 'GABC' })), /contract/);
+  assert.match(errs(j({ ...good, contract: MAINTAINER })), /contract/);
+  assert.match(errs(j({ ...good, repo: 'nonsense' })), /repo/);
+  assert.match(errs(j({ ...good, repo: 'a/b/c' })), /repo/);
+  assert.match(errs(j({ ...good, maintainer: CONTRACT })), /maintainer/);
+  assert.match(errs(j({ ...good, maintainer: undefined })), /maintainer/);
+});
+
+test('token is required and must be a contract address', () => {
+  assert.match(errs(j({ ...good, token: undefined })), /token/);
+  assert.match(errs(j({ ...good, token: MAINTAINER })), /token/);
+  assert.match(errs(j({ ...good, token: 'C123' })), /token/);
+});
+
+test('repo must be lowercase; the error names the fix', () => {
+  assert.match(errs(j({ ...good, repo: 'Acme/Widgets' })), /lowercase.*"acme\/widgets"/);
+  assert.match(errs(j({ ...good, repo: 'acme/WIDGETS' })), /lowercase/);
+  assert.equal(parseConfig(j({ ...good, repo: 'a-b_c.d/e-f_g.h' })).kind, 'ok');
+});
+
+test('optional fields are validated when present', () => {
+  assert.match(errs(j({ ...good, network: 'mainnet' })), /network/);
+  assert.match(errs(j({ ...good, rpcUrl: 'http://example.com' })), /https/);
+  assert.match(errs(j({ ...good, rpcUrl: 'nope' })), /valid URL/);
+  assert.match(errs(j({ ...good, trusted: 'me' })), /trusted/);
+  assert.match(errs(j({ ...good, trusted: [''] })), /trusted/);
+  assert.match(errs(j({ ...good, trustedAssociations: ['KING'] })), /unknown values: KING/);
+  assert.match(errs(j({ ...good, graceHours: 0 })), /graceHours/);
+  assert.match(errs(j({ ...good, graceHours: -1 })), /graceHours/);
+  assert.match(errs(j({ ...good, graceHours: '24' })), /graceHours/);
+  assert.match(errs(j({ ...good, graceHours: 1e9 })), /graceHours/);
+});
+
+test('http is allowed only for localhost', () => {
+  assert.equal(parseConfig(j({ ...good, rpcUrl: 'http://localhost:8000/rpc' })).kind, 'ok');
+  assert.equal(parseConfig(j({ ...good, rpcUrl: 'http://127.0.0.1:8000' })).kind, 'ok');
+});
+
+test('all errors are reported at once', () => {
+  const r = parseConfig(j({ version: 3, repo: 'x' }));
+  assert.equal(r.kind, 'invalid');
+  if (r.kind === 'invalid') assert.ok(r.errors.length >= 4);
+});
