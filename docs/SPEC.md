@@ -1,0 +1,124 @@
+# Submission Bond: shared interface spec (v1)
+
+One contract, one GitHub Action, one client library with a CLI and an agent (MCP) tool.
+Every part must follow this file exactly, because they are built separately.
+
+## 1. Network
+
+| Item | Value |
+|---|---|
+| Network | Stellar **testnet** |
+| Passphrase | `Test SDF Network ; September 2015` |
+| Soroban RPC | `https://soroban-testnet.stellar.org` |
+| Horizon | `https://horizon-testnet.stellar.org` |
+| Amounts | integers in the token's smallest unit, 7 decimals (`10000000` = 1.0000000) |
+| Bond token | a Stellar Asset Contract. On testnet this is a **test token issued by this project** unless noted. It is not real USDC, and every README/demo line must say so. |
+
+## 2. Contract functions (already written, `contracts/bond/src/lib.rs`)
+
+| Function | Auth | Result |
+|---|---|---|
+| `register_repo(repo: String, maintainer: Address, token: Address, min_amount: i128, timeout_secs: u64)` | maintainer | stores rules under the key (repo, maintainer) |
+| `update_repo(repo, maintainer, min_amount, timeout_secs, active: bool)` | maintainer | changes rules for future bonds (token cannot change) |
+| `post_bond(bond_id: BytesN<32>, repo: String, maintainer: Address, token: Address, payer: Address, amount: i128, max_timeout_secs: u64)` | payer | locks funds; the payer's signature pins repo, maintainer, token and the longest lock-up they accept |
+| `accept(bond_id)` | bond's maintainer, before deadline | refund payer |
+| `slash(bond_id)` | bond's maintainer, before deadline | funds go to maintainer |
+| `claim_timeout(bond_id)` | nobody (anyone may call), at/after deadline | refund payer |
+| `get_repo(repo, maintainer) -> RepoConfig` | none | `{maintainer, token, min_amount, timeout_secs, active}` |
+| `get_bond(bond_id) -> Bond` | none | `{repo, payer, maintainer, token, amount, created_at, deadline, status}` |
+| `bump_bond(bond_id)`, `bump_repo(repo, maintainer)` | none | extends storage lifetime: a bond to its deadline plus 2 days (nothing if it already lasts that long); repo rules to about 8 days |
+
+`status` is one of `Open`, `Accepted`, `Slashed`, `TimedOut`.
+
+Contract error codes: 1 RepoAlreadyRegistered, 2 RepoNotFound, 3 BondAlreadyExists, 4 BondNotFound,
+5 BondNotOpen, 6 AmountTooLow, 7 DecisionWindowClosed, 8 DecisionWindowStillOpen, 9 InvalidConfig, 10 RepoInactive,
+11 TokenMismatch (the payer named a token other than the repo's), 12 LockupTooLong (the repo's window exceeds the payer's `max_timeout_secs`),
+13 UnsupportedToken (the contract did not end up holding exactly `amount`, e.g. a fee-taking token).
+
+Events (topic 0 is the name): `repo_registered`, `repo_updated`, `bond_posted`, `bond_accepted`, `bond_slashed`, `bond_timed_out`;
+topic 1 is the repo (for `repo_registered`) or the bond id (for the others).
+
+## 3. Bond id (the one thing every part must compute identically)
+
+```
+nonce    = 32 lowercase hex chars (16 random bytes), chosen by the submitter, one per submission
+bond_id  = SHA-256( utf8("submission-bond/v1|" + lower(repo) + "|" + lower(github_login) + "|" + nonce) )
+```
+
+`repo` is `owner/name` and the contract only accepts it in ONE canonical spelling: lowercase ASCII letters, digits and `- _ .`, exactly one `/` (not first or last), 3-100 chars. Clients and the Action must lowercase the repo before every contract call. `bond_id` is 32 bytes, written as 64 lowercase hex chars when shown to humans.
+Because the GitHub login is inside the hash, one person's bond cannot be used for another person's submission.
+
+Test vector (all parts must reproduce it):
+
+```
+repo   = "acme/widgets"
+login  = "Octocat"
+nonce  = "00112233445566778899aabbccddeeff"
+input  = "submission-bond/v1|acme/widgets|octocat|00112233445566778899aabbccddeeff"
+```
+Compute the expected hash with SHA-256 and put it in a unit test.
+
+## 4. The marker in an issue or pull request
+
+The submitter adds one line anywhere in the issue/PR body:
+
+```
+Bond-Nonce: 00112233445566778899aabbccddeeff
+```
+
+Regex: `^\s*Bond-Nonce:\s*([0-9a-f]{32})\s*$` (multiline, case-insensitive on the label, hex lowercase after trimming).
+The first match wins. The Action derives `bond_id` from the nonce and the **author's GitHub login**.
+
+## 5. Repo config file: `.github/submission-bond.json`
+
+Only people with write access can change this file, which is what ties a GitHub repo to a Stellar maintainer address.
+
+```json
+{
+  "version": 1,
+  "network": "testnet",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "contract": "C...",
+  "repo": "owner/name",
+  "maintainer": "G...",
+  "token": "C...",
+  "trusted": ["login-one", "login-two"],
+  "trustedAssociations": ["OWNER", "MEMBER", "COLLABORATOR"],
+  "graceHours": 24
+}
+```
+
+Rules the checker applies, in order:
+1. The file's `repo` must equal the real repository (`owner/name`, case-insensitive) and must be written in lowercase. Always call the contract with the lowercase name.
+2. `get_repo(repo, maintainer)` on the contract (with the file's `maintainer`) must succeed, and its `token` must equal the file's `token`.
+   If there is no such entry, the repo is **not protected**: say so, do nothing else. Another party registering the same name
+   cannot interfere, because rules are keyed by (repo, maintainer).
+3. Author is exempt (no bond needed) if their login is in `trusted` (case-insensitive), or their GitHub
+   `author_association` is in `trustedAssociations`, or the author is a bot listed in `trusted`.
+4. Otherwise a valid bond is required.
+
+## 6. What "valid bond" means to the checker
+
+Given author login `L`, nonce `n`:
+1. `bond_id = sha256(...)` as in section 3.
+2. `get_bond(bond_id)` succeeds. If `BondNotFound` -> no bond.
+3. `bond.repo` equals the file's repo, `bond.maintainer` equals the file's maintainer.
+4. `bond.amount >= repo.min_amount` (the amount at check time is informational, `bond.amount` is what counts).
+5. The nonce is not already used by an **earlier** issue or PR in the same repo (search the repo for the marker).
+   A reused nonce means: "bond already used for another submission".
+6. Status mapping:
+
+| Bond status | Label | Meaning |
+|---|---|---|
+| `Open` | `bond:posted` | valid, waiting for the maintainer |
+| `Accepted` | `bond:accepted` | maintainer accepted, deposit refunded |
+| `Slashed` | `bond:slashed` | maintainer judged it spam: close it |
+| `TimedOut` | `bond:expired` | nobody decided in time, refunded |
+| none | `bond:required` | comment with instructions |
+
+## 7. Behaviour guarantees
+
+* The Action and the client never hold or ask for a secret key except in the explicit commands that sign
+  (`post_bond`, `accept`, `slash`, `register`). The Action only **reads** the chain.
+* Every command that signs prints the transaction hash and an explorer link.
+* Nothing is mocked in the shipped tools. Test doubles live only under `test/`, and are named as such.
