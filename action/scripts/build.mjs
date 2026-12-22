@@ -4,7 +4,7 @@ await build({
   entryPoints: ['src/main.ts'],
   bundle: true,
   platform: 'node',
-  target: 'node20',
+  target: 'node24',
   format: 'cjs',
   outfile: 'dist/index.js',
   legalComments: 'none',

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { exemptionReason } from '../src/core/exempt';
-import { cfg } from './helpers';
+import { cfg, submission } from './helpers';
 
-const author = (login: string, association = 'NONE', type = 'User') => ({ login, association, type });
+const author = (login: string, association = 'NONE', type = 'User') => submission({ author: { login, association, type } });
 
 test('trusted login, case-insensitive both ways', () => {
   assert.equal(exemptionReason(cfg({ trusted: ['Friend'] }), author('friend')), 'exempt_login');

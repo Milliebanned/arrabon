@@ -1,9 +1,8 @@
 /** TEST DOUBLE. In-memory stand-in for the GitHub API, used only by tests; never imported from src/. */
 import { bodyHasNonce } from '../../src/core/marker';
-import { COMMENT_MARKER } from '../../src/core/render';
-import { isBondLabel } from '../../src/core/labels';
+import { COMMENT_MARKER, readState } from '../../src/core/state';
 import type { Action, ExistingComment, Submission } from '../../src/core/types';
-import type { GitHubPort } from '../../src/io/ports';
+import type { BondUse, GitHubPort } from '../../src/io/ports';
 
 interface Item extends Submission {
   comments: Array<{ id: number; body: string; botAuthored: boolean }>;
@@ -46,20 +45,20 @@ export class TestDoubleGitHub implements GitHubPort {
     return c ? { id: c.id, body: c.body } : null;
   }
 
-  async findEarlierWithNonce(nonce: string, before: number): Promise<number[] | null> {
+  async findPriorUse(use: BondUse): Promise<number[] | null> {
     if (this.searchBroken) return null;
-    return [...this.items.values()]
-      .filter((i) => i.number < before && bodyHasNonce(i.body, nonce))
-      .map((i) => i.number)
-      .sort((a, b) => a - b);
+    const others = [...this.items.values()].filter((i) => i.number !== use.number && i.author.login === use.login);
+    const byBody = others.filter((i) => i.number < use.number && bodyHasNonce(i.body, use.nonce));
+    if (byBody.length > 0) return byBody.map((i) => i.number);
+    return others.filter((i) => i.comments.some((c) => c.botAuthored && readState(c.body).bond === use.bondId)).map((i) => i.number);
   }
 
-  async listOpenBondItems(max: number): Promise<number[]> {
-    return [...this.items.values()]
-      .filter((i) => i.state === 'open' && i.labels.some(isBondLabel))
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-      .slice(0, max)
-      .map((i) => i.number);
+  async listOpen(): Promise<Submission[]> {
+    return [...this.items.values()].filter((i) => i.state === 'open').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async listClosedToRefresh(): Promise<Submission[]> {
+    return [...this.items.values()].filter((i) => i.state === 'closed' && i.labels.includes('bond:posted'));
   }
 
   async apply(n: number, _kind: Submission['kind'], a: Action): Promise<void> {
@@ -83,6 +82,11 @@ export class TestDoubleGitHub implements GitHubPort {
       }
       case 'close':
         it.state = 'closed';
+        it.closedByUs = true;
+        return;
+      case 'reopen':
+        it.state = 'open';
+        it.closedByUs = false;
         return;
     }
   }

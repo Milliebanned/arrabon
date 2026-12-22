@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseConfig } from '../src/core/config';
 import { CONTRACT, MAINTAINER, TOKEN } from './helpers';
@@ -42,8 +43,9 @@ test('defaults: network, rpcUrl, trusted, associations, graceHours', () => {
   if (r.kind === 'ok') {
     assert.equal(r.config.graceHours, 24);
     assert.equal(r.config.rpcUrl, 'https://soroban-testnet.stellar.org');
-    assert.deepEqual(r.config.trustedAssociations, ['OWNER', 'MEMBER', 'COLLABORATOR']);
-    assert.deepEqual(r.config.trusted, []);
+    assert.deepEqual(r.config.trustedAssociations, ['OWNER', 'MEMBER', 'COLLABORATOR', 'CONTRIBUTOR']);
+    assert.deepEqual(r.config.trusted, ['dependabot[bot]', 'renovate[bot]', 'github-actions[bot]']);
+    assert.ok(!('helpUrl' in r.config) && !('enforceFrom' in r.config) && !('slashTo' in r.config));
   }
 });
 
@@ -99,4 +101,32 @@ test('all errors are reported at once', () => {
   const r = parseConfig(j({ version: 3, repo: 'x' }));
   assert.equal(r.kind, 'invalid');
   if (r.kind === 'invalid') assert.ok(r.errors.length >= 4);
+});
+
+test('repo names up to 128 characters are accepted, like the contract', () => {
+  assert.equal(parseConfig(j({ ...good, repo: `a/${'b'.repeat(126)}` })).kind, 'ok');
+  assert.match(errs(j({ ...good, repo: `a/${'b'.repeat(127)}` })), /128/);
+});
+
+test('helpUrl must be https and is normalised so it cannot break out of the link', () => {
+  for (const bad of ['http://x.test', 'javascript:alert(1)', 'nope', 5, 'https://u:p@x.test']) assert.match(errs(j({ ...good, helpUrl: bad })), /helpUrl/);
+  const r = parseConfig(j({ ...good, helpUrl: 'https://x.test/a> b' }));
+  assert.equal(r.kind === 'ok' && r.config.helpUrl, 'https://x.test/a%3E%20b');
+});
+
+test('enforceFrom must be a real UTC date', () => {
+  for (const ok of ['2026-12-22', '2026-12-22T09:00:00Z']) assert.equal(parseConfig(j({ ...good, enforceFrom: ok })).kind, 'ok');
+  for (const bad of ['yesterday', '22/12/2026', '2026-13-01', 5, '2026-12-22T09:00:00']) assert.match(errs(j({ ...good, enforceFrom: bad })), /enforceFrom/);
+});
+
+test('slashTo must be an address other than the maintainer', () => {
+  assert.equal(parseConfig(j({ ...good, slashTo: CONTRACT })).kind, 'ok');
+  assert.match(errs(j({ ...good, slashTo: 'G123' })), /slashTo/);
+  assert.match(errs(j({ ...good, slashTo: MAINTAINER })), /must not be the maintainer/);
+});
+
+test('the shipped example is valid once its placeholders are filled in', () => {
+  const o = JSON.parse(readFileSync('examples/submission-bond.json', 'utf8')) as Record<string, unknown>;
+  assert.deepEqual(['contract', 'repo', 'maintainer', 'token'].filter((k) => !(k in o)), []);
+  assert.equal(parseConfig(j({ ...o, contract: CONTRACT, repo: 'acme/widgets', maintainer: MAINTAINER, token: TOKEN, slashTo: CONTRACT })).kind, 'ok');
 });

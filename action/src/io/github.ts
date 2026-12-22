@@ -1,9 +1,12 @@
 import { getOctokit } from '@actions/github';
-import { bodyHasNonce } from '../core/marker';
-import { hasCommentMarker } from '../core/render';
-import { ALL_BOND_LABELS, LABEL_META, isBondLabel } from '../core/labels';
+import { LABEL_META, isBondLabel } from '../core/labels';
+import { bodyHasNonce, parseMarker } from '../core/marker';
+import { hasCommentMarker, readState } from '../core/state';
 import type { Action, ExistingComment, Submission } from '../core/types';
-import type { GitHubPort } from './ports';
+import type { BondUse, GitHubPort } from './ports';
+
+export const DEFAULT_BOT_LOGIN = 'github-actions[bot]';
+const RECENT_DAYS = 7;
 
 type Octokit = ReturnType<typeof getOctokit>;
 
@@ -16,9 +19,10 @@ interface RawIssue {
   user?: { login: string; type: string } | null;
   labels?: Array<string | { name?: string }>;
   pull_request?: unknown;
+  closed_by?: { login: string } | null;
 }
 
-function toSubmission(i: RawIssue): Submission {
+function toSubmission(i: RawIssue, botLogin: string): Submission {
   return {
     kind: i.pull_request ? 'pull_request' : 'issue',
     number: i.number,
@@ -32,6 +36,7 @@ function toSubmission(i: RawIssue): Submission {
     body: i.body ?? '',
     createdAt: i.created_at,
     labels: (i.labels ?? []).map((l) => (typeof l === 'string' ? l : (l.name ?? ''))).filter(Boolean),
+    closedByUs: i.state === 'closed' && i.closed_by?.login.toLowerCase() === botLogin.toLowerCase(),
   };
 }
 
@@ -42,6 +47,7 @@ export class OctokitGitHub implements GitHubPort {
     private readonly octokit: Octokit,
     private readonly owner: string,
     private readonly repo: string,
+    private readonly botLogin: string = DEFAULT_BOT_LOGIN,
   ) {}
 
   /** Read one file from a ref via the contents API. Null when the file does not exist. No checkout, no execution. */
@@ -66,54 +72,67 @@ export class OctokitGitHub implements GitHubPort {
 
   async getSubmission(number: number): Promise<Submission> {
     const res = await this.octokit.rest.issues.get({ owner: this.owner, repo: this.repo, issue_number: number });
-    return toSubmission(res.data as RawIssue);
+    return toSubmission(res.data as RawIssue, this.botLogin);
   }
 
   async findBotComment(number: number): Promise<ExistingComment | null> {
-    const comments = await this.octokit.paginate(this.octokit.rest.issues.listComments, {
-      owner: this.owner,
-      repo: this.repo,
-      issue_number: number,
-      per_page: 100,
-    });
-    // Only Bot accounts: a user cannot hijack the comment slot by pasting the hidden marker.
-    const mine = comments.find((c) => c.user?.type === 'Bot' && typeof c.body === 'string' && hasCommentMarker(c.body));
-    return mine ? { id: mine.id, body: mine.body ?? '' } : null;
+    const found = await this.octokit.paginate(
+      this.octokit.rest.issues.listComments,
+      { owner: this.owner, repo: this.repo, issue_number: number, per_page: 100 },
+      (res, done) => {
+        // Our own account only, and only when the comment starts with the marker: neither a user nor another bot that
+        // quotes our text can take over the slot.
+        const mine = res.data.filter(
+          (c) => c.user?.login.toLowerCase() === this.botLogin.toLowerCase() && typeof c.body === 'string' && hasCommentMarker(c.body),
+        );
+        if (mine.length > 0) done();
+        return mine;
+      },
+    );
+    return found[0] ? { id: found[0].id, body: found[0].body ?? '' } : null;
   }
 
-  async findEarlierWithNonce(nonce: string, beforeNumber: number): Promise<number[] | null> {
+  private async list(params: { state: 'open' | 'closed' | 'all'; creator?: string; labels?: string; since?: string }): Promise<Submission[]> {
+    const items = await this.octokit.paginate(this.octokit.rest.issues.listForRepo, {
+      owner: this.owner,
+      repo: this.repo,
+      sort: 'created',
+      direction: 'asc',
+      per_page: 100,
+      ...params,
+    });
+    return (items as RawIssue[]).map((i) => toSubmission(i, this.botLogin));
+  }
+
+  /** Lists the author's own items instead of using the search API, which lags and allows only ~30 requests a minute. */
+  async findPriorUse(use: BondUse): Promise<number[] | null> {
     try {
-      const res = await this.octokit.rest.search.issuesAndPullRequests({
-        q: `repo:${this.owner}/${this.repo} ${nonce} in:body`,
-        per_page: 50,
-      });
-      return res.data.items
-        .filter((it) => it.number < beforeNumber && bodyHasNonce(it.body, nonce))
-        .map((it) => it.number)
-        .sort((a, b) => a - b);
+      const login = use.login.toLowerCase();
+      const others = (await this.list({ state: 'all', creator: use.login })).filter(
+        (s) => s.number !== use.number && s.author.login.toLowerCase() === login,
+      );
+      const byBody = others.filter((s) => s.number < use.number && bodyHasNonce(s.body, use.nonce));
+      if (byBody.length > 0) return byBody.map((s) => s.number);
+      // The author may have edited the nonce out of the first item. Our comment there still records the bond.
+      for (const s of others.filter((o) => o.labels.some(isBondLabel))) {
+        const c = await this.findBotComment(s.number);
+        if (c && readState(c.body).bond === use.bondId) return [s.number];
+      }
+      return [];
     } catch {
       return null;
     }
   }
 
-  async listOpenBondItems(max: number): Promise<number[]> {
-    const seen = new Map<number, string>();
-    for (const label of ALL_BOND_LABELS) {
-      const items = await this.octokit.paginate(this.octokit.rest.issues.listForRepo, {
-        owner: this.owner,
-        repo: this.repo,
-        state: 'open',
-        labels: label,
-        sort: 'created',
-        direction: 'asc',
-        per_page: 100,
-      });
-      for (const it of items) seen.set(it.number, it.created_at);
-    }
-    return [...seen.entries()]
-      .sort((a, b) => a[1].localeCompare(b[1]))
-      .slice(0, max)
-      .map(([n]) => n);
+  async listOpen(): Promise<Submission[]> {
+    return this.list({ state: 'open' });
+  }
+
+  async listClosedToRefresh(now: Date): Promise<Submission[]> {
+    const since = new Date(now.getTime() - RECENT_DAYS * 86_400_000).toISOString();
+    const waiting = await this.list({ state: 'closed', labels: 'bond:posted' });
+    const unbonded = await this.list({ state: 'closed', labels: 'bond:required', since });
+    return [...unbonded.filter((s) => parseMarker(s.body).kind === 'found'), ...waiting];
   }
 
   private async ensureLabel(name: string): Promise<void> {
@@ -160,6 +179,9 @@ export class OctokitGitHub implements GitHubPort {
           state: 'closed',
           ...(kind === 'issue' ? { state_reason: 'not_planned' as const } : {}),
         });
+        return;
+      case 'reopen':
+        await this.octokit.rest.issues.update({ ...base, issue_number: number, state: 'open' });
         return;
     }
   }

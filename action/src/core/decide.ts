@@ -1,18 +1,27 @@
 import { deriveBondId } from './bondId';
-import { exemptionReason } from './exempt';
-import { ALL_BOND_LABELS, STATUS_LABEL, isBondLabel } from './labels';
-import { parseMarker } from './marker';
 import { DEFAULT_GRACE_HOURS } from './config';
-import { readClosedFlag, renderComment, type RenderContext } from './render';
+import { exemptionReason } from './exempt';
+import { STATUS_LABEL, isBondLabel } from './labels';
+import { parseMarker } from './marker';
+import { renderComment, type RenderContext } from './render';
+import { readState } from './state';
 import type {
   Action,
+  BondInfo,
+  BondStatus,
   CloseReason,
   Decision,
   DecideInput,
+  RepoConfigFile,
+  RepoInfo,
   RequiredReason,
   Status,
+  Submission,
+  UnprotectedReason,
   Verdict,
 } from './types';
+
+const BOND_STATUS: Record<BondStatus, Status> = { Open: 'posted', Accepted: 'accepted', Slashed: 'slashed', TimedOut: 'expired' };
 
 /** Effective grace period in hours: explicit override, else the config file, else the default. */
 export function effectiveGraceHours(input: DecideInput): number {
@@ -22,11 +31,26 @@ export function effectiveGraceHours(input: DecideInput): number {
   return DEFAULT_GRACE_HOURS;
 }
 
-/** Does `decide` need a bond lookup for this input? Used by the I/O layer to skip RPC calls. */
-export function nonceForLookup(input: Pick<DecideInput, 'config' | 'submission'>): string | null {
-  if (input.config.kind !== 'ok') return null;
-  const m = parseMarker(input.submission.body);
-  return m.kind === 'found' ? m.nonce : null;
+/** The bond id the description points to, if it has a valid marker. */
+export function bondIdFromBody(config: RepoConfigFile, submission: Submission): string | null {
+  const m = parseMarker(submission.body);
+  return m.kind === 'found' ? deriveBondId(config.repo, submission.author.login, m.nonce) : null;
+}
+
+/** Was this bond posted for this repository, to the maintainer it uses now? */
+export function bondFits(config: RepoConfigFile, bond: BondInfo): boolean {
+  return bond.repo.toLowerCase() === config.repo.toLowerCase() && bond.maintainer === config.maintainer;
+}
+
+/** Why the on-chain rules are not the ones the config file promises, or null when they are. */
+function rulesMismatch(config: RepoConfigFile, repo: RepoInfo): UnprotectedReason | null {
+  if (repo.token !== config.token) return 'token_mismatch';
+  if (config.slashTo !== undefined && repo.slashTo !== config.slashTo) return 'slash_to_mismatch';
+  return null;
+}
+
+export function rulesMatch(config: RepoConfigFile, repo: RepoInfo): boolean {
+  return rulesMismatch(config, repo) === null;
 }
 
 function noop(verdict: Verdict): Decision {
@@ -35,13 +59,10 @@ function noop(verdict: Verdict): Decision {
 
 function labelActions(current: string[], desired: string | null): Action[] {
   const actions: Action[] = [];
-  const lowerDesired = desired?.toLowerCase() ?? null;
   for (const l of current) {
-    if (isBondLabel(l) && l.toLowerCase() !== lowerDesired) actions.push({ type: 'remove_label', label: l });
+    if (isBondLabel(l) && l.toLowerCase() !== desired) actions.push({ type: 'remove_label', label: l });
   }
-  if (desired && !current.some((l) => l.toLowerCase() === lowerDesired)) {
-    actions.push({ type: 'add_label', label: desired });
-  }
+  if (desired && !current.some((l) => l.toLowerCase() === desired)) actions.push({ type: 'add_label', label: desired });
   return actions;
 }
 
@@ -50,20 +71,14 @@ function labelActions(current: string[], desired: string | null): Action[] {
  * the result lists the exact changes still needed (so re-running on the post-state yields no actions).
  */
 export function decide(input: DecideInput): Decision {
-  const { submission, existingComment, now } = input;
+  const { submission, existingComment, now, repoLookup } = input;
 
   // ---- 1. config ----------------------------------------------------------------------------
   if (input.config.kind === 'missing') {
-    return noop({
-      status: 'unconfigured',
-      notes: ['No submission-bond config file on the default branch; this repository is not protected. Nothing was changed.'],
-    });
+    return noop({ status: 'unconfigured', notes: ['No submission-bond config file on the default branch; this repository is not protected. Nothing was changed.'] });
   }
   if (input.config.kind === 'invalid') {
-    return noop({
-      status: 'config_invalid',
-      notes: input.config.errors.map((e) => `config: ${e}`),
-    });
+    return noop({ status: 'config_invalid', notes: input.config.errors.map((e) => `config: ${e}`) });
   }
   const config = input.config.config;
   if (config.repo.toLowerCase() !== input.repo.toLowerCase()) {
@@ -75,176 +90,147 @@ export function decide(input: DecideInput): Decision {
   }
 
   // ---- 2. chain: repo registration ---------------------------------------------------------
-  const repoLookup = input.repoLookup;
   if (!repoLookup || repoLookup.kind === 'error') {
     return noop({
       status: 'rpc_error',
-      notes: [
-        `Could not read get_repo from the chain (${repoLookup?.kind === 'error' ? repoLookup.message : 'no result'}). Failing safe: no label, comment or close was applied.`,
-      ],
+      notes: [`Could not read get_repo from the chain (${repoLookup?.kind === 'error' ? repoLookup.message : 'no result'}). Nothing was changed.`],
     });
   }
 
-  const baseCtx = {
-    submission,
-    config,
-    closed: existingComment ? readClosedFlag(existingComment.body) : null,
-    showClosed: submission.state === 'closed',
-    now,
-  };
-
-  const upsert = (ctx: RenderContext, onlyIfExists: boolean): Action[] => {
+  const previous = readState(existingComment?.body);
+  const base = { submission, config, state: previous, isClosed: submission.state === 'closed', now };
+  const upsert = (ctx: RenderContext, onlyIfExists = false): Action[] => {
     const body = renderComment(ctx);
     if (body === null) return [];
-    if (existingComment) {
-      return existingComment.body === body ? [] : [{ type: 'update_comment', id: existingComment.id, body }];
-    }
+    if (existingComment) return existingComment.body === body ? [] : [{ type: 'update_comment', id: existingComment.id, body }];
     return onlyIfExists ? [] : [{ type: 'create_comment', body }];
   };
 
-  if (repoLookup.kind === 'not_found') {
-    const verdict: Verdict = {
-      status: 'unprotected',
-      reason: 'repo_not_registered',
-      notes: [`${config.repo} is not registered on the contract for maintainer ${config.maintainer}; not protected. Nothing was changed.`],
+  const unprotected = repoLookup.kind === 'not_found' ? 'repo_not_registered' : rulesMismatch(config, repoLookup.value);
+  if (repoLookup.kind === 'not_found' || unprotected) {
+    const reason = unprotected ?? 'repo_not_registered';
+    const note =
+      repoLookup.kind === 'not_found'
+        ? `${config.repo} is not registered on the contract for maintainer ${config.maintainer}`
+        : reason === 'token_mismatch'
+          ? `On-chain token for ${config.repo} (${repoLookup.value.token}) differs from the config file (${config.token})`
+          : `On-chain slash_to for ${config.repo} (${repoLookup.value.slashTo ?? 'none'}) differs from the config file (${config.slashTo})`;
+    return {
+      verdict: { status: 'unprotected', reason, notes: [`${note}; not protected. Nothing was changed.`] },
+      actions: input.commentWhenUnprotected ? upsert({ ...base, status: 'unprotected', reason }) : [],
     };
-    const ctx: RenderContext = { ...baseCtx, status: 'unprotected', reason: verdict.reason };
-    return { verdict, actions: input.commentWhenUnprotected ? upsert(ctx, false) : [] };
   }
   const repoInfo = repoLookup.value;
-  if (repoInfo.token !== config.token) {
-    const verdict: Verdict = {
-      status: 'unprotected',
-      reason: 'token_mismatch',
-      notes: [
-        `On-chain token for ${config.repo} (${repoInfo.token}) differs from the config file (${config.token}); not protected. Nothing was changed.`,
-      ],
-    };
-    const ctx: RenderContext = { ...baseCtx, status: 'unprotected', reason: verdict.reason };
-    return { verdict, actions: input.commentWhenUnprotected ? upsert(ctx, false) : [] };
-  }
 
   // ---- 3. exemption ---------------------------------------------------------------------------
-  const exempt = exemptionReason(config, submission.author);
+  // A linked bond is always followed to its end: merging a PR turns its author into a CONTRIBUTOR.
+  const exempt = previous.bond ? null : exemptionReason(config, submission);
   if (exempt) {
-    const verdict: Verdict = {
-      status: 'exempt',
-      reason: exempt,
-      notes: [`${submission.author.login} is exempt (${exempt}); no bond required.`],
+    return {
+      verdict: { status: 'exempt', reason: exempt, notes: [`No bond required (${exempt}).`] },
+      actions: [
+        ...labelActions(submission.labels, null),
+        ...upsert({ ...base, status: 'exempt', state: { ...previous, since: null } }, true),
+      ],
     };
-    const ctx: RenderContext = { ...baseCtx, status: 'exempt', reason: exempt, repoInfo };
-    // Clear stale bond labels; refresh our comment only if one already exists.
-    return { verdict, actions: [...labelActions(submission.labels, null), ...upsert(ctx, true)] };
   }
 
-  // ---- 4. marker ---------------------------------------------------------------------------------
-  const marker = parseMarker(submission.body);
-  const graceHours = effectiveGraceHours(input);
-  const graceDeadline = new Date(new Date(submission.createdAt).getTime() + graceHours * 3_600_000);
-  const graceExpired = now.getTime() >= graceDeadline.getTime();
+  // ---- 4. no valid bond -------------------------------------------------------------------------
+  const bondId = input.bondId ?? bondIdFromBody(config, submission) ?? undefined;
+  const ids = bondId ? { bondId } : {};
 
-  const required = (
-    reason: RequiredReason,
-    extra: Partial<RenderContext> & { bondId?: string; nonce?: string },
-    note: string,
-  ): Decision => {
-    const closeNow: CloseReason | null =
-      submission.state === 'open' && !baseCtx.closed && graceExpired ? 'grace_expired' : null;
+  const required = (reason: RequiredReason, note: string): Decision => {
+    if (!repoInfo.active) {
+      // The contract refuses new bonds, so asking for one, or closing for lack of one, would be unfair.
+      return {
+        verdict: { status: 'paused', reason, ...ids, notes: [`${note} The repo is inactive on the contract, so no bond is required.`] },
+        actions: [
+          ...labelActions(submission.labels, null),
+          ...upsert({ ...base, status: 'paused', state: { ...previous, since: null } }, true),
+        ],
+      };
+    }
+    const verdict: Verdict = { status: 'required', reason, ...ids, notes: [note] };
+    if (submission.state === 'closed' && !existingComment) return noop(verdict);
+
+    const since = previous.since ?? now.toISOString();
+    const deadline = new Date(new Date(since).getTime() + effectiveGraceHours(input) * 3_600_000);
+    // Close only if an earlier run gave notice, never twice, and never when a maintainer may have just accepted the bond.
+    const canClose = reason !== 'already_settled' && !previous.closed;
+    const closeNow = canClose && previous.since !== null && submission.state === 'open' && now >= deadline;
     const ctx: RenderContext = {
-      ...baseCtx,
+      ...base,
       status: 'required',
       reason,
       repoInfo,
-      graceDeadline,
-      ...extra,
-      closed: baseCtx.closed ?? closeNow,
-      showClosed: baseCtx.showClosed || closeNow !== null,
+      ...ids,
+      priorUse: input.priorUse ?? [],
+      graceDeadline: canClose ? deadline : null,
+      state: { ...previous, since, closed: previous.closed ?? (closeNow ? 'grace_expired' : null) },
+      isClosed: base.isClosed || closeNow,
     };
-    const actions: Action[] = [...labelActions(submission.labels, STATUS_LABEL.required!)];
-    if (closeNow) actions.push({ type: 'close', reason: closeNow });
-    actions.push(...upsert(ctx, false));
-    const verdict: Verdict = { status: 'required', reason, notes: [note] };
-    if (extra.bondId) verdict.bondId = extra.bondId;
-    if (extra.nonce) verdict.nonce = extra.nonce;
-    return { verdict, actions };
+    return {
+      verdict,
+      actions: [
+        ...labelActions(submission.labels, STATUS_LABEL.required!),
+        ...upsert(ctx),
+        ...(closeNow ? [{ type: 'close', reason: 'grace_expired' } as const] : []),
+      ],
+    };
   };
 
-  if (marker.kind === 'none') {
-    return required('missing_marker', {}, 'No Bond-Nonce line in the description.');
+  if (!bondId) {
+    return parseMarker(submission.body).kind === 'malformed'
+      ? required('malformed_marker', 'Malformed Bond-Nonce line.')
+      : required('missing_marker', 'No Bond-Nonce line in the description.');
   }
-  if (marker.kind === 'malformed') {
-    return required('malformed_marker', { malformedRaw: marker.raw }, `Malformed Bond-Nonce line: "${marker.raw}".`);
-  }
-
-  // ---- 5. bond -------------------------------------------------------------------------------------
-  const nonce = marker.nonce;
-  const bondId = deriveBondId(config.repo, submission.author.login, nonce);
-  const bondLookup = input.bondLookup;
+  const { bondLookup } = input;
   if (!bondLookup || bondLookup.kind === 'error') {
     return noop({
       status: 'rpc_error',
-      bondId,
-      nonce,
-      notes: [
-        `Could not read get_bond from the chain (${bondLookup?.kind === 'error' ? bondLookup.message : 'no result'}). Failing safe: no label, comment or close was applied.`,
-      ],
+      ...ids,
+      notes: [`Could not read get_bond from the chain (${bondLookup?.kind === 'error' ? bondLookup.message : 'no result'}). Nothing was changed.`],
     });
   }
-  if (bondLookup.kind === 'not_found') {
-    return required('bond_not_found', { bondId, nonce }, `No bond ${bondId} on chain.`);
-  }
+  if (bondLookup.kind === 'not_found') return required('bond_not_found', `No bond ${bondId} on chain.`);
   const bond = bondLookup.value;
-  if (bond.repo.toLowerCase() !== config.repo.toLowerCase()) {
-    return required('wrong_repo', { bondId, nonce, bond }, `Bond ${bondId} is for ${bond.repo}, not ${config.repo}.`);
+  if (!bondFits(config, bond)) {
+    return bond.repo.toLowerCase() !== config.repo.toLowerCase()
+      ? required('wrong_repo', `Bond ${bondId} is for ${bond.repo}, not ${config.repo}.`)
+      : required('wrong_maintainer', `Bond ${bondId} has a different maintainer.`);
   }
-  if (bond.maintainer !== config.maintainer) {
-    return required('wrong_maintainer', { bondId, nonce, bond }, `Bond ${bondId} has a different maintainer.`);
-  }
-  // SPEC 6.4. Applied while the bond is Open. A settled bond (accepted/slashed/timed out) already
-  // met the minimum when posted; raising min_amount later must not retroactively invalidate it.
-  if (bond.status === 'Open' && bond.amount < repoInfo.minAmount) {
-    return required(
-      'amount_too_low',
-      { bondId, nonce, bond },
-      `Bond ${bondId} holds ${bond.amount} < min ${repoInfo.minAmount}.`,
-    );
-  }
-  const earlier = (input.earlierWithSameNonce ?? []).filter((n) => n < submission.number);
-  if (earlier.length > 0) {
-    return required(
-      'nonce_reused',
-      { bondId, nonce, bond, earlier },
-      `Nonce already used by ${earlier.map((n) => `#${n}`).join(', ')}.`,
-    );
+  // The minimum amount is not re-checked: the contract enforced it when the bond was posted, and raising it later
+  // must not touch open bonds.
+
+  // ---- 5. one bond, one submission ------------------------------------------------------------
+  if (previous.bond !== bondId) {
+    if (input.priorUse === null) {
+      return noop({ status: 'reuse_check_error', ...ids, notes: ['Could not check whether this bond is used elsewhere. Nothing was changed; the next run tries again.'] });
+    }
+    if (input.priorUse.length > 0) {
+      return required('nonce_reused', `Bond already used by ${input.priorUse.map((n) => `#${n}`).join(', ')}.`);
+    }
+    if (bond.status === 'Accepted' || bond.status === 'TimedOut') {
+      return required('already_settled', `Bond ${bondId} was already ${bond.status} when first seen here.`);
+    }
   }
 
   // ---- 6. valid bond: status mapping -----------------------------------------------------------
-  const status: Status =
-    bond.status === 'Open'
-      ? 'posted'
-      : bond.status === 'Accepted'
-        ? 'accepted'
-        : bond.status === 'Slashed'
-          ? 'slashed'
-          : 'expired';
-  const closeNow: CloseReason | null =
-    status === 'slashed' && submission.state === 'open' && !baseCtx.closed ? 'slashed' : null;
-  const ctx: RenderContext = {
-    ...baseCtx,
-    status,
-    repoInfo,
-    bond,
-    bondId,
-    nonce,
-    closed: baseCtx.closed ?? closeNow,
-    showClosed: baseCtx.showClosed || closeNow !== null,
+  const status = BOND_STATUS[bond.status];
+  const open = submission.state === 'open';
+  const slashHandled = previous.closed === 'slashed' && previous.bond === bondId;
+  const closeNow = status === 'slashed' && open && !slashHandled;
+  const reopen = status === 'posted' && !open && previous.closed === 'grace_expired' && submission.closedByUs === true;
+  // After a reopen the old reason no longer applies. A slash stays recorded so a maintainer's reopen is respected.
+  let closed: CloseReason | null = !open && !reopen ? previous.closed : null;
+  if (closeNow || slashHandled) closed = 'slashed';
+  return {
+    verdict: { status, bondId, notes: [`Bond ${bondId} is ${bond.status}.`] },
+    actions: [
+      ...(reopen ? [{ type: 'reopen' } as const] : []),
+      ...labelActions(submission.labels, STATUS_LABEL[status]!),
+      ...upsert({ ...base, status, bond, bondId, state: { closed, since: null, bond: bondId }, isClosed: (!open && !reopen) || closeNow }),
+      ...(closeNow ? [{ type: 'close', reason: 'slashed' } as const] : []),
+    ],
   };
-  const actions: Action[] = [...labelActions(submission.labels, STATUS_LABEL[status]!)];
-  if (closeNow) actions.push({ type: 'close', reason: closeNow });
-  actions.push(...upsert(ctx, false));
-  const notes = [`Bond ${bondId} is ${bond.status}.`];
-  if (input.earlierWithSameNonce === null) notes.push('Nonce reuse search was unavailable; reuse was not checked.');
-  return { verdict: { status, bondId, nonce, notes }, actions };
 }
-
-export { ALL_BOND_LABELS };

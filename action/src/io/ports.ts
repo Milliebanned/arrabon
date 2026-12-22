@@ -8,14 +8,26 @@ export interface ChainReader {
   getBond(bondIdHex: string): Promise<ChainResult<BondInfo>>;
 }
 
+export interface BondUse {
+  number: number;
+  login: string;
+  nonce: string;
+  bondId: string;
+}
+
 /** The GitHub operations the Action needs. */
 export interface GitHubPort {
   getSubmission(number: number): Promise<Submission>;
-  /** The bot-authored comment carrying the hidden marker, if any. */
+  /** The comment this Action wrote on the item, if any. */
   findBotComment(number: number): Promise<ExistingComment | null>;
-  /** Earlier issues/PRs whose body carries `nonce`. `null` when the search is unavailable. */
-  findEarlierWithNonce(nonce: string, beforeNumber: number): Promise<number[] | null>;
-  /** Open issues/PRs that already carry a bond:* label, oldest first. */
-  listOpenBondItems(max: number): Promise<number[]>;
+  /**
+   * Other issues/PRs by the SAME author that use this bond: an earlier one whose description carries the nonce, or any
+   * one whose bot comment records the bond. `null` when GitHub could not be asked.
+   */
+  findPriorUse(use: BondUse): Promise<number[] | null>;
+  /** Every open issue and PR, oldest first. */
+  listOpen(): Promise<Submission[]>;
+  /** Closed items that can still change: waiting for a decision, or recently edited to add a bond. */
+  listClosedToRefresh(now: Date): Promise<Submission[]>;
   apply(number: number, kind: Submission['kind'], action: Action): Promise<void>;
 }

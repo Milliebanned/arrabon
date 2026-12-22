@@ -8,6 +8,8 @@ export interface RepoInfo {
   minAmount: bigint;
   timeoutSecs: bigint;
   active: boolean;
+  /** Where slashed deposits go. Absent on contracts older than this field. */
+  slashTo?: string;
 }
 
 export interface BondInfo {
@@ -20,6 +22,7 @@ export interface BondInfo {
   /** Unix seconds. */
   deadline: bigint;
   status: BondStatus;
+  slashTo?: string;
 }
 
 /** Result of one chain read. `error` means "could not find out", never "no". */
@@ -49,6 +52,12 @@ export interface RepoConfigFile {
   trusted: string[];
   trustedAssociations: string[];
   graceHours: number;
+  /** Expected on-chain destination of slashed deposits. When set and different, the repo counts as unprotected. */
+  slashTo?: string;
+  /** ISO date. Submissions created before it never need a bond. */
+  enforceFrom?: string;
+  /** Page that helps a submitter post a bond. Linked first in the comment. */
+  helpUrl?: string;
 }
 
 export type ConfigResult =
@@ -71,6 +80,8 @@ export interface Submission {
   /** ISO 8601. */
   createdAt: string;
   labels: string[];
+  /** Closed right now, and by this Action's own account. */
+  closedByUs?: boolean;
 }
 
 /** The bot's previous comment on this submission, if any. */
@@ -87,13 +98,12 @@ export interface DecideInput {
   graceHoursOverride?: number;
   /** Result of `get_repo(config.repo)`. Undefined only when config is not ok. */
   repoLookup?: ChainResult<RepoInfo>;
-  /** Result of `get_bond(bond_id)`. Needed only when a nonce is present and the author is not exempt. */
+  /** The bond to judge: the one already linked to this submission, else the one derived from the description. */
+  bondId?: string;
+  /** Result of `get_bond(bondId)`. */
   bondLookup?: ChainResult<BondInfo>;
-  /**
-   * Numbers of EARLIER issues/PRs in this repo whose body carries the same nonce.
-   * `null` = the search could not be performed (treated as "no evidence of reuse").
-   */
-  earlierWithSameNonce: number[] | null;
+  /** Other submissions by the same author that already use this bond. `null` = could not find out. */
+  priorUse: number[] | null;
   submission: Submission;
   existingComment: ExistingComment | null;
   now: Date;
@@ -106,7 +116,9 @@ export type Status =
   | 'config_invalid'
   | 'unprotected'
   | 'rpc_error'
+  | 'reuse_check_error'
   | 'exempt'
+  | 'paused'
   | 'required'
   | 'posted'
   | 'accepted'
@@ -119,18 +131,19 @@ export type RequiredReason =
   | 'bond_not_found'
   | 'wrong_repo'
   | 'wrong_maintainer'
-  | 'amount_too_low'
-  | 'nonce_reused';
+  | 'nonce_reused'
+  | 'already_settled';
 
-export type UnprotectedReason = 'repo_not_registered' | 'token_mismatch';
+export type ExemptReason = 'exempt_login' | 'exempt_association' | 'exempt_before_start';
+
+export type UnprotectedReason = 'repo_not_registered' | 'token_mismatch' | 'slash_to_mismatch';
 
 export type CloseReason = 'slashed' | 'grace_expired';
 
 export interface Verdict {
   status: Status;
-  reason?: RequiredReason | UnprotectedReason | 'repo_mismatch' | 'exempt_login' | 'exempt_association';
+  reason?: RequiredReason | UnprotectedReason | 'repo_mismatch' | ExemptReason;
   bondId?: string;
-  nonce?: string;
   /** Human-readable lines for the Actions log. */
   notes: string[];
 }
@@ -140,7 +153,8 @@ export type Action =
   | { type: 'remove_label'; label: string }
   | { type: 'create_comment'; body: string }
   | { type: 'update_comment'; id: number; body: string }
-  | { type: 'close'; reason: CloseReason };
+  | { type: 'close'; reason: CloseReason }
+  | { type: 'reopen' };
 
 export interface Decision {
   verdict: Verdict;

@@ -1,9 +1,11 @@
 import type { ConfigResult, RepoConfigFile } from './types';
 
 export const DEFAULT_RPC_URL = 'https://soroban-testnet.stellar.org';
-export const DEFAULT_ASSOCIATIONS = ['OWNER', 'MEMBER', 'COLLABORATOR'];
+export const DEFAULT_ASSOCIATIONS = ['OWNER', 'MEMBER', 'COLLABORATOR', 'CONTRIBUTOR'];
+export const DEFAULT_TRUSTED = ['dependabot[bot]', 'renovate[bot]', 'github-actions[bot]'];
 export const DEFAULT_GRACE_HOURS = 24;
 const MAX_GRACE_HOURS = 24 * 365;
+const MAX_REPO_LENGTH = 128;
 
 const KNOWN_ASSOCIATIONS = new Set([
   'OWNER',
@@ -17,6 +19,7 @@ const KNOWN_ASSOCIATIONS = new Set([
 ]);
 
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const ISO_DATE_RE = /^\d{4}-\d\d-\d\d(T\d\d:\d\d(:\d\d(\.\d+)?)?Z)?$/;
 const CANONICAL_REPO_RE = /^[a-z0-9_.-]+\/[a-z0-9_.-]+$/;
 // Format check only; the SDK verifies the strkey checksum when the value is used.
 const CONTRACT_RE = /^C[A-Z2-7]{55}$/;
@@ -70,8 +73,8 @@ export function parseConfig(text: string | null): ConfigResult {
     errors.push(
       `"repo" must be written in lowercase because the contract stores names in one canonical lowercase spelling (use "${o.repo.toLowerCase()}")`,
     );
-  } else if (o.repo.length < 3 || o.repo.length > 100) {
-    errors.push('"repo" must be 3 to 100 characters');
+  } else if (o.repo.length < 3 || o.repo.length > MAX_REPO_LENGTH) {
+    errors.push(`"repo" must be 3 to ${MAX_REPO_LENGTH} characters`);
   }
   if (typeof o.maintainer !== 'string' || !ACCOUNT_RE.test(o.maintainer)) {
     errors.push('"maintainer" must be a Stellar account address starting with G (56 characters)');
@@ -81,7 +84,7 @@ export function parseConfig(text: string | null): ConfigResult {
     errors.push('"token" must be the bond token contract address starting with C (56 characters)');
   }
 
-  const trusted = o.trusted ?? [];
+  const trusted = o.trusted ?? DEFAULT_TRUSTED;
   if (!Array.isArray(trusted) || !trusted.every((x) => typeof x === 'string' && x.trim() !== '')) {
     errors.push('"trusted" must be an array of non-empty strings');
   }
@@ -99,6 +102,27 @@ export function parseConfig(text: string | null): ConfigResult {
     errors.push(`"graceHours" must be a number greater than 0 and at most ${MAX_GRACE_HOURS}`);
   }
 
+  const { slashTo, enforceFrom } = o;
+  if (slashTo !== undefined && (typeof slashTo !== 'string' || !(ACCOUNT_RE.test(slashTo) || CONTRACT_RE.test(slashTo)))) {
+    errors.push('"slashTo" must be a Stellar address starting with G or C (56 characters)');
+  } else if (slashTo !== undefined && slashTo === o.maintainer) {
+    errors.push('"slashTo" must not be the maintainer address; the contract refuses that');
+  }
+  if (enforceFrom !== undefined && (typeof enforceFrom !== 'string' || !ISO_DATE_RE.test(enforceFrom) || Number.isNaN(Date.parse(enforceFrom)))) {
+    errors.push('"enforceFrom" must be a UTC date such as "2026-12-22" or "2026-12-22T09:00:00Z"');
+  }
+
+  let helpUrl: string | undefined;
+  if (o.helpUrl !== undefined) {
+    try {
+      const u = new URL(String(o.helpUrl));
+      if (typeof o.helpUrl === 'string' && u.protocol === 'https:' && !u.username && !u.password) helpUrl = u.href;
+    } catch {
+      // reported below
+    }
+    if (!helpUrl) errors.push('"helpUrl" must be an https URL without a user name or password');
+  }
+
   if (errors.length > 0) return { kind: 'invalid', errors };
 
   const config: RepoConfigFile = {
@@ -112,6 +136,9 @@ export function parseConfig(text: string | null): ConfigResult {
     trusted: (trusted as string[]).map((s) => s.trim()),
     trustedAssociations: (assoc as string[]).map((s) => s.toUpperCase()),
     graceHours: grace as number,
+    ...(slashTo !== undefined ? { slashTo: slashTo as string } : {}),
+    ...(enforceFrom !== undefined ? { enforceFrom: enforceFrom as string } : {}),
+    ...(helpUrl !== undefined ? { helpUrl } : {}),
   };
   return { kind: 'ok', config };
 }

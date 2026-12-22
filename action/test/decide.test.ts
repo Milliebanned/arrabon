@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { deriveBondId } from '../src/core/bondId';
 import { decide } from '../src/core/decide';
-import { COMMENT_MARKER } from '../src/core/render';
+import { COMMENT_MARKER } from '../src/core/state';
 import type { Action, Decision } from '../src/core/types';
 import {
-  MAINTAINER, NONCE, NOW, OTHER_MAINTAINER, REPO, bondInfo, cfg, input, okConfig, repoInfo, submission,
+  MAINTAINER, NONCE, NOW, OTHER_MAINTAINER, REPO, bondInfo, cfg, input, noticed, okConfig, repoInfo, submission,
 } from './helpers';
 
 const types = (d: Decision) => d.actions.map((a) => a.type);
@@ -15,6 +15,7 @@ const commentBody = (d: Decision) => {
   const a = d.actions.find((x) => x.type === 'create_comment' || x.type === 'update_comment');
   return a && (a.type === 'create_comment' || a.type === 'update_comment') ? a.body : null;
 };
+const linked = noticed(0, { since: null, bond: deriveBondId(REPO, 'Octocat', NONCE) });
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
 
 // ---- SPEC 5: config rules ------------------------------------------------------------------------
@@ -103,21 +104,14 @@ test('6.0 no marker -> bond:required + one comment with instructions', () => {
   assert.equal(d.verdict.reason, 'missing_marker');
   assert.deepEqual(labelsAdded(d), ['bond:required']);
   const body = commentBody(d)!;
-  assert.match(body, /bondctl post --repo acme\/widgets --login Octocat/);
-  assert.doesNotMatch(body, /stellar contract invoke/);
-  assert.match(body, /Bond-Nonce: <32 hex characters>/);
-  assert.match(body, /BOND_CONTRACT=C/);
-  assert.match(body, /before\*\*, or right after/);
-  assert.match(body, /description\*\* of this issue/);
-  assert.match(body, /not in a comment/);
-  assert.match(body, /1\.0000000 tokens/);
-  assert.match(body, /test token/i);
+  assert.ok(body.startsWith(COMMENT_MARKER)); // wording: render.test.ts
   assert.ok(!d.actions.some((a) => a.type === 'close'));
 });
-test('6.0 malformed marker -> required, comment quotes the bad line', () => {
+test('6.0 malformed marker -> required, comment explains without quoting it', () => {
   const d = decide(input({ submission: submission({ body: 'Bond-Nonce: 1234' }), bondLookup: undefined }));
   assert.equal(d.verdict.reason, 'malformed_marker');
-  assert.match(commentBody(d)!, /found `1234`/);
+  assert.match(commentBody(d)!, /not valid/);
+  assert.doesNotMatch(commentBody(d)! + d.verdict.notes.join(), /1234/);
 });
 test('6.2 BondNotFound -> required, comment shows the derived bond id', () => {
   const d = decide(input({ bondLookup: { kind: 'not_found' } }));
@@ -128,7 +122,6 @@ test('6.2 BondNotFound -> required, comment shows the derived bond id', () => {
 test('6.1 bond id uses lowercase repo+login and the nonce (SPEC test vector)', () => {
   const d = decide(input());
   assert.equal(d.verdict.bondId, 'd8d98516a94874af5a21a10d750b28ff6bac351c2552fbc992bd1c4bc49b57e0');
-  assert.equal(d.verdict.nonce, NONCE);
 });
 test('6.1 uppercase nonce in body yields the same bond id', () => {
   const d = decide(input({ submission: submission({ body: `Bond-Nonce: ${NONCE.toUpperCase()}` }) }));
@@ -147,36 +140,22 @@ test('6.3 bond held under another maintainer is invalid', () => {
   const d = decide(input({ bondLookup: { kind: 'ok', value: bondInfo({ maintainer: OTHER_MAINTAINER }) } }));
   assert.equal(d.verdict.reason, 'wrong_maintainer');
 });
-test('6.4 amount below repo min is invalid (open bond)', () => {
-  const d = decide(input({ bondLookup: { kind: 'ok', value: bondInfo({ amount: 9_999_999n }) } }));
-  assert.equal(d.verdict.reason, 'amount_too_low');
-  assert.match(commentBody(d)!, /below this repository's minimum/);
-});
-test('6.4 amount exactly at min is valid', () => {
-  assert.equal(decide(input({ bondLookup: { kind: 'ok', value: bondInfo({ amount: 10_000_000n }) } })).verdict.status, 'posted');
-});
-test('6.4 raising min_amount later does not invalidate settled bonds (Accepted/Slashed/TimedOut), but an Open one below min is invalid', () => {
-  const raised = { kind: 'ok' as const, value: repoInfo({ minAmount: 50_000_000n }) };
-  for (const [status, expected] of [['Accepted', 'accepted'], ['Slashed', 'slashed'], ['TimedOut', 'expired']] as const) {
-    const d = decide(input({ repoLookup: raised, bondLookup: { kind: 'ok', value: bondInfo({ status }) } }));
-    assert.equal(d.verdict.status, expected, status);
+test("6.4 the minimum is the contract's job at posting time; raising it later changes nothing", () => {
+  for (const [status, expected] of [['Open', 'posted'], ['Slashed', 'slashed']] as const) {
+    const d = decide(input({ repoLookup: { kind: 'ok', value: repoInfo({ minAmount: 50_000_000n }) }, bondLookup: { kind: 'ok', value: bondInfo({ status }) } }));
+    assert.equal(d.verdict.status, expected);
   }
-  const open = decide(input({ repoLookup: raised, bondLookup: { kind: 'ok', value: bondInfo({ status: 'Open' }) } }));
-  assert.equal(open.verdict.reason, 'amount_too_low');
 });
 test('6.5 nonce used by an earlier submission -> required (nonce_reused)', () => {
-  const d = decide(input({ earlierWithSameNonce: [3, 7] }));
+  const d = decide(input({ priorUse: [3, 7] }));
   assert.equal(d.verdict.status, 'required');
   assert.equal(d.verdict.reason, 'nonce_reused');
   assert.match(commentBody(d)!, /#3, #7/);
 });
-test('6.5 only EARLIER submissions count (later or same number is ignored)', () => {
-  assert.equal(decide(input({ earlierWithSameNonce: [10, 11, 99] })).verdict.status, 'posted');
-});
-test('6.5 reuse search unavailable: not blocked, but noted', () => {
-  const d = decide(input({ earlierWithSameNonce: null }));
-  assert.equal(d.verdict.status, 'posted');
-  assert.match(d.verdict.notes.join(' '), /reuse was not checked/);
+test('6.5 reuse check unavailable: nothing is changed for a new bond', () => {
+  const d = decide(input({ priorUse: null }));
+  assert.equal(d.verdict.status, 'reuse_check_error');
+  assert.deepEqual(d.actions, []);
 });
 
 // ---- SPEC 6.6: status mapping -----------------------------------------------------------------------
@@ -187,10 +166,10 @@ for (const [chain, status, label] of [
   ['TimedOut', 'expired', 'bond:expired'],
 ] as const) {
   test(`6.6 ${chain} -> ${label}`, () => {
-    const d = decide(input({ bondLookup: { kind: 'ok', value: bondInfo({ status: chain }) } }));
+    const d = decide(input({ existingComment: linked, bondLookup: { kind: 'ok', value: bondInfo({ status: chain }) } }));
     assert.equal(d.verdict.status, status);
     assert.deepEqual(labelsAdded(d), [label]);
-    assert.equal(d.actions.filter((a) => a.type === 'create_comment').length, 1);
+    assert.equal(d.actions.filter((a) => a.type === 'update_comment').length, 1);
   });
 }
 test('6.6 Slashed closes an open issue (and a PR); the comment records the closure', () => {
@@ -229,49 +208,50 @@ test('label already present (any case) is not re-added', () => {
 });
 
 // ---- grace / closing ----------------------------------------------------------------------------------
-test('grace: unbonded item younger than graceHours stays open and the comment states the deadline', () => {
-  const d = decide(input({ submission: submission({ body: 'x', createdAt: hoursAgo(23.9) }) }));
+test('grace: before graceHours have passed since the notice it stays open and the comment states the deadline', () => {
+  const d = decide(input({ submission: submission({ body: 'x' }), existingComment: noticed(23.9) }));
   assert.ok(!types(d).includes('close'));
   assert.match(commentBody(d)!, /closed automatically/);
-  assert.match(commentBody(d)!, new RegExp(new Date(NOW.getTime() + 0.1 * 3_600_000).toISOString().slice(0, 16)));
+  assert.match(commentBody(d)!, new RegExp(new Date(NOW.getTime() + 0.1 * 3_600_000).toISOString().slice(0, 16).replace('T', ' ')));
 });
 test('grace: exactly at graceHours the item is closed', () => {
-  const d = decide(input({ submission: submission({ body: 'x', createdAt: hoursAgo(24) }) }));
+  const d = decide(input({ submission: submission({ body: 'x' }), existingComment: noticed(24) }));
   assert.deepEqual(d.actions.find((a) => a.type === 'close'), { type: 'close', reason: 'grace_expired' });
   assert.match(commentBody(d)!, /submission-bond:closed=grace_expired/);
-  assert.match(commentBody(d)!, /not be reopened automatically/);
+  assert.match(commentBody(d)!, /reopens by itself/);
 });
-test('grace: any invalid-bond reason is closed after grace (not found, wrong repo, low amount, reuse, malformed)', () => {
-  const old = { createdAt: hoursAgo(25) };
+test('grace: any invalid-bond reason is closed after grace (not found, wrong repo or maintainer, reuse, malformed)', () => {
+  const existingComment = noticed(25);
   const cases = [
-    input({ submission: submission({ ...old, body: 'Bond-Nonce: zz' }) }),
-    input({ submission: submission(old), bondLookup: { kind: 'not_found' } }),
-    input({ submission: submission(old), bondLookup: { kind: 'ok', value: bondInfo({ repo: 'a/b' }) } }),
-    input({ submission: submission(old), bondLookup: { kind: 'ok', value: bondInfo({ amount: 1n }) } }),
-    input({ submission: submission(old), earlierWithSameNonce: [2] }),
+    input({ existingComment, submission: submission({ body: 'Bond-Nonce: zz' }) }),
+    input({ existingComment, bondLookup: { kind: 'not_found' } }),
+    input({ existingComment, bondLookup: { kind: 'ok', value: bondInfo({ repo: 'a/b' }) } }),
+    input({ existingComment, bondLookup: { kind: 'ok', value: bondInfo({ maintainer: OTHER_MAINTAINER }) } }),
+    input({ existingComment, priorUse: [2] }),
   ];
   for (const c of cases) assert.ok(types(decide(c)).includes('close'), c.submission.body);
 });
 test('grace: a VALID bond is never closed for age (posted/accepted/expired)', () => {
   for (const status of ['Open', 'Accepted', 'TimedOut'] as const) {
-    const d = decide(input({ submission: submission({ createdAt: hoursAgo(10_000) }), bondLookup: { kind: 'ok', value: bondInfo({ status }) } }));
+    const d = decide(input({ submission: submission({ createdAt: hoursAgo(10_000) }), existingComment: linked, bondLookup: { kind: 'ok', value: bondInfo({ status }) } }));
     assert.ok(!types(d).includes('close'), status);
   }
 });
 test('grace: config graceHours and the action override both apply (override wins)', () => {
-  const sub = submission({ body: 'x', createdAt: hoursAgo(5) });
-  assert.ok(!types(decide(input({ submission: sub }))).includes('close'));
-  assert.ok(types(decide(input({ submission: sub, config: okConfig({ graceHours: 4 }) }))).includes('close'));
-  assert.ok(types(decide(input({ submission: sub, graceHoursOverride: 2 }))).includes('close'));
-  assert.ok(!types(decide(input({ submission: sub, config: okConfig({ graceHours: 4 }), graceHoursOverride: 100 }))).includes('close'));
-  assert.ok(!types(decide(input({ submission: sub, graceHoursOverride: Number.NaN }))).includes('close'), 'invalid override ignored');
+  const sub = submission({ body: 'x', createdAt: hoursAgo(500) });
+  const existingComment = noticed(5);
+  assert.ok(!types(decide(input({ existingComment, submission: sub }))).includes('close'));
+  assert.ok(types(decide(input({ existingComment, submission: sub, config: okConfig({ graceHours: 4 }) }))).includes('close'));
+  assert.ok(types(decide(input({ existingComment, submission: sub, graceHoursOverride: 2 }))).includes('close'));
+  assert.ok(!types(decide(input({ existingComment, submission: sub, config: okConfig({ graceHours: 4 }), graceHoursOverride: 100 }))).includes('close'));
+  assert.ok(!types(decide(input({ existingComment, submission: sub, graceHoursOverride: Number.NaN }))).includes('close'), 'invalid override ignored');
 });
 test('grace: already-closed item (closed by a human) is not closed again', () => {
   const d = decide(input({ submission: submission({ body: 'x', state: 'closed', createdAt: hoursAgo(999) }) }));
   assert.ok(!types(d).includes('close'));
 });
-test('reopen is NOT automatic and re-closing is not repeated: sticky closed flag blocks a second close', () => {
-  const closedBefore = `${COMMENT_MARKER}\n<!-- submission-bond:closed=grace_expired -->\nold`;
+test('re-closing is not repeated: the recorded closure blocks a second close for the same reason', () => {
+  const closedBefore = noticed(999, { closed: 'grace_expired' }).body;
   const d = decide(input({
     submission: submission({ body: 'x', state: 'open', createdAt: hoursAgo(999), labels: ['bond:required'] }),
     existingComment: { id: 1, body: closedBefore },
@@ -280,21 +260,21 @@ test('reopen is NOT automatic and re-closing is not repeated: sticky closed flag
   const slashed = decide(input({
     bondLookup: { kind: 'ok', value: bondInfo({ status: 'Slashed' }) },
     submission: submission({ state: 'open' }),
-    existingComment: { id: 1, body: `${COMMENT_MARKER}\n<!-- submission-bond:closed=slashed -->\nold` },
+    existingComment: noticed(0, { since: null, closed: 'slashed', bond: deriveBondId(REPO, 'Octocat', NONCE) }),
   }));
   assert.ok(!types(slashed).includes('close'));
   // and the flag survives the rewrite of the comment
   assert.match(commentBody(slashed) ?? '<!-- submission-bond:closed=slashed -->', /closed=slashed/);
 });
-test('a bond added after the bot closed the item: label/comment update, but never reopened', () => {
+test('a bond added after the bot closed the item: not reopened when someone else closed it since', () => {
   const d = decide(input({
     submission: submission({ state: 'closed', labels: ['bond:required'] }),
-    existingComment: { id: 1, body: `${COMMENT_MARKER}\n<!-- submission-bond:closed=grace_expired -->\nold` },
+    existingComment: noticed(30, { closed: 'grace_expired' }),
   }));
   assert.equal(d.verdict.status, 'posted');
   assert.deepEqual(labelsAdded(d), ['bond:posted']);
   assert.match(commentBody(d)!, /closed earlier/);
-  assert.ok(d.actions.every((a) => !(a.type as string).includes('reopen')));
+  assert.ok(!types(d).includes('reopen'));
 });
 
 // ---- RPC failure: fail safe ------------------------------------------------------------------------------
@@ -328,7 +308,7 @@ test('RPC down does not matter for exempt authors or missing markers resolved wi
 // ---- idempotence ------------------------------------------------------------------------------------------------
 test('feeding back the result produces no further actions (comment text is stable)', () => {
   for (const status of ['Open', 'Accepted', 'Slashed', 'TimedOut'] as const) {
-    const first = decide(input({ bondLookup: { kind: 'ok', value: bondInfo({ status }) } }));
+    const first = decide(input({ existingComment: linked, bondLookup: { kind: 'ok', value: bondInfo({ status }) } }));
     const body = commentBody(first)!;
     const labels = labelsAdded(first);
     const second = decide(input({
@@ -367,7 +347,7 @@ test('config used for the contract call is the one from the file (maintainer unc
 });
 
 test('unknown / writer-only contract errors never cause a destructive action (they are rpc_error)', () => {
-  for (const code of [3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 99]) {
+  for (const code of [3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 99]) {
     const d = decide(input({
       bondLookup: { kind: 'error', message: `contract error #${code}` },
       submission: submission({ createdAt: hoursAgo(1000), labels: ['bond:required'] }),

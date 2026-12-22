@@ -7,11 +7,12 @@
  *  - the first valid line wins, even if a malformed `Bond-Nonce:` line appears before it.
  */
 const VALID = /^[ \t]*Bond-Nonce:[ \t]*([0-9a-f]{32})[ \t]*$/im;
-const ANY_LABEL = /^[ \t]*Bond-Nonce:[ \t]*(.*?)[ \t]*$/im;
+const ANY_LABEL = /^[ \t]*Bond-Nonce:/im;
 
 export type MarkerResult =
   | { kind: 'found'; nonce: string }
-  | { kind: 'malformed'; raw: string }
+  /** The bad text is deliberately not returned, so it can never be echoed into a comment or a log. */
+  | { kind: 'malformed' }
   | { kind: 'none' };
 
 export function parseMarker(body: string | null | undefined): MarkerResult {
@@ -19,9 +20,7 @@ export function parseMarker(body: string | null | undefined): MarkerResult {
   const text = (body ?? '').replace(/\r\n?/g, '\n');
   const ok = VALID.exec(text);
   if (ok && ok[1]) return { kind: 'found', nonce: ok[1].toLowerCase() };
-  const any = ANY_LABEL.exec(text);
-  if (any) return { kind: 'malformed', raw: (any[1] ?? '').slice(0, 80) };
-  return { kind: 'none' };
+  return ANY_LABEL.test(text) ? { kind: 'malformed' } : { kind: 'none' };
 }
 
 /** True when `body` carries exactly this nonce in a valid marker line (used to verify search hits). */

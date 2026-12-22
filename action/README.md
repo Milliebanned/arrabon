@@ -1,218 +1,133 @@
 # Submission Bond: GitHub Action
 
-Checks that issues and pull requests from unknown authors come with a refundable deposit
-("bond") on a Stellar Soroban contract, and reflects the bond's on-chain state on the GitHub item
-with a label and one comment.
+Asks people a repository does not know yet for a small refundable deposit ("bond") on a Stellar Soroban contract before
+their issue or pull request is reviewed, and shows the state of that deposit with one label and one comment.
 
-The Action **only reads the chain** (Soroban RPC `simulateTransaction` on `get_repo` and `get_bond`).
-It never holds, asks for or needs a secret key. `npm run lint` fails the build if shipped code mentions
-`Keypair`, secret keys, signing or `sendTransaction`.
-
-Status: built and unit-tested against the interface in `docs/SPEC.md`, and run live on the issue path against the
-deployed testnet contract in a public sandbox repository (see [What is NOT verified or not built](#what-is-not-verified-or-not-built)
-for what was not run live, notably the pull request path).
-On testnet the bond token is a test token with no monetary value.
-
-## What it does
-
-For each issue / pull request it handles:
-
-1. Reads `.github/submission-bond.json` from the repository's **default branch** through the API.
-2. Checks the config's `repo` is this repo (and written in lowercase), then calls
-   `get_repo(repo, maintainer)` with the **lowercase** repo name and the config's `maintainer`. Rules are keyed by
-   (repo, maintainer), so another party registering the same name cannot interfere. If there is no such entry, or its
-   `token` differs from the config's `token`, the repo is reported as **not protected** and nothing else is done.
-3. Authors are exempt if their login is in `trusted` (case-insensitive, bots included), or their
-   `author_association` is in `trustedAssociations`. Exempt authors get no label and no new comment; stale `bond:*`
-   labels are removed.
-4. Everyone else needs a line `Bond-Nonce: <32 hex>` in the description. The bond id is
-   `sha256("submission-bond/v1|" + lower(repo) + "|" + lower(login) + "|" + nonce)`, so a bond only works for the
-   login it was made for.
-5. `get_bond(bond_id)` must exist, belong to this repo and maintainer, hold at least `min_amount`, and its nonce
-   must not appear on an earlier issue/PR of the repo.
-6. Sets exactly one `bond:*` label (removing other `bond:*` labels) and creates or updates **one** comment
-   (found by a hidden `<!-- submission-bond:v1 -->` marker on a Bot-authored comment).
-
-| Chain state | Label | Result |
-|---|---|---|
-| no valid bond | `bond:required` | comment with step-by-step instructions; closed after `graceHours` |
-| `Open` | `bond:posted` | waiting for the maintainer |
-| `Accepted` | `bond:accepted` | deposit refunded |
-| `Slashed` | `bond:slashed` | **closed** |
-| `TimedOut` | `bond:expired` | deposit refunded |
-
-Not-valid reasons shown in the comment: missing marker, malformed marker, bond not found, wrong repo, wrong
-maintainer, amount below minimum, nonce already used.
-
-Closing happens in two cases only: a `Slashed` bond, and an unbonded submission older than `graceHours`
-(scheduled or later events). Closing uses `not_planned` for issues. **Reopening is never automatic**, and the Action
-does not close an item a second time after a maintainer reopens it (the closure is recorded in the hidden comment
-marker).
-
-### Fail-safe behaviour
-
-| Situation | What happens |
-|---|---|
-| RPC unreachable, times out, or returns something undecodable | Warning in the log, **no label, comment or close**. Retried 3 times (500 ms, 1 s backoff, 20 s per try). Next run tries again. |
-| Archived ledger entry (needs restore) | Treated as an RPC error, not as "no bond". |
-| Any contract error other than RepoNotFound (#2) on `get_repo` or BondNotFound (#4) on `get_bond`, including the writer-side codes 11 TokenMismatch, 12 LockupTooLong, 13 UnsupportedToken and unknown codes | Treated as an RPC error: no label, comment or close. |
-| Config file missing | Warning, nothing changed. |
-| Config invalid (bad JSON, bad address, mixed-case `repo`, missing `token`, `repo` is another repo, ...) | Job fails with the list of problems, nothing changed. |
-| No `get_repo(repo, maintainer)` entry, or its token differs from the config's | Warning, nothing changed. `comment-when-unprotected: true` also posts one explanatory comment. |
-| Reuse search (GitHub search API) fails | Logged; the bond is accepted without the reuse check. It never causes a close. |
+It **only reads the chain**. It never holds, asks for or needs a secret key. Stellar testnet only.
 
 ## Install
 
-1. Register the repo on the contract with your maintainer key (`bondctl register`, from the `client/` package; outside this Action).
-2. Commit `.github/submission-bond.json` (template: [`examples/submission-bond.json`](examples/submission-bond.json)).
-3. Commit the workflow (template: [`examples/submission-bond.yml`](examples/submission-bond.yml)):
+1. Register the repository on the contract with your maintainer key (see [`client/`](../client/)).
+2. Commit `.github/submission-bond.json` to the default branch, from [`examples/submission-bond.json`](examples/submission-bond.json).
+3. Commit the workflow, from [`examples/submission-bond.yml`](examples/submission-bond.yml). Replace `OWNER` and `REF`.
 
-```yaml
-name: Submission Bond
-on:
-  issues:
-    types: [opened, edited, reopened]
-  pull_request_target:
-    types: [opened, edited, reopened]
-  schedule:
-    - cron: '17 * * * *'
-  workflow_dispatch:
-permissions:
-  contents: read
-  issues: write
-  pull-requests: write
-concurrency:
-  group: submission-bond-${{ github.event.issue.number || github.event.pull_request.number || 'sweep' }}
-  cancel-in-progress: false
-jobs:
-  bond:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: OWNER/submission-bond/action@REF
-```
+Set `dry-run: 'true'` first to read the planned actions in the log. `dist/` is committed, so there is no build step.
 
-Replace `OWNER/.../action@REF` with where this Action lives. `dist/` is committed, so no build step is needed.
-Start with `dry-run: 'true'` to read the planned actions in the log.
+### Pull requests
 
-### Scheduled runs
+New and edited pull requests are picked up by the schedule, every 15 minutes in the example. No special permission is
+needed. GitHub can delay scheduled runs, and stops them in public repositories after 60 days without activity.
 
-`schedule` and `workflow_dispatch` re-check up to `max-items` (default 100) **open** issues/PRs that already carry a
-`bond:*` label, oldest first. That is how `bond:posted` becomes `bond:accepted`/`bond:slashed` after a maintainer
-decides, and how unbonded items get closed once `graceHours` pass. Items that never received a label are only
-checked on their own events.
+For instant checks, add the `pull_request_target` trigger. Since 2 December 2026 GitHub
+[blocks that event in public repositories by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target):
+runs end in `startup_failure` with no jobs. An admin can allow it under Settings > Actions > Policies. The policy is an
+allowlist, so limit it to this workflow file and list `issues`, `schedule`, `workflow_dispatch` and `pull_request_target`.
+The plain `pull_request` event is no substitute: for forks its token is read-only.
 
-## Config file
+## What it does
+
+| Situation | Label | Result |
+|---|---|---|
+| Trusted author, or created before `enforceFrom` | none | nothing |
+| No valid bond | `bond:required` | one comment with instructions; closed `graceHours` after that notice |
+| Bond open | `bond:posted` | waits for the maintainer; reopened if this Action had closed it for lack of a bond |
+| Bond accepted | `bond:accepted` | deposit refunded |
+| Bond slashed | `bond:slashed` | closed; the deposit went to the contract's `slash_to` address |
+| Bond timed out | `bond:expired` | deposit refunded |
+
+* The submitter adds `Bond-Nonce: <32 hex>` to the description. The bond id is a hash of repo, GitHub login and nonce
+  ([SPEC](../docs/SPEC.md)), so a bond works only for the login it was made for.
+* **One bond, one submission.** The first valid bond is recorded in a hidden line of the bot's comment and stays linked,
+  even if the author edits the description or renames the account. The same author cannot use it on another item. What
+  other people write is ignored.
+* A bond that was already refunded when first seen is not credited, because it may belong elsewhere. Such an item is
+  labelled `bond:required` but never closed for it; a maintainer decides.
+* **Closing** happens only for a slashed bond, or once the grace period since the notice is over. The run that gives notice
+  never closes. The Action does not close an item twice for the same reason, so a maintainer's reopen stands.
+* If the repository is inactive on the contract, nobody can post a bond, so none is asked for and nothing is closed.
+
+### Scheduled and manual runs
+
+They read every open issue and PR and check up to `max-items`: new and unbonded items first, then items waiting for a
+decision, including closed or merged ones. If there are more, each run checks a different part. Settled items are
+skipped. Without `enforceFrom`, items older than 7 days that were never checked are left alone, so installing does not
+notify a whole backlog.
+
+`GITHUB_TOKEN` allows 1,000 API requests per hour per repository. A run needs about one per checked item plus one per
+100 open items; on a very large repository lower `max-items` or run less often.
+
+### When something cannot be read
+
+| Problem | What happens |
+|---|---|
+| RPC down, undecodable answer, archived entry, unexpected contract error | Nothing is changed. Warning in the log and job summary, output `unchecked`. The next run tries again. |
+| GitHub cannot list the author's other items | The same, for a new bond. A bond already linked keeps its status. |
+| Config missing | Warning; nothing is changed. |
+| Config invalid, or for another repository | The job fails and lists the problems. |
+| Not registered, or on-chain token or `slash_to` differs from the config | Warning: not protected; nothing is changed. |
+
+## Config: `.github/submission-bond.json`
+
+Read from the default branch, so only people who can push there can change it.
 
 | Field | Required | Meaning |
 |---|---|---|
-| `version` | yes | must be `1` |
-| `network` | no | only `"testnet"` is supported (default) |
-| `rpcUrl` | no | default `https://soroban-testnet.stellar.org`; must be https (http only for localhost) |
-| `contract` | yes | Submission Bond contract address (`C...`) |
-| `repo` | yes | `owner/name`, **lowercase** (mixed case is rejected with a clear error); must equal the real repository case-insensitively. Always sent lowercase to the contract. |
-| `maintainer` | yes | `G...` address that registered the repo; used as the second argument of `get_repo` |
-| `token` | yes | `C...` bond token contract; must equal the token stored on-chain for (repo, maintainer) |
-| `trusted` | no | logins (and bots, e.g. `dependabot[bot]` or `dependabot`) that never need a bond |
-| `trustedAssociations` | no | default `["OWNER","MEMBER","COLLABORATOR"]` |
-| `graceHours` | no | number > 0, default `24` |
+| `version` | yes | `1` |
+| `contract` | yes | Submission Bond contract (`C...`) |
+| `repo` | yes | `owner/name` in lowercase, at most 128 characters |
+| `maintainer` | yes | `G...` address that registered the repo |
+| `token` | yes | deposit token (`C...`); must match the chain |
+| `slashTo` | no | where slashed deposits go; if set, it must match the chain |
+| `enforceFrom` | no, recommended | date such as `2026-12-22`; older submissions never need a bond |
+| `graceHours` | no | hours between notice and closing, default `24` |
+| `trusted` | no | logins that need no bond, default `dependabot[bot]`, `renovate[bot]`, `github-actions[bot]` |
+| `trustedAssociations` | no | default `OWNER`, `MEMBER`, `COLLABORATOR`, `CONTRIBUTOR` (anyone with a merged commit) |
+| `helpUrl` | no | https page that helps submitters post a bond; linked first in the comment |
+| `rpcUrl`, `network` | no | default `https://soroban-testnet.stellar.org`, `testnet` (the only one supported) |
 
-Only people who can push to the default branch can change this file; that is what ties the GitHub repo to a Stellar
-address.
+Setting `trusted` or `trustedAssociations` replaces the default list. Inputs and outputs are described in
+[`action.yml`](action.yml). If you pass your own `github-token`, also set `bot-login` to its account.
 
-## Inputs and outputs
+## Security
 
-| Input | Default | |
-|---|---|---|
-| `github-token` | `${{ github.token }}` | Needs `issues: write`, `pull-requests: write`, `contents: read`. Use the default token: the comment is found by requiring a Bot author, so a personal access token (a `User`) would create a duplicate comment on each run. |
-| `config-path` | `.github/submission-bond.json` | read from the default branch |
-| `grace-hours` | (config) | overrides `graceHours` |
-| `dry-run` | `false` | log only |
-| `comment-when-unprotected` | `false` | see above |
-| `max-items` | `100` | scheduled runs only |
+* **No submitted code runs.** There is no checkout, and login, association, state, labels and body are only treated as data. That
+  is what makes the optional `pull_request_target` safe. Never add a checkout of PR code or `${{ github.event... }}`
+  text in a `run:` step to this workflow.
+* Text from a submission is never repeated in the comment. State is read only from the first lines of a comment written by
+  `bot-login`. Another workflow running as `github-actions[bot]` that posts user text verbatim could imitate it.
+* `rpcUrl` is trusted: a lying server could invent bonds.
+* `npm run lint` fails if `src/` mentions keys, signing, sending transactions or running processes. It is a text check.
 
-Outputs: `status` (of the first item: `unconfigured`, `config_invalid`, `unprotected`, `rpc_error`, `exempt`,
-`required`, `posted`, `accepted`, `slashed`, `expired`, `none`), `bond-id`, `processed`, `closed`.
+## Known limits
 
-## Security notes
-
-* **Why `pull_request_target` is safe here.** That event runs in the base repository with a write token even for
-  fork PRs, which is dangerous only when the workflow checks out or executes the PR's code. This Action does neither:
-  there is no `actions/checkout`, nothing from the PR is executed, installed or built, and the only PR data it uses
-  is the event's author login, `author_association`, state, labels and body text, treated as data (regex-parsed, never
-  passed to a shell or evaluated). The config is read from the **default branch** through the API, never from the PR's
-  branch, so a PR cannot change the rules that apply to it. Do not add a checkout of the PR head, or interpolate
-  `${{ github.event.pull_request.body }}` / `title` into `run:` scripts in the same job.
-* Shipped code has no process execution (`child_process`), no secret handling and no transaction submission; `npm run lint`
-  enforces this with a text check.
-* The Action's comment slot cannot be hijacked by pasting the hidden marker: only comments by Bot accounts are matched.
-* `rpcUrl` comes from the default-branch config, so only people with write access choose which server is queried.
-  A malicious RPC could lie about bonds; use a server you trust.
-* Bonds are bound to a GitHub login by the hash, and the check uses the login on the item, not text in the body.
-  GitHub logins can be renamed or re-registered after an account is deleted; the bond follows the login string.
-* Nonce reuse is detected through GitHub search, which can lag a few minutes for brand-new items, and is
-  rate-limited (about 30 requests a minute). Two submissions created within the lag window with the same nonce can
-  both pass at first; every later re-check repeats the search, so the later (higher-numbered) one flips to
-  `bond:required` once the earlier one is indexed. If the search fails the check is skipped, never turned into a close.
-* The comment tells submitters to use a testnet test token. Nothing here handles real funds.
-
-## Decisions where the spec was open
-
-* Hex in `Bond-Nonce:` is accepted in either case and lowercased before hashing.
-* The minimum-amount check (`bond.amount >= min_amount`) applies while a bond is `Open`. A bond that is already
-  `Accepted`, `Slashed` or `TimedOut` is not invalidated if the maintainer later raises `min_amount`.
-* Exempt authors get no `bond:*` label (the spec has no label for them).
-* On `reopened`, labels and the comment are refreshed but the item is not closed again.
-* The instructions use the project CLI: `bondctl post --repo <repo> --login <login>` (syntax from `client/README.md`),
-  which prints the `Bond-Nonce:` line to paste into the description. The comment also says to post the bond before, or
-  right after, opening the item, and that the nonce goes in the body.
-* Only the repo's `token` is compared with the config; `bond.token` is not checked separately (the contract pins it at posting).
+* **New commits after a check are not noticed.** An author can push more after a bond is posted or accepted. Review the
+  final diff before merging.
+* **Changing `maintainer` in the config** makes bonds held by the old address invalid here. They get a new notice and
+  grace period. Settle open bonds first.
+* A private organisation member may appear to GitHub as a stranger. Add them to `trusted`.
+* A submitter whose bond expired and who adds a new one to a **pull request** is noticed only by a
+  `pull_request_target` run; the schedule skips settled items.
+* A closed pull request is checked for a newly added bond for 7 days after its last update.
+* Bonds are added by editing the description; comments are not read.
 
 ## Develop
 
 ```sh
-npm install
-npm run lint        # tsc --noEmit + guard against secrets/mocks in src/
-npm test            # node:test via tsx
-npm run build       # bundles src/main.ts to dist/index.js (esbuild, CJS, node20)
-npm run check-dist  # rebuild and fail if dist/ differs from git
+npm ci
+npm run lint        # types + the text check above
+npm test
+npm run check-dist  # rebuild; fails if dist/ differs from git
 ```
 
-Layout: `src/core/` is pure (no network, no clock; `decide(input) -> actions`), `src/io/` has the Soroban RPC reader
-and the GitHub adapter, `test/doubles/` holds the in-memory test doubles (never imported by `src/`).
+`src/core/` is pure policy (no network, no clock), `src/io/` talks to GitHub and the chain, `test/doubles/` holds the fakes.
+`test/run.test.ts` runs the whole Action with the real Octokit against a fake GitHub API.
 
-## What is verified
+## Verified live
 
-* 123 unit tests (see `npm test`): every row of SPEC sections 5 and 6, the bond id test vector (SHA-256 computed in
-  the test and also pinned), marker edge cases, login case-insensitivity, nonce reuse, token mismatch / foreign registrations, lowercase repo calls, RPC failure at
-  both calls, idempotent re-runs, grace expiry, reopen handling, forged-marker comments, dry-run.
-* Decoding of `Bond` / `RepoConfig` return values using real Stellar SDK `ScVal` encoders built from the contract's
-  struct definition in `contracts/bond/src/lib.rs`.
-* The Soroban RPC transport against the live testnet: a read-only simulation of a call to a contract that has no
-  `get_repo(repo, maintainer)` returns an error, which the reader maps to an error result (fail-safe), and an unreachable server is
-  also an error result.
-* The bundled `dist/index.js` loads and exits cleanly on an unhandled event.
+On 2026-12-22 **v0.1.0** ran on issues in [a public sandbox](https://github.com/Milliebanned/submission-bond-sandbox):
+required, posted, accepted, and slashed with the issue closed (copies in [`evidence/github/`](../evidence/github/)). Its pull request runs
+failed because of the GitHub block described above. The current chain reader was also run against that deployed
+contract: rules, an accepted bond, and both "not found" errors.
 
-## What is NOT verified or not built
-
-Verified live (2026-12-22, sandbox repo `Milliebanned/submission-bond-sandbox`, testnet contract in `deployments.json`):
-* Issue with no bond: read the rule from the contract, labelled `bond:required`, posted the instruction comment.
-* Bond added by editing the description: `bond:posted`. After the maintainer accepted and the workflow was run by hand
-  (`workflow_dispatch`): `bond:accepted`, comment updated in place.
-* Second issue with a bond that was then slashed: `bond:slashed` and the issue was closed.
-* Archived copies of both issues, their comments and label events are in `evidence/github/`.
-
-Not verified live:
-* **Pull requests.** Creating a pull request in the sandbox started `pull_request_target` runs that ended in
-  `startup_failure`, and so did a probe workflow that only ran `echo` (runs 51141159496 and 51141162278 in the sandbox
-  repo). The cause was not found, so the pull request path has only been exercised through the in-memory test double.
-* The hourly `schedule` trigger (only `workflow_dispatch` was run), exempt authors, the nonce-reuse search, the
-  `graceHours` auto-close, and the fail-safe on an unreachable RPC.
-* The exact simulation error text for `RepoNotFound` and `BondNotFound` on a real network.
-
-Not built:
-* Mainnet (config accepts only `testnet`).
-* Automatic reopening, and any signing or transaction submission (by design).
-* `issue_comment` triggers: adding a bond means editing the description, not commenting.
-* Pagination beyond the first 50 search hits for the reuse check.
-* Handling of a repo registered on chain with `active: false`: new bonds are refused by the contract, existing ones
-  are still read normally; the comment does not mention it.
+**Not verified live:** this version of the Action on GitHub, including the scheduled pull request check, auto-close,
+reopening and the reuse check; and a contract that has `slash_to`. These are covered by tests only.

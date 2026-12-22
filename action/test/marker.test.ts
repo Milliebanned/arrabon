@@ -41,10 +41,8 @@ test('malformed: too short, too long, non-hex, empty', () => {
   assert.equal(parseMarker(`Bond-Nonce: ${N.slice(0, 31)}g`).kind, 'malformed');
   assert.equal(parseMarker('Bond-Nonce:').kind, 'malformed');
 });
-test('malformed reports the raw text, truncated', () => {
-  const r = parseMarker(`Bond-Nonce: ${'z'.repeat(200)}`);
-  assert.equal(r.kind, 'malformed');
-  if (r.kind === 'malformed') assert.equal(r.raw.length, 80);
+test('malformed never hands back what was written', () => {
+  assert.deepEqual(parseMarker('Bond-Nonce: @org/team <!-- x -->'), { kind: 'malformed' });
 });
 test('the marker must be a whole line (not inline in prose)', () => {
   assert.equal(parseMarker(`see Bond-Nonce: ${N} for details`).kind, 'none');

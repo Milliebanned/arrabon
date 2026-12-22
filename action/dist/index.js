@@ -1788,11 +1788,11 @@ var require_request = __commonJS({
           }
         } else if (headers && typeof headers === "object") {
           if (headers[Symbol.iterator]) {
-            for (const header2 of headers) {
-              if (!Array.isArray(header2) || header2.length !== 2) {
+            for (const header of headers) {
+              if (!Array.isArray(header) || header.length !== 2) {
                 throw new InvalidArgumentError("headers must be in key-value pair format");
               }
-              processHeader(this, header2[0], header2[1]);
+              processHeader(this, header[0], header[1]);
             }
           } else {
             const keys = Object.keys(headers);
@@ -4189,9 +4189,9 @@ var require_util2 = __commonJS({
       return "success";
     }
     function appendFetchMetadata(httpRequest) {
-      let header2 = null;
-      header2 = httpRequest.mode;
-      httpRequest.headersList.set("sec-fetch-mode", header2, true);
+      let header = null;
+      header = httpRequest.mode;
+      httpRequest.headersList.set("sec-fetch-mode", header, true);
     }
     function appendRequestOriginHeader(request3) {
       let serializedOrigin = request3.origin;
@@ -6555,22 +6555,22 @@ var require_client_h1 = __commonJS({
       if (blocking) {
         socket[kBlocking] = true;
       }
-      let header2 = `${method} ${path6} HTTP/1.1\r
+      let header = `${method} ${path6} HTTP/1.1\r
 `;
       if (typeof host === "string") {
-        header2 += `host: ${host}\r
+        header += `host: ${host}\r
 `;
       } else {
-        header2 += client[kHostHeader];
+        header += client[kHostHeader];
       }
       if (upgrade) {
-        header2 += `connection: upgrade\r
+        header += `connection: upgrade\r
 upgrade: ${upgrade}\r
 `;
       } else if (client[kPipelining] && !socket[kReset]) {
-        header2 += "connection: keep-alive\r\n";
+        header += "connection: keep-alive\r\n";
       } else {
-        header2 += "connection: close\r\n";
+        header += "connection: close\r\n";
       }
       if (Array.isArray(headers)) {
         for (let n = 0; n < headers.length; n += 2) {
@@ -6578,41 +6578,41 @@ upgrade: ${upgrade}\r
           const val = headers[n + 1];
           if (Array.isArray(val)) {
             for (let i = 0; i < val.length; i++) {
-              header2 += `${key}: ${val[i]}\r
+              header += `${key}: ${val[i]}\r
 `;
             }
           } else {
-            header2 += `${key}: ${val}\r
+            header += `${key}: ${val}\r
 `;
           }
         }
       }
       if (channels.sendHeaders.hasSubscribers) {
-        channels.sendHeaders.publish({ request: request3, headers: header2, socket });
+        channels.sendHeaders.publish({ request: request3, headers: header, socket });
       }
       if (!body || bodyLength === 0) {
-        writeBuffer(abort, null, client, request3, socket, contentLength, header2, expectsPayload);
+        writeBuffer(abort, null, client, request3, socket, contentLength, header, expectsPayload);
       } else if (util.isBuffer(body)) {
-        writeBuffer(abort, body, client, request3, socket, contentLength, header2, expectsPayload);
+        writeBuffer(abort, body, client, request3, socket, contentLength, header, expectsPayload);
       } else if (util.isBlobLike(body)) {
         if (typeof body.stream === "function") {
-          writeIterable(abort, body.stream(), client, request3, socket, contentLength, header2, expectsPayload);
+          writeIterable(abort, body.stream(), client, request3, socket, contentLength, header, expectsPayload);
         } else {
-          writeBlob(abort, body, client, request3, socket, contentLength, header2, expectsPayload);
+          writeBlob(abort, body, client, request3, socket, contentLength, header, expectsPayload);
         }
       } else if (util.isStream(body)) {
-        writeStream(abort, body, client, request3, socket, contentLength, header2, expectsPayload);
+        writeStream(abort, body, client, request3, socket, contentLength, header, expectsPayload);
       } else if (util.isIterable(body)) {
-        writeIterable(abort, body, client, request3, socket, contentLength, header2, expectsPayload);
+        writeIterable(abort, body, client, request3, socket, contentLength, header, expectsPayload);
       } else {
         assert(false);
       }
       return true;
     }
-    function writeStream(abort, body, client, request3, socket, contentLength, header2, expectsPayload) {
+    function writeStream(abort, body, client, request3, socket, contentLength, header, expectsPayload) {
       assert(contentLength !== 0 || client[kRunning] === 0, "stream body cannot be pipelined");
       let finished = false;
-      const writer = new AsyncWriter({ abort, socket, request: request3, contentLength, client, expectsPayload, header: header2 });
+      const writer = new AsyncWriter({ abort, socket, request: request3, contentLength, client, expectsPayload, header });
       const onData = function(chunk) {
         if (finished) {
           return;
@@ -6678,22 +6678,22 @@ upgrade: ${upgrade}\r
         setImmediate(onClose);
       }
     }
-    function writeBuffer(abort, body, client, request3, socket, contentLength, header2, expectsPayload) {
+    function writeBuffer(abort, body, client, request3, socket, contentLength, header, expectsPayload) {
       try {
         if (!body) {
           if (contentLength === 0) {
-            socket.write(`${header2}content-length: 0\r
+            socket.write(`${header}content-length: 0\r
 \r
 `, "latin1");
           } else {
             assert(contentLength === null, "no body must not have content length");
-            socket.write(`${header2}\r
+            socket.write(`${header}\r
 `, "latin1");
           }
         } else if (util.isBuffer(body)) {
           assert(contentLength === body.byteLength, "buffer body must have content length");
           socket.cork();
-          socket.write(`${header2}content-length: ${contentLength}\r
+          socket.write(`${header}content-length: ${contentLength}\r
 \r
 `, "latin1");
           socket.write(body);
@@ -6709,7 +6709,7 @@ upgrade: ${upgrade}\r
         abort(err);
       }
     }
-    async function writeBlob(abort, body, client, request3, socket, contentLength, header2, expectsPayload) {
+    async function writeBlob(abort, body, client, request3, socket, contentLength, header, expectsPayload) {
       assert(contentLength === body.size, "blob body must have content length");
       try {
         if (contentLength != null && contentLength !== body.size) {
@@ -6717,7 +6717,7 @@ upgrade: ${upgrade}\r
         }
         const buffer = Buffer.from(await body.arrayBuffer());
         socket.cork();
-        socket.write(`${header2}content-length: ${contentLength}\r
+        socket.write(`${header}content-length: ${contentLength}\r
 \r
 `, "latin1");
         socket.write(buffer);
@@ -6732,7 +6732,7 @@ upgrade: ${upgrade}\r
         abort(err);
       }
     }
-    async function writeIterable(abort, body, client, request3, socket, contentLength, header2, expectsPayload) {
+    async function writeIterable(abort, body, client, request3, socket, contentLength, header, expectsPayload) {
       assert(contentLength !== 0 || client[kRunning] === 0, "iterator body cannot be pipelined");
       let callback = null;
       function onDrain() {
@@ -6751,7 +6751,7 @@ upgrade: ${upgrade}\r
         }
       });
       socket.on("close", onDrain).on("drain", onDrain);
-      const writer = new AsyncWriter({ abort, socket, request: request3, contentLength, client, expectsPayload, header: header2 });
+      const writer = new AsyncWriter({ abort, socket, request: request3, contentLength, client, expectsPayload, header });
       try {
         for await (const chunk of body) {
           if (socket[kError]) {
@@ -6769,19 +6769,19 @@ upgrade: ${upgrade}\r
       }
     }
     var AsyncWriter = class {
-      constructor({ abort, socket, request: request3, contentLength, client, expectsPayload, header: header2 }) {
+      constructor({ abort, socket, request: request3, contentLength, client, expectsPayload, header }) {
         this.socket = socket;
         this.request = request3;
         this.contentLength = contentLength;
         this.client = client;
         this.bytesWritten = 0;
         this.expectsPayload = expectsPayload;
-        this.header = header2;
+        this.header = header;
         this.abort = abort;
         socket[kWriting] = true;
       }
       write(chunk) {
-        const { socket, request: request3, contentLength, client, bytesWritten, expectsPayload, header: header2 } = this;
+        const { socket, request: request3, contentLength, client, bytesWritten, expectsPayload, header } = this;
         if (socket[kError]) {
           throw socket[kError];
         }
@@ -6804,10 +6804,10 @@ upgrade: ${upgrade}\r
             socket[kReset] = true;
           }
           if (contentLength === null) {
-            socket.write(`${header2}transfer-encoding: chunked\r
+            socket.write(`${header}transfer-encoding: chunked\r
 `, "latin1");
           } else {
-            socket.write(`${header2}content-length: ${contentLength}\r
+            socket.write(`${header}content-length: ${contentLength}\r
 \r
 `, "latin1");
           }
@@ -6831,7 +6831,7 @@ ${len.toString(16)}\r
         return ret;
       }
       end() {
-        const { socket, contentLength, client, bytesWritten, expectsPayload, header: header2, request: request3 } = this;
+        const { socket, contentLength, client, bytesWritten, expectsPayload, header, request: request3 } = this;
         request3.onRequestSent();
         socket[kWriting] = false;
         if (socket[kError]) {
@@ -6842,11 +6842,11 @@ ${len.toString(16)}\r
         }
         if (bytesWritten === 0) {
           if (expectsPayload) {
-            socket.write(`${header2}content-length: 0\r
+            socket.write(`${header}content-length: 0\r
 \r
 `, "latin1");
           } else {
-            socket.write(`${header2}\r
+            socket.write(`${header}\r
 `, "latin1");
           }
         } else if (contentLength === null) {
@@ -7580,15 +7580,15 @@ var require_redirect_handler = __commonJS({
         }
       }
     }
-    function shouldRemoveHeader(header2, removeContent, unknownOrigin) {
-      if (header2.length === 4) {
-        return util.headerNameToString(header2) === "host";
+    function shouldRemoveHeader(header, removeContent, unknownOrigin) {
+      if (header.length === 4) {
+        return util.headerNameToString(header) === "host";
       }
-      if (removeContent && util.headerNameToString(header2).startsWith("content-")) {
+      if (removeContent && util.headerNameToString(header).startsWith("content-")) {
         return true;
       }
-      if (unknownOrigin && (header2.length === 13 || header2.length === 6 || header2.length === 19)) {
-        const name = util.headerNameToString(header2);
+      if (unknownOrigin && (header.length === 13 || header.length === 6 || header.length === 19)) {
+        const name = util.headerNameToString(header);
         return name === "authorization" || name === "cookie" || name === "proxy-authorization";
       }
       return false;
@@ -11995,14 +11995,14 @@ var require_headers = __commonJS({
     function fill(headers, object) {
       if (Array.isArray(object)) {
         for (let i = 0; i < object.length; ++i) {
-          const header2 = object[i];
-          if (header2.length !== 2) {
+          const header = object[i];
+          if (header.length !== 2) {
             throw webidl.errors.exception({
               header: "Headers constructor",
-              message: `expected name/value pair to be length 2, found ${header2.length}.`
+              message: `expected name/value pair to be length 2, found ${header.length}.`
             });
           }
-          appendHeader(headers, header2[0], header2[1]);
+          appendHeader(headers, header[0], header[1]);
         }
       } else if (typeof object === "object" && object !== null) {
         const keys = Object.keys(object);
@@ -15446,10 +15446,10 @@ var require_util5 = __commonJS({
       const serializedB = URLSerializer(B, excludeFragment);
       return serializedA === serializedB;
     }
-    function getFieldValues(header2) {
-      assert(header2 !== null);
+    function getFieldValues(header) {
+      assert(header !== null);
       const values = [];
-      for (let value of header2.split(",")) {
+      for (let value of header.split(",")) {
         value = value.trim();
         if (isValidHeaderName(value)) {
           values.push(value);
@@ -16348,20 +16348,20 @@ var require_parse = __commonJS({
     var { isCTLExcludingHtab } = require_util6();
     var { collectASequenceOfCodePointsFast } = require_data_url();
     var assert = require("node:assert");
-    function parseSetCookie(header2) {
-      if (isCTLExcludingHtab(header2)) {
+    function parseSetCookie(header) {
+      if (isCTLExcludingHtab(header)) {
         return null;
       }
       let nameValuePair = "";
       let unparsedAttributes = "";
       let name = "";
       let value = "";
-      if (header2.includes(";")) {
+      if (header.includes(";")) {
         const position = { position: 0 };
-        nameValuePair = collectASequenceOfCodePointsFast(";", header2, position);
-        unparsedAttributes = header2.slice(position.position);
+        nameValuePair = collectASequenceOfCodePointsFast(";", header, position);
+        unparsedAttributes = header.slice(position.position);
       } else {
-        nameValuePair = header2;
+        nameValuePair = header;
       }
       if (!nameValuePair.includes("=")) {
         value = nameValuePair;
@@ -19622,9 +19622,9 @@ var require_lib = __commonJS({
               }
               yield response.readBody();
               if (parsedRedirectUrl.hostname !== parsedUrl.hostname) {
-                for (const header2 in headers) {
-                  if (header2.toLowerCase() === "authorization") {
-                    delete headers[header2];
+                for (const header in headers) {
+                  if (header.toLowerCase() === "authorization") {
+                    delete headers[header];
                   }
                 }
               }
@@ -19777,15 +19777,15 @@ var require_lib = __commonJS({
        * For headers that must always be a single string (like Content-Type), use the
        * specialized _getExistingOrDefaultContentTypeHeader method instead.
        */
-      _getExistingOrDefaultHeader(additionalHeaders, header2, _default) {
+      _getExistingOrDefaultHeader(additionalHeaders, header, _default) {
         let clientHeader;
         if (this.requestOptions && this.requestOptions.headers) {
-          const headerValue = lowercaseKeys3(this.requestOptions.headers)[header2];
+          const headerValue = lowercaseKeys3(this.requestOptions.headers)[header];
           if (headerValue) {
             clientHeader = typeof headerValue === "number" ? headerValue.toString() : headerValue;
           }
         }
-        const additionalValue = additionalHeaders[header2];
+        const additionalValue = additionalHeaders[header];
         if (additionalValue !== void 0) {
           return typeof additionalValue === "number" ? additionalValue.toString() : additionalValue;
         }
@@ -26225,8 +26225,8 @@ var init_memo = __esm({
       static memoNone() {
         return new MemoNone();
       }
-      static memoText(text) {
-        return new MemoText(text);
+      static memoText(text2) {
+        return new MemoText(text2);
       }
       static memoId(id) {
         return new MemoId(id);
@@ -26276,9 +26276,9 @@ var init_memo = __esm({
     MemoText = class extends MemoBase {
       type = "memoText";
       text;
-      constructor(text) {
+      constructor(text2) {
         super();
-        this.text = text instanceof XdrString ? text : new XdrString(text);
+        this.text = text2 instanceof XdrString ? text2 : new XdrString(text2);
       }
       /**
        * Decodes `text` leniently: invalid bytes become U+FFFD, so a
@@ -62073,15 +62073,15 @@ async function boundedFetchAdapter(config2) {
   }
   const bytes = await readBodyBounded(response, maxContentLength);
   strictUtf8Decoder ??= new TextDecoder("utf-8", { fatal: true });
-  let text;
+  let text2;
   try {
-    text = strictUtf8Decoder.decode(bytes);
+    text2 = strictUtf8Decoder.decode(bytes);
   } catch (err) {
     throw new Error("Response body is not valid UTF-8", { cause: err });
   }
-  let data = text;
+  let data = text2;
   try {
-    data = JSON.parse(text);
+    data = JSON.parse(text2);
   } catch {
   }
   return {
@@ -65440,8 +65440,8 @@ var init_memo2 = __esm({
        *   for byte-exact content. A plain `number[]` is not
        *   accepted (16.2.0 and earlier took one); wrap it: `new Uint8Array(arr)`.
        */
-      static text(text) {
-        return new _Memo(MemoText2, text);
+      static text(text2) {
+        return new _Memo(MemoText2, text2);
       }
       /**
        * Creates and returns a `MemoID` memo.
@@ -67994,9 +67994,9 @@ var init_transaction_builder = __esm({
           throw new Error("Amount exceeds maximum value for i64");
         }
         if (sorobanFees) {
-          const { instructions: instructions2, readBytes, writeBytes, resourceFee: resourceFee2 } = sorobanFees;
+          const { instructions, readBytes, writeBytes, resourceFee: resourceFee2 } = sorobanFees;
           const U32_MAX = 4294967295;
-          if (instructions2 <= 0 || instructions2 > U32_MAX) {
+          if (instructions <= 0 || instructions > U32_MAX) {
             throw new Error(
               `instructions must be greater than 0 and at most ${U32_MAX}`
             );
@@ -74604,9 +74604,9 @@ var HttpClient = class {
           }
           yield response.readBody();
           if (parsedRedirectUrl.hostname !== parsedUrl.hostname) {
-            for (const header2 in headers) {
-              if (header2.toLowerCase() === "authorization") {
-                delete headers[header2];
+            for (const header in headers) {
+              if (header.toLowerCase() === "authorization") {
+                delete headers[header];
               }
             }
           }
@@ -74759,15 +74759,15 @@ var HttpClient = class {
    * For headers that must always be a single string (like Content-Type), use the
    * specialized _getExistingOrDefaultContentTypeHeader method instead.
    */
-  _getExistingOrDefaultHeader(additionalHeaders, header2, _default) {
+  _getExistingOrDefaultHeader(additionalHeaders, header, _default) {
     let clientHeader;
     if (this.requestOptions && this.requestOptions.headers) {
-      const headerValue = lowercaseKeys(this.requestOptions.headers)[header2];
+      const headerValue = lowercaseKeys(this.requestOptions.headers)[header];
       if (headerValue) {
         clientHeader = typeof headerValue === "number" ? headerValue.toString() : headerValue;
       }
     }
-    const additionalValue = additionalHeaders[header2];
+    const additionalValue = additionalHeaders[header];
     if (additionalValue !== void 0) {
       return typeof additionalValue === "number" ? additionalValue.toString() : additionalValue;
     }
@@ -75226,8 +75226,8 @@ var Summary = class {
    *
    * @returns {Summary} summary instance
    */
-  addRaw(text, addEOL = false) {
-    this._buffer += text;
+  addRaw(text2, addEOL = false) {
+    this._buffer += text2;
     return addEOL ? this.addEOL() : this;
   }
   /**
@@ -75278,8 +75278,8 @@ var Summary = class {
         if (typeof cell === "string") {
           return this.wrap("td", cell);
         }
-        const { header: header2, data, colspan, rowspan } = cell;
-        const tag = header2 ? "th" : "td";
+        const { header, data, colspan, rowspan } = cell;
+        const tag = header ? "th" : "td";
         const attrs = Object.assign(Object.assign({}, colspan && { colspan }), rowspan && { rowspan });
         return this.wrap(tag, data, attrs);
       }).join("");
@@ -75323,10 +75323,10 @@ var Summary = class {
    *
    * @returns {Summary} summary instance
    */
-  addHeading(text, level) {
+  addHeading(text2, level) {
     const tag = `h${level}`;
     const allowedTag = ["h1", "h2", "h3", "h4", "h5", "h6"].includes(tag) ? tag : "h1";
-    const element = this.wrap(allowedTag, text);
+    const element = this.wrap(allowedTag, text2);
     return this.addRaw(element).addEOL();
   }
   /**
@@ -75355,9 +75355,9 @@ var Summary = class {
    *
    * @returns {Summary} summary instance
    */
-  addQuote(text, cite) {
+  addQuote(text2, cite) {
     const attrs = Object.assign({}, cite && { cite });
-    const element = this.wrap("blockquote", text, attrs);
+    const element = this.wrap("blockquote", text2, attrs);
     return this.addRaw(element).addEOL();
   }
   /**
@@ -75368,8 +75368,8 @@ var Summary = class {
    *
    * @returns {Summary} summary instance
    */
-  addLink(text, href) {
-    const element = this.wrap("a", text, { href });
+  addLink(text2, href) {
+    const element = this.wrap("a", text2, { href });
     return this.addRaw(element).addEOL();
   }
 };
@@ -76973,11 +76973,11 @@ var NullObject = /* @__PURE__ */ (() => {
   C.prototype = /* @__PURE__ */ Object.create(null);
   return C;
 })();
-function parse2(header2, options) {
+function parse2(header, options) {
   const stopFlags = SEMI_FLAG | (options?.comma === true ? COMMA_FLAG : 0);
-  const len = header2.length;
+  const len = header.length;
   let valueStart = options?.start ?? 0;
-  while ((CHAR_MAP[header2.charCodeAt(valueStart)] & OWS) !== 0) {
+  while ((CHAR_MAP[header.charCodeAt(valueStart)] & OWS) !== 0) {
     valueStart++;
   }
   let index = valueStart;
@@ -76985,7 +76985,7 @@ function parse2(header2, options) {
   let whitespace = -1;
   let stop = options?.parameters === false ? COMMA_FLAG : 0;
   while (index < len) {
-    const code = header2.charCodeAt(index);
+    const code = header.charCodeAt(index);
     const flags = CHAR_MAP[code];
     if ((flags & stopFlags) !== 0) {
       stop |= flags & COMMA_FLAG;
@@ -77001,25 +77001,25 @@ function parse2(header2, options) {
     index++;
   }
   const valueEnd = whitespace === -1 ? index : whitespace;
-  const value = header2.slice(valueStart, valueEnd);
+  const value = header.slice(valueStart, valueEnd);
   const type = (typeFlags & CASE_FLAGS) === 0 ? value : value.toLowerCase();
   if (index === len || stop !== 0) {
     return { type, index, parameters: new NullObject() };
   }
-  return parseParameters(header2, type, index, len, stopFlags);
+  return parseParameters(header, type, index, len, stopFlags);
 }
-function parseParameters(header2, type, index, len, stopFlags) {
+function parseParameters(header, type, index, len, stopFlags) {
   const parameters = new NullObject();
   parameter: while (index < len) {
     index++;
-    while ((CHAR_MAP[header2.charCodeAt(index)] & OWS) !== 0) {
+    while ((CHAR_MAP[header.charCodeAt(index)] & OWS) !== 0) {
       index++;
     }
     const keyStart = index;
     let keyFlags = 0;
     let keyWhitespace = -1;
     while (index < len) {
-      const code = header2.charCodeAt(index);
+      const code = header.charCodeAt(index);
       const flags = CHAR_MAP[code];
       if ((flags & stopFlags) !== 0) {
         if ((flags & COMMA_FLAG) !== 0)
@@ -77028,25 +77028,25 @@ function parseParameters(header2, type, index, len, stopFlags) {
       }
       if (code === EQ) {
         const keyEnd = keyWhitespace === -1 ? index : keyWhitespace;
-        const value = header2.slice(keyStart, keyEnd);
+        const value = header.slice(keyStart, keyEnd);
         const key = (keyFlags & CASE_FLAGS) === 0 ? value : value.toLowerCase();
         index++;
-        while ((CHAR_MAP[header2.charCodeAt(index)] & OWS) !== 0) {
+        while ((CHAR_MAP[header.charCodeAt(index)] & OWS) !== 0) {
           index++;
         }
-        if (index < len && header2.charCodeAt(index) === DQUOTE) {
+        if (index < len && header.charCodeAt(index) === DQUOTE) {
           const quotedStart = ++index;
           let escaped = false;
           while (index < len) {
-            const code2 = header2.charCodeAt(index);
+            const code2 = header.charCodeAt(index);
             if (code2 === DQUOTE) {
               if (parameters[key] === void 0) {
-                parameters[key] = escaped ? unescapeQuotedPairs(header2, quotedStart, index) : header2.slice(quotedStart, index);
+                parameters[key] = escaped ? unescapeQuotedPairs(header, quotedStart, index) : header.slice(quotedStart, index);
               }
               index++;
               let stop2 = 0;
               while (index < len) {
-                const code3 = header2.charCodeAt(index);
+                const code3 = header.charCodeAt(index);
                 const flags2 = CHAR_MAP[code3];
                 if ((flags2 & stopFlags) !== 0) {
                   stop2 = flags2 & COMMA_FLAG;
@@ -77071,7 +77071,7 @@ function parseParameters(header2, type, index, len, stopFlags) {
         let stop = 0;
         let valueWhitespace = -1;
         while (index < len) {
-          const code2 = header2.charCodeAt(index);
+          const code2 = header.charCodeAt(index);
           const flags2 = CHAR_MAP[code2];
           if ((flags2 & stopFlags) !== 0) {
             stop = flags2 & COMMA_FLAG;
@@ -77087,7 +77087,7 @@ function parseParameters(header2, type, index, len, stopFlags) {
         }
         if (parameters[key] === void 0) {
           const valueEnd = valueWhitespace === -1 ? index : valueWhitespace;
-          parameters[key] = header2.slice(valueStart, valueEnd);
+          parameters[key] = header.slice(valueStart, valueEnd);
         }
         if (stop !== 0)
           break parameter;
@@ -77361,8 +77361,8 @@ var convertMarkedBigIntsReviver = function(key, value, context3, userReviver) {
   value = decodeMarkedString(value);
   return applyUserReviver(userReviver, this, key, value, context3);
 };
-var JSONParseV2 = (text, reviver) => {
-  return JSON.parse(text, function(key, value, context3) {
+var JSONParseV2 = (text2, reviver) => {
+  return JSON.parse(text2, function(key, value, context3) {
     const isNumber = typeof value === "number";
     const isBigNumber = isNumber && (value > Number.MAX_SAFE_INTEGER || value < Number.MIN_SAFE_INTEGER);
     const hasSource = context3 !== void 0 && typeof context3.source === "string";
@@ -77377,12 +77377,12 @@ var MAX_DIGITS = MAX_INT.length;
 var stringsOrLargeNumbers = /"(?:[^"\\]|\\.)*"|-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?/g;
 var noiseValueWithQuotes = /^"-?\d+n+"$/;
 var jsonWhitespace = /* @__PURE__ */ new Set([" ", "	", "\r", "\n"]);
-var isFollowedByColon = (text, startIndex) => {
+var isFollowedByColon = (text2, startIndex) => {
   let index = startIndex;
-  while (jsonWhitespace.has(text[index])) {
+  while (jsonWhitespace.has(text2[index])) {
     index++;
   }
-  return text[index] === ":";
+  return text2[index] === ":";
 };
 var applyReviverIteratively = (parsed, userReviver) => {
   const rootHolder = { "": parsed };
@@ -77419,15 +77419,15 @@ var applyReviverIteratively = (parsed, userReviver) => {
   }
   return rootHolder[""];
 };
-var serializeBigInts = (text) => {
-  return text.replace(
+var serializeBigInts = (text2) => {
+  return text2.replace(
     stringsOrLargeNumbers,
     (match, digits, fractional, exponential, offset) => {
       const isString = match[0] === '"';
       const isNoise = isString && noiseValueWithQuotes.test(match);
       if (isNoise) {
         const afterMatch = offset + match.length;
-        const isPropertyName = isFollowedByColon(text, afterMatch);
+        const isPropertyName = isFollowedByColon(text2, afterMatch);
         if (isPropertyName) return match;
         return match.slice(0, -1) + 'n"';
       }
@@ -77450,15 +77450,15 @@ var createGuardedReviver = (reviver, onError) => {
     }
   };
 };
-var JSONParse = (text, reviver) => {
-  if (typeof text !== "string" || !text) return originalParse(text, reviver);
+var JSONParse = (text2, reviver) => {
+  if (typeof text2 !== "string" || !text2) return originalParse(text2, reviver);
   let reviverFailed = false;
   const guardedReviver = createGuardedReviver(reviver, () => {
     reviverFailed = true;
   });
   try {
-    if (isContextSourceSupported()) return JSONParseV2(text, guardedReviver);
-    const serializedData = serializeBigInts(text);
+    if (isContextSourceSupported()) return JSONParseV2(text2, guardedReviver);
+    const serializedData = serializeBigInts(text2);
     return originalParse(serializedData, function(key, value, context3) {
       return convertMarkedBigIntsReviver.call(
         this,
@@ -77470,7 +77470,7 @@ var JSONParse = (text, reviver) => {
     });
   } catch (error2) {
     if (error2 instanceof RangeError && !reviverFailed) {
-      const serializedData = serializeBigInts(text);
+      const serializedData = serializeBigInts(text2);
       const parsed = originalParse(serializedData);
       return applyReviverIteratively(parsed, reviver);
     }
@@ -77635,12 +77635,12 @@ async function getResponseData(response) {
   }
   const mimetype = parse2(contentType);
   if (isJSONResponse(mimetype)) {
-    let text = "";
+    let text2 = "";
     try {
-      text = await response.text();
-      return JSONParse(text);
+      text2 = await response.text();
+      return JSONParse(text2);
     } catch (err) {
-      return text;
+      return text2;
     }
   } else if (mimetype.type.startsWith("text/") || // `application/octet-stream` is the canonical "arbitrary binary" type
   // (RFC 2046) and must never be decoded as text, even when the response
@@ -80572,9 +80572,11 @@ function getOctokit(token, options, ...additionalPlugins) {
 
 // src/core/config.ts
 var DEFAULT_RPC_URL = "https://soroban-testnet.stellar.org";
-var DEFAULT_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR"];
+var DEFAULT_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"];
+var DEFAULT_TRUSTED = ["dependabot[bot]", "renovate[bot]", "github-actions[bot]"];
 var DEFAULT_GRACE_HOURS = 24;
 var MAX_GRACE_HOURS = 24 * 365;
+var MAX_REPO_LENGTH = 128;
 var KNOWN_ASSOCIATIONS = /* @__PURE__ */ new Set([
   "OWNER",
   "MEMBER",
@@ -80586,17 +80588,18 @@ var KNOWN_ASSOCIATIONS = /* @__PURE__ */ new Set([
   "NONE"
 ]);
 var REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+var ISO_DATE_RE = /^\d{4}-\d\d-\d\d(T\d\d:\d\d(:\d\d(\.\d+)?)?Z)?$/;
 var CANONICAL_REPO_RE = /^[a-z0-9_.-]+\/[a-z0-9_.-]+$/;
 var CONTRACT_RE = /^C[A-Z2-7]{55}$/;
 var ACCOUNT_RE = /^G[A-Z2-7]{55}$/;
 function isLocalhost(url) {
   return url.hostname === "localhost" || url.hostname === "127.0.0.1";
 }
-function parseConfig(text) {
-  if (text === null) return { kind: "missing" };
+function parseConfig(text2) {
+  if (text2 === null) return { kind: "missing" };
   let raw;
   try {
-    raw = JSON.parse(text);
+    raw = JSON.parse(text2);
   } catch (e) {
     return { kind: "invalid", errors: [`not valid JSON: ${e.message}`] };
   }
@@ -80630,8 +80633,8 @@ function parseConfig(text) {
     errors.push(
       `"repo" must be written in lowercase because the contract stores names in one canonical lowercase spelling (use "${o.repo.toLowerCase()}")`
     );
-  } else if (o.repo.length < 3 || o.repo.length > 100) {
-    errors.push('"repo" must be 3 to 100 characters');
+  } else if (o.repo.length < 3 || o.repo.length > MAX_REPO_LENGTH) {
+    errors.push(`"repo" must be 3 to ${MAX_REPO_LENGTH} characters`);
   }
   if (typeof o.maintainer !== "string" || !ACCOUNT_RE.test(o.maintainer)) {
     errors.push('"maintainer" must be a Stellar account address starting with G (56 characters)');
@@ -80639,7 +80642,7 @@ function parseConfig(text) {
   if (typeof o.token !== "string" || !CONTRACT_RE.test(o.token)) {
     errors.push('"token" must be the bond token contract address starting with C (56 characters)');
   }
-  const trusted = o.trusted ?? [];
+  const trusted = o.trusted ?? DEFAULT_TRUSTED;
   if (!Array.isArray(trusted) || !trusted.every((x) => typeof x === "string" && x.trim() !== "")) {
     errors.push('"trusted" must be an array of non-empty strings');
   }
@@ -80654,6 +80657,24 @@ function parseConfig(text) {
   if (typeof grace !== "number" || !Number.isFinite(grace) || grace <= 0 || grace > MAX_GRACE_HOURS) {
     errors.push(`"graceHours" must be a number greater than 0 and at most ${MAX_GRACE_HOURS}`);
   }
+  const { slashTo, enforceFrom } = o;
+  if (slashTo !== void 0 && (typeof slashTo !== "string" || !(ACCOUNT_RE.test(slashTo) || CONTRACT_RE.test(slashTo)))) {
+    errors.push('"slashTo" must be a Stellar address starting with G or C (56 characters)');
+  } else if (slashTo !== void 0 && slashTo === o.maintainer) {
+    errors.push('"slashTo" must not be the maintainer address; the contract refuses that');
+  }
+  if (enforceFrom !== void 0 && (typeof enforceFrom !== "string" || !ISO_DATE_RE.test(enforceFrom) || Number.isNaN(Date.parse(enforceFrom)))) {
+    errors.push('"enforceFrom" must be a UTC date such as "2026-12-22" or "2026-12-22T09:00:00Z"');
+  }
+  let helpUrl;
+  if (o.helpUrl !== void 0) {
+    try {
+      const u = new URL(String(o.helpUrl));
+      if (typeof o.helpUrl === "string" && u.protocol === "https:" && !u.username && !u.password) helpUrl = u.href;
+    } catch {
+    }
+    if (!helpUrl) errors.push('"helpUrl" must be an https URL without a user name or password');
+  }
   if (errors.length > 0) return { kind: "invalid", errors };
   const config2 = {
     version: 1,
@@ -80665,9 +80686,432 @@ function parseConfig(text) {
     token: o.token,
     trusted: trusted.map((s) => s.trim()),
     trustedAssociations: assoc.map((s) => s.toUpperCase()),
-    graceHours: grace
+    graceHours: grace,
+    ...slashTo !== void 0 ? { slashTo } : {},
+    ...enforceFrom !== void 0 ? { enforceFrom } : {},
+    ...helpUrl !== void 0 ? { helpUrl } : {}
   };
   return { kind: "ok", config: config2 };
+}
+
+// src/core/bondId.ts
+var import_node_crypto = require("node:crypto");
+var BOND_ID_PREFIX = "submission-bond/v1|";
+function bondIdInput(repo, login, nonce) {
+  return `${BOND_ID_PREFIX}${repo.toLowerCase()}|${login.toLowerCase()}|${nonce}`;
+}
+function deriveBondIdBytes(repo, login, nonce) {
+  return (0, import_node_crypto.createHash)("sha256").update(bondIdInput(repo, login, nonce), "utf8").digest();
+}
+function deriveBondId(repo, login, nonce) {
+  return deriveBondIdBytes(repo, login, nonce).toString("hex");
+}
+
+// src/core/exempt.ts
+function exemptionReason(config2, submission) {
+  const { author, createdAt } = submission;
+  const login = author.login.toLowerCase();
+  const trusted = new Set(config2.trusted.map((t) => t.toLowerCase()));
+  if (trusted.has(login)) return "exempt_login";
+  if (author.type === "Bot" && trusted.has(login.replace(/\[bot\]$/, ""))) return "exempt_login";
+  if (config2.trustedAssociations.includes(author.association.toUpperCase())) return "exempt_association";
+  if (config2.enforceFrom && new Date(createdAt).getTime() < new Date(config2.enforceFrom).getTime()) return "exempt_before_start";
+  return null;
+}
+
+// src/core/labels.ts
+var LABEL_PREFIX = "bond:";
+var STATUS_LABEL = {
+  required: "bond:required",
+  posted: "bond:posted",
+  accepted: "bond:accepted",
+  slashed: "bond:slashed",
+  expired: "bond:expired"
+};
+var LABEL_META = {
+  "bond:required": { color: "d93f0b", description: "A refundable bond is required before this is reviewed" },
+  "bond:posted": { color: "fbca04", description: "Bond posted, waiting for the maintainer" },
+  "bond:accepted": { color: "0e8a16", description: "Maintainer accepted; deposit refunded" },
+  "bond:slashed": { color: "b60205", description: "Maintainer judged this spam; deposit forfeited" },
+  "bond:expired": { color: "c5def5", description: "No decision in time; deposit refunded" }
+};
+function isBondLabel(label) {
+  return label.toLowerCase().startsWith(LABEL_PREFIX);
+}
+
+// src/core/marker.ts
+var VALID = /^[ \t]*Bond-Nonce:[ \t]*([0-9a-f]{32})[ \t]*$/im;
+var ANY_LABEL = /^[ \t]*Bond-Nonce:/im;
+function parseMarker(body) {
+  const text2 = (body ?? "").replace(/\r\n?/g, "\n");
+  const ok = VALID.exec(text2);
+  if (ok && ok[1]) return { kind: "found", nonce: ok[1].toLowerCase() };
+  return ANY_LABEL.test(text2) ? { kind: "malformed" } : { kind: "none" };
+}
+function bodyHasNonce(body, nonce) {
+  const text2 = (body ?? "").replace(/\r\n?/g, "\n");
+  const re = new RegExp(VALID.source, "gim");
+  for (const m of text2.matchAll(re)) {
+    if (m[1] && m[1].toLowerCase() === nonce.toLowerCase()) return true;
+  }
+  return false;
+}
+
+// src/core/state.ts
+var COMMENT_MARKER = "<!-- submission-bond:v1 -->";
+var EMPTY_STATE = { closed: null, since: null, bond: null };
+var HEADER_RE = new RegExp(
+  `^${COMMENT_MARKER}\\r?\\n(?:<!-- submission-bond:closed=(slashed|grace_expired) -->\\r?\\n)?(?:<!-- submission-bond:since=(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z) -->\\r?\\n)?(?:<!-- submission-bond:bond=([0-9a-f]{64}) -->\\r?\\n)?`
+);
+var V010_BOND_RE = /^### Bond (?:posted|accepted|slashed|expired)\r?\n\r?\n[^\n`]*`([0-9a-f]{64})`/;
+function hasCommentMarker(body) {
+  return body.startsWith(COMMENT_MARKER);
+}
+function readState(body) {
+  const m = HEADER_RE.exec(body ?? "");
+  if (!m) return EMPTY_STATE;
+  return {
+    closed: m[1] ?? null,
+    since: m[2] ?? null,
+    bond: m[3] ?? V010_BOND_RE.exec((body ?? "").slice(m[0].length))?.[1] ?? null
+  };
+}
+function writeHeader(s) {
+  return [
+    COMMENT_MARKER,
+    ...s.closed ? [`<!-- submission-bond:closed=${s.closed} -->`] : [],
+    ...s.since ? [`<!-- submission-bond:since=${s.since} -->`] : [],
+    ...s.bond ? [`<!-- submission-bond:bond=${s.bond} -->`] : [],
+    ""
+  ].join("\n");
+}
+function withoutClosedFlag(body) {
+  const m = HEADER_RE.exec(body);
+  return m ? writeHeader({ ...readState(body), closed: null }) + body.slice(m[0].length) : body;
+}
+
+// src/core/render.ts
+var PROJECT_URL = "https://github.com/Milliebanned/submission-bond";
+var SCALE = 10n ** 7n;
+function formatAmount(units) {
+  const abs = units < 0n ? -units : units;
+  const frac = (abs % SCALE).toString().padStart(7, "0").replace(/0+$/, "");
+  return `${units < 0n ? "-" : ""}${abs / SCALE}${frac ? `.${frac}` : ""}`;
+}
+function formatDuration(secs) {
+  for (const [size, name] of [[86400n, "day"], [3600n, "hour"], [60n, "minute"]]) {
+    if (secs >= size && secs % size === 0n) return `${secs / size} ${name}${secs === size ? "" : "s"}`;
+  }
+  return `${secs} seconds`;
+}
+var TESTNET_XLM = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
+var amountOf = (units, token) => `${formatAmount(units)} ${token === TESTNET_XLM ? "testnet XLM" : "testnet tokens"}`;
+var FOOTER = `
+
+---
+<sub>[Submission Bond](${PROJECT_URL}) runs on Stellar testnet, where tokens have no monetary value. This comment is updated in place.</sub>`;
+var kindOf = (c) => c.submission.kind === "pull_request" ? "pull request" : "issue";
+function problem(c) {
+  switch (c.reason) {
+    case "malformed_marker":
+      return "There is a `Bond-Nonce:` line in the description, but it is not valid. It must be alone on its line: `Bond-Nonce: ` followed by exactly 32 characters from 0-9 and a-f.";
+    case "bond_not_found":
+      return `The description has a \`Bond-Nonce:\` line, but no deposit was found for it and the login \`${c.submission.author.login}\` (bond id \`${c.bondId}\`). It may not be confirmed yet, the line may have a typo, or the deposit was made for another login.`;
+    case "wrong_repo":
+      return "The deposit in the description was made for a different repository.";
+    case "wrong_maintainer":
+      return "The deposit in the description was made to a different maintainer address than the one this repository uses now.";
+    case "nonce_reused":
+      return `The deposit in the description already belongs to ${(c.priorUse ?? []).map((n) => `#${n}`).join(", ")}. One deposit covers one submission, so this one needs its own.`;
+    default:
+      return "";
+  }
+}
+function howTo(c) {
+  const { config: config2, submission } = c;
+  const lines = ["**How to post it**", ""];
+  if (config2.helpUrl) lines.push(`Start here: <${config2.helpUrl}>`, "", "Or use the command line (Node 22+, git):");
+  else lines.push("With the command line (Node 22+, git):");
+  const funding = config2.token === TESTNET_XLM ? "It needs testnet XLM for the deposit and fees, which is free: open `https://friendbot.stellar.org/?addr=` followed by the account address (`G...`)." : `It needs testnet XLM for fees and the deposit token \`${config2.token}\`. If you cannot get that token, say so in a comment here and a maintainer can decide.`;
+  lines.push(
+    "",
+    "```sh",
+    `git clone ${PROJECT_URL} && cd submission-bond/client && npm ci && npm run build`,
+    `node dist/cli.js post --contract ${config2.contract} --repo ${config2.repo} --maintainer ${config2.maintainer} --login ${submission.author.login} --key-file ./testnet.key`,
+    "```",
+    "",
+    `\`testnet.key\` holds the secret key of a Stellar **testnet** account used only for this. ${funding} Never paste a secret key on GitHub.`,
+    "",
+    `You get one line back, \`Bond-Nonce: ...\`. Edit the **description** of this ${kindOf(c)} (not a comment) and add it on a line of its own.`
+  );
+  return lines.join("\n");
+}
+function requiredBody(c) {
+  const amount = c.repoInfo ? `**${amountOf(c.repoInfo.minAmount, c.config.token)}**` : "testnet tokens";
+  const window = c.repoInfo ? ` within ${formatDuration(c.repoInfo.timeoutSecs)}` : "";
+  const why = problem(c);
+  const parts = [
+    "### A small refundable deposit is needed",
+    `Hi @${c.submission.author.login}, thanks for contributing. This repository asks people it does not know yet for a refundable deposit of ${amount}, so that maintainers can keep up with real submissions.`,
+    ...why ? [why] : [],
+    [
+      "- **You get it back** when a maintainer accepts this submission.",
+      `- **If nobody decides${window}** of the deposit, it can only go back to you.`,
+      `- **You lose it** only if a maintainer marks this submission as spam. That is their judgement, and there is no appeal.${c.repoInfo?.slashTo ? ` It never goes to the maintainer's address, which the contract refuses. It goes to \`${c.repoInfo.slashTo}\`.` : ""}`
+    ].join("\n"),
+    howTo(c)
+  ];
+  if (c.isClosed) {
+    parts.push(
+      c.state.closed === "grace_expired" ? "**Closed for now:** no deposit was linked in time. Add one and this reopens by itself, or a maintainer can reopen it without a deposit." : "This submission is closed. A maintainer can reopen it."
+    );
+  } else if (c.graceDeadline) {
+    parts.push(`Without a deposit this ${kindOf(c)} is closed automatically after **${c.graceDeadline.toISOString().slice(0, 16).replace("T", " ")} UTC**.`);
+  }
+  return parts.join("\n\n");
+}
+function decisionWindow(bond, now) {
+  const d = new Date(Number(bond.deadline) * 1e3);
+  const when = `${d.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+  return now.getTime() >= d.getTime() ? `The decision window ended ${when}. The deposit can now only be refunded, and anyone can trigger that with \`claim_timeout\`.` : `A maintainer can accept it or mark it as spam until ${when}. After that the deposit can only be refunded.`;
+}
+function closedNote(c) {
+  return c.isClosed && c.state.closed ? " This submission was closed earlier by the deposit check; a maintainer can reopen it." : "";
+}
+function text(c) {
+  switch (c.status) {
+    case "required":
+      if (c.reason === "already_settled") {
+        return `### This deposit was settled before it was linked here
+
+The deposit in the description (\`${c.bondId}\`) was already refunded when this check first saw it, so it cannot be linked automatically. If a maintainer settled it for this submission, nothing more is needed. If not, post a new deposit and replace the \`Bond-Nonce:\` line. This will not be closed automatically.`;
+      }
+      return requiredBody(c);
+    case "posted":
+      return `### Bond posted
+
+The deposit (\`${c.bondId}\`, ${c.bond ? amountOf(c.bond.amount, c.bond.token) : "?"}) is locked for this submission. ${c.bond ? decisionWindow(c.bond, c.now) : ""}${closedNote(c)}`;
+    case "accepted":
+      return `### Bond accepted
+
+A maintainer accepted this submission and the deposit (\`${c.bondId}\`) was refunded.${closedNote(c)}`;
+    case "slashed":
+      return `### Bond slashed
+
+A maintainer marked this submission as spam and the deposit (\`${c.bondId}\`) went to ${c.bond?.slashTo ? `\`${c.bond.slashTo}\`` : "the address set in the repository rules"}.${c.isClosed ? " This submission is closed. A maintainer can reopen it." : ""}`;
+    case "expired":
+      return `### Bond expired
+
+No maintainer decided in time, so the deposit (\`${c.bondId}\`) was refunded.${closedNote(c)}`;
+    case "exempt":
+      return "### No bond needed\n\nNo deposit is needed for this submission.";
+    case "paused":
+      return "### Bond check paused\n\nThis repository is not taking deposits at the moment, so none is needed for now.";
+    case "unprotected":
+      return `### Bond check inactive
+
+${c.reason === "token_mismatch" || c.reason === "slash_to_mismatch" ? `The ${c.reason === "token_mismatch" ? "token" : "destination of lost deposits"} registered on-chain for \`${c.config.repo}\` differs from the one in the repository's config file` : `\`${c.config.repo}\` is not registered on the Submission Bond contract under the maintainer address in its config file`}, so this repository is **not protected** and no deposit is required.`;
+    default:
+      return null;
+  }
+}
+function renderComment(c) {
+  const t = text(c);
+  return t === null ? null : writeHeader(c.state) + t + FOOTER;
+}
+
+// src/core/decide.ts
+var BOND_STATUS = { Open: "posted", Accepted: "accepted", Slashed: "slashed", TimedOut: "expired" };
+function effectiveGraceHours(input) {
+  const o = input.graceHoursOverride;
+  if (o !== void 0 && Number.isFinite(o) && o > 0) return o;
+  if (input.config.kind === "ok") return input.config.config.graceHours;
+  return DEFAULT_GRACE_HOURS;
+}
+function bondIdFromBody(config2, submission) {
+  const m = parseMarker(submission.body);
+  return m.kind === "found" ? deriveBondId(config2.repo, submission.author.login, m.nonce) : null;
+}
+function bondFits(config2, bond) {
+  return bond.repo.toLowerCase() === config2.repo.toLowerCase() && bond.maintainer === config2.maintainer;
+}
+function rulesMismatch(config2, repo) {
+  if (repo.token !== config2.token) return "token_mismatch";
+  if (config2.slashTo !== void 0 && repo.slashTo !== config2.slashTo) return "slash_to_mismatch";
+  return null;
+}
+function rulesMatch(config2, repo) {
+  return rulesMismatch(config2, repo) === null;
+}
+function noop3(verdict) {
+  return { verdict, actions: [] };
+}
+function labelActions(current, desired) {
+  const actions = [];
+  for (const l of current) {
+    if (isBondLabel(l) && l.toLowerCase() !== desired) actions.push({ type: "remove_label", label: l });
+  }
+  if (desired && !current.some((l) => l.toLowerCase() === desired)) actions.push({ type: "add_label", label: desired });
+  return actions;
+}
+function decide(input) {
+  const { submission, existingComment, now, repoLookup } = input;
+  if (input.config.kind === "missing") {
+    return noop3({ status: "unconfigured", notes: ["No submission-bond config file on the default branch; this repository is not protected. Nothing was changed."] });
+  }
+  if (input.config.kind === "invalid") {
+    return noop3({ status: "config_invalid", notes: input.config.errors.map((e) => `config: ${e}`) });
+  }
+  const config2 = input.config.config;
+  if (config2.repo.toLowerCase() !== input.repo.toLowerCase()) {
+    return noop3({
+      status: "config_invalid",
+      reason: "repo_mismatch",
+      notes: [`config "repo" is ${config2.repo} but this repository is ${input.repo}. Nothing was changed.`]
+    });
+  }
+  if (!repoLookup || repoLookup.kind === "error") {
+    return noop3({
+      status: "rpc_error",
+      notes: [`Could not read get_repo from the chain (${repoLookup?.kind === "error" ? repoLookup.message : "no result"}). Nothing was changed.`]
+    });
+  }
+  const previous = readState(existingComment?.body);
+  const base = { submission, config: config2, state: previous, isClosed: submission.state === "closed", now };
+  const upsert = (ctx, onlyIfExists = false) => {
+    const body = renderComment(ctx);
+    if (body === null) return [];
+    if (existingComment) return existingComment.body === body ? [] : [{ type: "update_comment", id: existingComment.id, body }];
+    return onlyIfExists ? [] : [{ type: "create_comment", body }];
+  };
+  const unprotected = repoLookup.kind === "not_found" ? "repo_not_registered" : rulesMismatch(config2, repoLookup.value);
+  if (repoLookup.kind === "not_found" || unprotected) {
+    const reason = unprotected ?? "repo_not_registered";
+    const note = repoLookup.kind === "not_found" ? `${config2.repo} is not registered on the contract for maintainer ${config2.maintainer}` : reason === "token_mismatch" ? `On-chain token for ${config2.repo} (${repoLookup.value.token}) differs from the config file (${config2.token})` : `On-chain slash_to for ${config2.repo} (${repoLookup.value.slashTo ?? "none"}) differs from the config file (${config2.slashTo})`;
+    return {
+      verdict: { status: "unprotected", reason, notes: [`${note}; not protected. Nothing was changed.`] },
+      actions: input.commentWhenUnprotected ? upsert({ ...base, status: "unprotected", reason }) : []
+    };
+  }
+  const repoInfo = repoLookup.value;
+  const exempt = previous.bond ? null : exemptionReason(config2, submission);
+  if (exempt) {
+    return {
+      verdict: { status: "exempt", reason: exempt, notes: [`No bond required (${exempt}).`] },
+      actions: [
+        ...labelActions(submission.labels, null),
+        ...upsert({ ...base, status: "exempt", state: { ...previous, since: null } }, true)
+      ]
+    };
+  }
+  const bondId = input.bondId ?? bondIdFromBody(config2, submission) ?? void 0;
+  const ids = bondId ? { bondId } : {};
+  const required = (reason, note) => {
+    if (!repoInfo.active) {
+      return {
+        verdict: { status: "paused", reason, ...ids, notes: [`${note} The repo is inactive on the contract, so no bond is required.`] },
+        actions: [
+          ...labelActions(submission.labels, null),
+          ...upsert({ ...base, status: "paused", state: { ...previous, since: null } }, true)
+        ]
+      };
+    }
+    const verdict = { status: "required", reason, ...ids, notes: [note] };
+    if (submission.state === "closed" && !existingComment) return noop3(verdict);
+    const since = previous.since ?? now.toISOString();
+    const deadline = new Date(new Date(since).getTime() + effectiveGraceHours(input) * 36e5);
+    const canClose = reason !== "already_settled" && !previous.closed;
+    const closeNow2 = canClose && previous.since !== null && submission.state === "open" && now >= deadline;
+    const ctx = {
+      ...base,
+      status: "required",
+      reason,
+      repoInfo,
+      ...ids,
+      priorUse: input.priorUse ?? [],
+      graceDeadline: canClose ? deadline : null,
+      state: { ...previous, since, closed: previous.closed ?? (closeNow2 ? "grace_expired" : null) },
+      isClosed: base.isClosed || closeNow2
+    };
+    return {
+      verdict,
+      actions: [
+        ...labelActions(submission.labels, STATUS_LABEL.required),
+        ...upsert(ctx),
+        ...closeNow2 ? [{ type: "close", reason: "grace_expired" }] : []
+      ]
+    };
+  };
+  if (!bondId) {
+    return parseMarker(submission.body).kind === "malformed" ? required("malformed_marker", "Malformed Bond-Nonce line.") : required("missing_marker", "No Bond-Nonce line in the description.");
+  }
+  const { bondLookup } = input;
+  if (!bondLookup || bondLookup.kind === "error") {
+    return noop3({
+      status: "rpc_error",
+      ...ids,
+      notes: [`Could not read get_bond from the chain (${bondLookup?.kind === "error" ? bondLookup.message : "no result"}). Nothing was changed.`]
+    });
+  }
+  if (bondLookup.kind === "not_found") return required("bond_not_found", `No bond ${bondId} on chain.`);
+  const bond = bondLookup.value;
+  if (!bondFits(config2, bond)) {
+    return bond.repo.toLowerCase() !== config2.repo.toLowerCase() ? required("wrong_repo", `Bond ${bondId} is for ${bond.repo}, not ${config2.repo}.`) : required("wrong_maintainer", `Bond ${bondId} has a different maintainer.`);
+  }
+  if (previous.bond !== bondId) {
+    if (input.priorUse === null) {
+      return noop3({ status: "reuse_check_error", ...ids, notes: ["Could not check whether this bond is used elsewhere. Nothing was changed; the next run tries again."] });
+    }
+    if (input.priorUse.length > 0) {
+      return required("nonce_reused", `Bond already used by ${input.priorUse.map((n) => `#${n}`).join(", ")}.`);
+    }
+    if (bond.status === "Accepted" || bond.status === "TimedOut") {
+      return required("already_settled", `Bond ${bondId} was already ${bond.status} when first seen here.`);
+    }
+  }
+  const status = BOND_STATUS[bond.status];
+  const open2 = submission.state === "open";
+  const slashHandled = previous.closed === "slashed" && previous.bond === bondId;
+  const closeNow = status === "slashed" && open2 && !slashHandled;
+  const reopen = status === "posted" && !open2 && previous.closed === "grace_expired" && submission.closedByUs === true;
+  let closed = !open2 && !reopen ? previous.closed : null;
+  if (closeNow || slashHandled) closed = "slashed";
+  return {
+    verdict: { status, bondId, notes: [`Bond ${bondId} is ${bond.status}.`] },
+    actions: [
+      ...reopen ? [{ type: "reopen" }] : [],
+      ...labelActions(submission.labels, STATUS_LABEL[status]),
+      ...upsert({ ...base, status, bond, bondId, state: { closed, since: null, bond: bondId }, isClosed: !open2 && !reopen || closeNow }),
+      ...closeNow ? [{ type: "close", reason: "slashed" }] : []
+    ]
+  };
+}
+
+// src/core/sweep.ts
+var DEFAULT_LOOKBACK_DAYS = 7;
+var ROTATE_MS = 5 * 6e4;
+function rotate(items, slots, now) {
+  if (items.length <= slots) return items;
+  const start = (Math.imul(Math.floor(now.getTime() / ROTATE_MS), 2654435761) >>> 0) % items.length;
+  return [...items.slice(start), ...items.slice(0, start)].slice(0, slots);
+}
+function planSweep(open2, closed, opts) {
+  const { config: config2, now, max } = opts;
+  const lookback = now.getTime() - DEFAULT_LOOKBACK_DAYS * 864e5;
+  const first = [];
+  const waiting = [...closed];
+  let skippedOld = 0;
+  for (const s of open2) {
+    const labels = s.labels.filter(isBondLabel).map((l) => l.toLowerCase());
+    if (labels.length === 0) {
+      if (exemptionReason(config2, s)) continue;
+      if (!config2.enforceFrom && new Date(s.createdAt).getTime() < lookback) skippedOld++;
+      else first.push(s);
+    } else if (labels.includes("bond:required") || labels.includes("bond:slashed")) first.push(s);
+    else if (labels.includes("bond:posted")) waiting.push(s);
+  }
+  const waitingSlots = Math.min(waiting.length, Math.max(Math.floor(max / 4), max - first.length));
+  return { items: [...rotate(first, max - waitingSlots, now), ...rotate(waiting, waitingSlots, now)], skippedOld };
 }
 
 // node_modules/@stellar/stellar-sdk/lib/esm/rpc/index.js
@@ -80874,6 +81318,9 @@ function str(o, k) {
   if (typeof v !== "string") throw new Error(`field ${k}: expected string`);
   return v;
 }
+function optionalStr(o, k) {
+  return o[k] === void 0 ? void 0 : str(o, k);
+}
 function big(o, k) {
   const v = o[k];
   if (typeof v === "bigint") return v;
@@ -80898,7 +81345,8 @@ function decodeRepo(native) {
     token: str(o, "token"),
     minAmount: big(o, "min_amount"),
     timeoutSecs: big(o, "timeout_secs"),
-    active: bool2(o, "active")
+    active: bool2(o, "active"),
+    slashTo: optionalStr(o, "slash_to")
   };
 }
 function decodeBond(native) {
@@ -80911,7 +81359,8 @@ function decodeBond(native) {
     amount: big(o, "amount"),
     createdAt: big(o, "created_at"),
     deadline: big(o, "deadline"),
-    status: decodeStatus(o.status)
+    status: decodeStatus(o.status),
+    slashTo: optionalStr(o, "slash_to")
   };
 }
 
@@ -81020,186 +81469,10 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-// src/core/marker.ts
-var VALID = /^[ \t]*Bond-Nonce:[ \t]*([0-9a-f]{32})[ \t]*$/im;
-var ANY_LABEL = /^[ \t]*Bond-Nonce:[ \t]*(.*?)[ \t]*$/im;
-function parseMarker(body) {
-  const text = (body ?? "").replace(/\r\n?/g, "\n");
-  const ok = VALID.exec(text);
-  if (ok && ok[1]) return { kind: "found", nonce: ok[1].toLowerCase() };
-  const any = ANY_LABEL.exec(text);
-  if (any) return { kind: "malformed", raw: (any[1] ?? "").slice(0, 80) };
-  return { kind: "none" };
-}
-function bodyHasNonce(body, nonce) {
-  const text = (body ?? "").replace(/\r\n?/g, "\n");
-  const re = new RegExp(VALID.source, "gim");
-  for (const m of text.matchAll(re)) {
-    if (m[1] && m[1].toLowerCase() === nonce.toLowerCase()) return true;
-  }
-  return false;
-}
-
-// src/core/render.ts
-var COMMENT_MARKER = "<!-- submission-bond:v1 -->";
-var CLOSED_RE = /<!-- submission-bond:closed=(slashed|grace_expired) -->/;
-function readClosedFlag(body) {
-  const m = CLOSED_RE.exec(body);
-  return m ? m[1] : null;
-}
-function hasCommentMarker(body) {
-  return body.includes(COMMENT_MARKER);
-}
-var DECIMALS = 7n;
-function formatAmount(units) {
-  const scale = 10n ** DECIMALS;
-  const neg = units < 0n;
-  const abs = neg ? -units : units;
-  const frac = (abs % scale).toString().padStart(Number(DECIMALS), "0");
-  return `${neg ? "-" : ""}${abs / scale}.${frac}`;
-}
-function header(extra) {
-  return extra ? `${COMMENT_MARKER}
-<!-- submission-bond:closed=${extra} -->` : COMMENT_MARKER;
-}
-var FOOTER = "\n\n---\n<sub>Submission Bond check. On Stellar testnet the deposit is a test token with no monetary value. This comment is updated in place when the bond status changes.</sub>";
-function nonceExample() {
-  return "`Bond-Nonce: <32 hex characters>`";
-}
-function instructions(c) {
-  const repo = c.config.repo.toLowerCase();
-  const login = c.submission.author.login;
-  const min = c.repoInfo ? c.repoInfo.minAmount : void 0;
-  const minHuman = min !== void 0 ? ` The repository minimum is ${formatAmount(min)} tokens (${min.toString()} units); \`--amount\` defaults to it.` : "";
-  const kind = c.submission.kind === "pull_request" ? "pull request" : "issue";
-  return [
-    "**How to post a bond** with the project CLI `bondctl` (see the `client/` package of Submission Bond; needs a funded testnet account holding the bond token):",
-    "",
-    "```sh",
-    `export BOND_CONTRACT=${c.config.contract}`,
-    "export BOND_SECRET_KEY=S...   # or pass --key-file; use a dedicated testnet key",
-    `bondctl post --repo ${repo} --login ${login}`,
-    "```",
-    "",
-    `\`bondctl post\` creates a fresh nonce, locks the deposit and prints the exact line to paste, \`Bond-Nonce: <32 hex characters>\`.${minHuman}`,
-    "",
-    `Add that line to the **description** of this ${kind} and save. The nonce goes in the body, not in a comment. The bond is tied to your GitHub login (\`${login}\`) and to this one submission.`,
-    "",
-    `Best order: post the bond **before**, or right after, you open the ${kind}. The check runs again when you edit the description.`
-  ].join("\n");
-}
-function graceLine(c) {
-  if (c.showClosed || !c.graceDeadline) return "";
-  return `
-
-If no valid bond is attached by **${c.graceDeadline.toISOString()}**, this will be closed automatically. A closed submission is never reopened automatically; a maintainer can reopen it.`;
-}
-function requiredHeadline(reason, c) {
-  switch (reason) {
-    case "malformed_marker":
-      return `The \`Bond-Nonce:\` line in the description is not valid (found \`${c.malformedRaw ?? ""}\`). It must be exactly ${nonceExample()} with 32 hex characters (0-9, a-f).`;
-    case "bond_not_found":
-      return `No bond was found on-chain for nonce \`${c.nonce}\` and login \`${c.submission.author.login}\` (bond id \`${c.bondId}\`). It may not be confirmed yet, the nonce may have a typo, or the bond was posted for a different login.`;
-    case "wrong_repo":
-      return `Bond \`${c.bondId}\` exists but was posted for a different repository (\`${c.bond?.repo}\`), not \`${c.config.repo}\`.`;
-    case "wrong_maintainer":
-      return `Bond \`${c.bondId}\` exists but is held under a different maintainer address than the one this repository publishes, so it does not count here.`;
-    case "amount_too_low":
-      return `Bond \`${c.bondId}\` holds ${c.bond ? formatAmount(c.bond.amount) : "?"} tokens, below this repository's minimum of ${c.repoInfo ? formatAmount(c.repoInfo.minAmount) : "?"}.`;
-    case "nonce_reused":
-      return `This nonce was already used on an earlier submission (${(c.earlier ?? []).map((n) => `#${n}`).join(", ")}). One bond covers one submission; use a new nonce and post a new bond.`;
-    default:
-      return `Unknown submitters must post a small refundable deposit (a "bond") before a maintainer reads this ${c.submission.kind === "pull_request" ? "pull request" : "issue"}. No bond was found in the description.`;
-  }
-}
-function deadlineLine(bond, now) {
-  const d = new Date(Number(bond.deadline) * 1e3);
-  if (now.getTime() >= d.getTime()) {
-    return `The maintainer's decision window ended ${d.toISOString()}. Anyone can now call \`claim_timeout\` to refund the deposit.`;
-  }
-  return `The maintainer can accept or slash until ${d.toISOString()}. After that the deposit can only be refunded.`;
-}
-function renderComment(c) {
-  const h = header(c.closed);
-  const who = `@${c.submission.author.login}`;
-  switch (c.status) {
-    case "required": {
-      const closedNote = c.showClosed && c.closed ? `
-
-**Closed:** ${c.closed === "grace_expired" ? "no valid bond was attached within the grace period" : "the bond was slashed"}. A maintainer can reopen it; it will not be reopened automatically.` : "";
-      return `${h}
-### Bond required
-
-${who}, ${requiredHeadline(c.reason, c)}
-
-${instructions(c)}${graceLine(c)}${closedNote}${FOOTER}`;
-    }
-    case "posted":
-      return `${h}
-### Bond posted
-
-A valid bond (\`${c.bondId}\`, ${c.bond ? formatAmount(c.bond.amount) : "?"} tokens) is locked for this submission. It is waiting for a maintainer decision.
-
-${c.bond ? deadlineLine(c.bond, c.now) : ""}${c.showClosed && c.closed ? `
-
-This submission was closed earlier by the bond check (${c.closed}); a maintainer can reopen it.` : ""}${FOOTER}`;
-    case "accepted":
-      return `${h}
-### Bond accepted
-
-A maintainer accepted this submission and the deposit (\`${c.bondId}\`) was refunded to the payer.${c.showClosed && c.closed ? `
-
-This submission was closed earlier by the bond check (${c.closed}); a maintainer can reopen it.` : ""}${FOOTER}`;
-    case "slashed":
-      return `${h}
-### Bond slashed
-
-A maintainer judged this submission to be spam and the deposit (\`${c.bondId}\`) went to the maintainer. ${c.showClosed ? "This submission has been closed. A maintainer can reopen it; it will not be reopened automatically." : ""}${FOOTER}`;
-    case "expired":
-      return `${h}
-### Bond expired
-
-No maintainer decision was made in time, so the deposit (\`${c.bondId}\`) is refundable to the payer. The bond was valid.${c.showClosed && c.closed ? `
-
-This submission was closed earlier by the bond check (${c.closed}); a maintainer can reopen it.` : ""}${FOOTER}`;
-    case "exempt":
-      return `${h}
-### No bond needed
-
-${who} is a trusted contributor of this repository, so no bond is required.${FOOTER}`;
-    case "unprotected":
-      return `${h}
-### Bond check inactive
-
-${c.reason === "token_mismatch" ? `The bond token registered on-chain for \`${c.config.repo}\` differs from the token in \`.github/submission-bond.json\`, so this repository is **not protected** and no bond is required.` : `\`${c.config.repo}\` is not registered on the Submission Bond contract under the maintainer address in \`.github/submission-bond.json\`, so this repository is **not protected** and no bond is required.`}${FOOTER}`;
-    default:
-      return null;
-  }
-}
-
-// src/core/labels.ts
-var LABEL_PREFIX = "bond:";
-var STATUS_LABEL = {
-  required: "bond:required",
-  posted: "bond:posted",
-  accepted: "bond:accepted",
-  slashed: "bond:slashed",
-  expired: "bond:expired"
-};
-var ALL_BOND_LABELS = Object.values(STATUS_LABEL);
-var LABEL_META = {
-  "bond:required": { color: "d93f0b", description: "A refundable bond is required before this is reviewed" },
-  "bond:posted": { color: "fbca04", description: "Bond posted, waiting for the maintainer" },
-  "bond:accepted": { color: "0e8a16", description: "Maintainer accepted; deposit refunded" },
-  "bond:slashed": { color: "b60205", description: "Maintainer judged this spam; deposit forfeited" },
-  "bond:expired": { color: "c5def5", description: "No decision in time; deposit refunded" }
-};
-function isBondLabel(label) {
-  return label.toLowerCase().startsWith(LABEL_PREFIX);
-}
-
 // src/io/github.ts
-function toSubmission(i) {
+var DEFAULT_BOT_LOGIN = "github-actions[bot]";
+var RECENT_DAYS = 7;
+function toSubmission(i, botLogin) {
   return {
     kind: i.pull_request ? "pull_request" : "issue",
     number: i.number,
@@ -81212,18 +81485,21 @@ function toSubmission(i) {
     },
     body: i.body ?? "",
     createdAt: i.created_at,
-    labels: (i.labels ?? []).map((l) => typeof l === "string" ? l : l.name ?? "").filter(Boolean)
+    labels: (i.labels ?? []).map((l) => typeof l === "string" ? l : l.name ?? "").filter(Boolean),
+    closedByUs: i.state === "closed" && i.closed_by?.login.toLowerCase() === botLogin.toLowerCase()
   };
 }
 var OctokitGitHub = class {
-  constructor(octokit, owner, repo) {
+  constructor(octokit, owner, repo, botLogin = DEFAULT_BOT_LOGIN) {
     this.octokit = octokit;
     this.owner = owner;
     this.repo = repo;
+    this.botLogin = botLogin;
   }
   octokit;
   owner;
   repo;
+  botLogin;
   ensured = /* @__PURE__ */ new Set();
   /** Read one file from a ref via the contents API. Null when the file does not exist. No checkout, no execution. */
   async getFileText(path6, ref) {
@@ -81245,44 +81521,59 @@ var OctokitGitHub = class {
   }
   async getSubmission(number) {
     const res = await this.octokit.rest.issues.get({ owner: this.owner, repo: this.repo, issue_number: number });
-    return toSubmission(res.data);
+    return toSubmission(res.data, this.botLogin);
   }
   async findBotComment(number) {
-    const comments = await this.octokit.paginate(this.octokit.rest.issues.listComments, {
+    const found = await this.octokit.paginate(
+      this.octokit.rest.issues.listComments,
+      { owner: this.owner, repo: this.repo, issue_number: number, per_page: 100 },
+      (res, done) => {
+        const mine = res.data.filter(
+          (c) => c.user?.login.toLowerCase() === this.botLogin.toLowerCase() && typeof c.body === "string" && hasCommentMarker(c.body)
+        );
+        if (mine.length > 0) done();
+        return mine;
+      }
+    );
+    return found[0] ? { id: found[0].id, body: found[0].body ?? "" } : null;
+  }
+  async list(params) {
+    const items = await this.octokit.paginate(this.octokit.rest.issues.listForRepo, {
       owner: this.owner,
       repo: this.repo,
-      issue_number: number,
-      per_page: 100
+      sort: "created",
+      direction: "asc",
+      per_page: 100,
+      ...params
     });
-    const mine = comments.find((c) => c.user?.type === "Bot" && typeof c.body === "string" && hasCommentMarker(c.body));
-    return mine ? { id: mine.id, body: mine.body ?? "" } : null;
+    return items.map((i) => toSubmission(i, this.botLogin));
   }
-  async findEarlierWithNonce(nonce, beforeNumber) {
+  /** Lists the author's own items instead of using the search API, which lags and allows only ~30 requests a minute. */
+  async findPriorUse(use) {
     try {
-      const res = await this.octokit.rest.search.issuesAndPullRequests({
-        q: `repo:${this.owner}/${this.repo} ${nonce} in:body`,
-        per_page: 50
-      });
-      return res.data.items.filter((it) => it.number < beforeNumber && bodyHasNonce(it.body, nonce)).map((it) => it.number).sort((a, b) => a - b);
+      const login = use.login.toLowerCase();
+      const others = (await this.list({ state: "all", creator: use.login })).filter(
+        (s) => s.number !== use.number && s.author.login.toLowerCase() === login
+      );
+      const byBody = others.filter((s) => s.number < use.number && bodyHasNonce(s.body, use.nonce));
+      if (byBody.length > 0) return byBody.map((s) => s.number);
+      for (const s of others.filter((o) => o.labels.some(isBondLabel))) {
+        const c = await this.findBotComment(s.number);
+        if (c && readState(c.body).bond === use.bondId) return [s.number];
+      }
+      return [];
     } catch {
       return null;
     }
   }
-  async listOpenBondItems(max) {
-    const seen = /* @__PURE__ */ new Map();
-    for (const label of ALL_BOND_LABELS) {
-      const items = await this.octokit.paginate(this.octokit.rest.issues.listForRepo, {
-        owner: this.owner,
-        repo: this.repo,
-        state: "open",
-        labels: label,
-        sort: "created",
-        direction: "asc",
-        per_page: 100
-      });
-      for (const it of items) seen.set(it.number, it.created_at);
-    }
-    return [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1])).slice(0, max).map(([n]) => n);
+  async listOpen() {
+    return this.list({ state: "open" });
+  }
+  async listClosedToRefresh(now) {
+    const since = new Date(now.getTime() - RECENT_DAYS * 864e5).toISOString();
+    const waiting = await this.list({ state: "closed", labels: "bond:posted" });
+    const unbonded = await this.list({ state: "closed", labels: "bond:required", since });
+    return [...unbonded.filter((s) => parseMarker(s.body).kind === "found"), ...waiting];
   }
   async ensureLabel(name) {
     if (this.ensured.has(name) || !isBondLabel(name)) return;
@@ -81328,221 +81619,12 @@ var OctokitGitHub = class {
           ...kind === "issue" ? { state_reason: "not_planned" } : {}
         });
         return;
+      case "reopen":
+        await this.octokit.rest.issues.update({ ...base, issue_number: number, state: "open" });
+        return;
     }
   }
 };
-
-// src/core/bondId.ts
-var import_node_crypto = require("node:crypto");
-var BOND_ID_PREFIX = "submission-bond/v1|";
-function bondIdInput(repo, login, nonce) {
-  return `${BOND_ID_PREFIX}${repo.toLowerCase()}|${login.toLowerCase()}|${nonce}`;
-}
-function deriveBondIdBytes(repo, login, nonce) {
-  return (0, import_node_crypto.createHash)("sha256").update(bondIdInput(repo, login, nonce), "utf8").digest();
-}
-function deriveBondId(repo, login, nonce) {
-  return deriveBondIdBytes(repo, login, nonce).toString("hex");
-}
-
-// src/core/exempt.ts
-function exemptionReason(config2, author) {
-  const login = author.login.toLowerCase();
-  const trusted = new Set(config2.trusted.map((t) => t.toLowerCase()));
-  if (trusted.has(login)) return "exempt_login";
-  if (author.type === "Bot") {
-    const bare = login.replace(/\[bot\]$/, "");
-    if (trusted.has(bare) || trusted.has(`${bare}[bot]`)) return "exempt_login";
-  }
-  if (config2.trustedAssociations.includes(author.association.toUpperCase())) return "exempt_association";
-  return null;
-}
-
-// src/core/decide.ts
-function effectiveGraceHours(input) {
-  const o = input.graceHoursOverride;
-  if (o !== void 0 && Number.isFinite(o) && o > 0) return o;
-  if (input.config.kind === "ok") return input.config.config.graceHours;
-  return DEFAULT_GRACE_HOURS;
-}
-function noop3(verdict) {
-  return { verdict, actions: [] };
-}
-function labelActions(current, desired) {
-  const actions = [];
-  const lowerDesired = desired?.toLowerCase() ?? null;
-  for (const l of current) {
-    if (isBondLabel(l) && l.toLowerCase() !== lowerDesired) actions.push({ type: "remove_label", label: l });
-  }
-  if (desired && !current.some((l) => l.toLowerCase() === lowerDesired)) {
-    actions.push({ type: "add_label", label: desired });
-  }
-  return actions;
-}
-function decide(input) {
-  const { submission, existingComment, now } = input;
-  if (input.config.kind === "missing") {
-    return noop3({
-      status: "unconfigured",
-      notes: ["No submission-bond config file on the default branch; this repository is not protected. Nothing was changed."]
-    });
-  }
-  if (input.config.kind === "invalid") {
-    return noop3({
-      status: "config_invalid",
-      notes: input.config.errors.map((e) => `config: ${e}`)
-    });
-  }
-  const config2 = input.config.config;
-  if (config2.repo.toLowerCase() !== input.repo.toLowerCase()) {
-    return noop3({
-      status: "config_invalid",
-      reason: "repo_mismatch",
-      notes: [`config "repo" is ${config2.repo} but this repository is ${input.repo}. Nothing was changed.`]
-    });
-  }
-  const repoLookup = input.repoLookup;
-  if (!repoLookup || repoLookup.kind === "error") {
-    return noop3({
-      status: "rpc_error",
-      notes: [
-        `Could not read get_repo from the chain (${repoLookup?.kind === "error" ? repoLookup.message : "no result"}). Failing safe: no label, comment or close was applied.`
-      ]
-    });
-  }
-  const baseCtx = {
-    submission,
-    config: config2,
-    closed: existingComment ? readClosedFlag(existingComment.body) : null,
-    showClosed: submission.state === "closed",
-    now
-  };
-  const upsert = (ctx2, onlyIfExists) => {
-    const body = renderComment(ctx2);
-    if (body === null) return [];
-    if (existingComment) {
-      return existingComment.body === body ? [] : [{ type: "update_comment", id: existingComment.id, body }];
-    }
-    return onlyIfExists ? [] : [{ type: "create_comment", body }];
-  };
-  if (repoLookup.kind === "not_found") {
-    const verdict = {
-      status: "unprotected",
-      reason: "repo_not_registered",
-      notes: [`${config2.repo} is not registered on the contract for maintainer ${config2.maintainer}; not protected. Nothing was changed.`]
-    };
-    const ctx2 = { ...baseCtx, status: "unprotected", reason: verdict.reason };
-    return { verdict, actions: input.commentWhenUnprotected ? upsert(ctx2, false) : [] };
-  }
-  const repoInfo = repoLookup.value;
-  if (repoInfo.token !== config2.token) {
-    const verdict = {
-      status: "unprotected",
-      reason: "token_mismatch",
-      notes: [
-        `On-chain token for ${config2.repo} (${repoInfo.token}) differs from the config file (${config2.token}); not protected. Nothing was changed.`
-      ]
-    };
-    const ctx2 = { ...baseCtx, status: "unprotected", reason: verdict.reason };
-    return { verdict, actions: input.commentWhenUnprotected ? upsert(ctx2, false) : [] };
-  }
-  const exempt = exemptionReason(config2, submission.author);
-  if (exempt) {
-    const verdict = {
-      status: "exempt",
-      reason: exempt,
-      notes: [`${submission.author.login} is exempt (${exempt}); no bond required.`]
-    };
-    const ctx2 = { ...baseCtx, status: "exempt", reason: exempt, repoInfo };
-    return { verdict, actions: [...labelActions(submission.labels, null), ...upsert(ctx2, true)] };
-  }
-  const marker = parseMarker(submission.body);
-  const graceHours = effectiveGraceHours(input);
-  const graceDeadline = new Date(new Date(submission.createdAt).getTime() + graceHours * 36e5);
-  const graceExpired = now.getTime() >= graceDeadline.getTime();
-  const required = (reason, extra, note) => {
-    const closeNow2 = submission.state === "open" && !baseCtx.closed && graceExpired ? "grace_expired" : null;
-    const ctx2 = {
-      ...baseCtx,
-      status: "required",
-      reason,
-      repoInfo,
-      graceDeadline,
-      ...extra,
-      closed: baseCtx.closed ?? closeNow2,
-      showClosed: baseCtx.showClosed || closeNow2 !== null
-    };
-    const actions2 = [...labelActions(submission.labels, STATUS_LABEL.required)];
-    if (closeNow2) actions2.push({ type: "close", reason: closeNow2 });
-    actions2.push(...upsert(ctx2, false));
-    const verdict = { status: "required", reason, notes: [note] };
-    if (extra.bondId) verdict.bondId = extra.bondId;
-    if (extra.nonce) verdict.nonce = extra.nonce;
-    return { verdict, actions: actions2 };
-  };
-  if (marker.kind === "none") {
-    return required("missing_marker", {}, "No Bond-Nonce line in the description.");
-  }
-  if (marker.kind === "malformed") {
-    return required("malformed_marker", { malformedRaw: marker.raw }, `Malformed Bond-Nonce line: "${marker.raw}".`);
-  }
-  const nonce = marker.nonce;
-  const bondId = deriveBondId(config2.repo, submission.author.login, nonce);
-  const bondLookup = input.bondLookup;
-  if (!bondLookup || bondLookup.kind === "error") {
-    return noop3({
-      status: "rpc_error",
-      bondId,
-      nonce,
-      notes: [
-        `Could not read get_bond from the chain (${bondLookup?.kind === "error" ? bondLookup.message : "no result"}). Failing safe: no label, comment or close was applied.`
-      ]
-    });
-  }
-  if (bondLookup.kind === "not_found") {
-    return required("bond_not_found", { bondId, nonce }, `No bond ${bondId} on chain.`);
-  }
-  const bond = bondLookup.value;
-  if (bond.repo.toLowerCase() !== config2.repo.toLowerCase()) {
-    return required("wrong_repo", { bondId, nonce, bond }, `Bond ${bondId} is for ${bond.repo}, not ${config2.repo}.`);
-  }
-  if (bond.maintainer !== config2.maintainer) {
-    return required("wrong_maintainer", { bondId, nonce, bond }, `Bond ${bondId} has a different maintainer.`);
-  }
-  if (bond.status === "Open" && bond.amount < repoInfo.minAmount) {
-    return required(
-      "amount_too_low",
-      { bondId, nonce, bond },
-      `Bond ${bondId} holds ${bond.amount} < min ${repoInfo.minAmount}.`
-    );
-  }
-  const earlier = (input.earlierWithSameNonce ?? []).filter((n) => n < submission.number);
-  if (earlier.length > 0) {
-    return required(
-      "nonce_reused",
-      { bondId, nonce, bond, earlier },
-      `Nonce already used by ${earlier.map((n) => `#${n}`).join(", ")}.`
-    );
-  }
-  const status = bond.status === "Open" ? "posted" : bond.status === "Accepted" ? "accepted" : bond.status === "Slashed" ? "slashed" : "expired";
-  const closeNow = status === "slashed" && submission.state === "open" && !baseCtx.closed ? "slashed" : null;
-  const ctx = {
-    ...baseCtx,
-    status,
-    repoInfo,
-    bond,
-    bondId,
-    nonce,
-    closed: baseCtx.closed ?? closeNow,
-    showClosed: baseCtx.showClosed || closeNow !== null
-  };
-  const actions = [...labelActions(submission.labels, STATUS_LABEL[status])];
-  if (closeNow) actions.push({ type: "close", reason: closeNow });
-  actions.push(...upsert(ctx, false));
-  const notes = [`Bond ${bondId} is ${bond.status}.`];
-  if (input.earlierWithSameNonce === null) notes.push("Nonce reuse search was unavailable; reuse was not checked.");
-  return { verdict: { status, bondId, nonce, notes }, actions };
-}
 
 // src/io/process.ts
 var RepoLookupCache = class {
@@ -81570,59 +81652,108 @@ function describe(a) {
       return `update comment ${a.id}`;
     case "close":
       return `close (${a.reason})`;
+    case "reopen":
+      return "reopen";
   }
 }
-async function processItem(deps, cache, number) {
-  const submission = await deps.gh.getSubmission(number);
-  const existingComment = await deps.gh.findBotComment(number);
+async function lookUpBond(deps, chain, { submission, comment }) {
+  if (deps.config.kind !== "ok") return {};
+  const cfg = deps.config.config;
+  const linkedId = readState(comment?.body).bond;
+  const bodyId = bondIdFromBody(cfg, submission);
+  const linked = linkedId ? { bondId: linkedId, bondLookup: await chain.getBond(linkedId) } : {};
+  const r = linked.bondLookup;
+  const replaceable = !r || r.kind === "not_found" || r.kind === "ok" && (!bondFits(cfg, r.value) || r.value.status === "Slashed" || r.value.status === "TimedOut");
+  if (!bodyId || bodyId === linkedId || !replaceable) return linked;
+  const fromBody = { bondId: bodyId, bondLookup: await chain.getBond(bodyId) };
+  return r?.kind === "ok" && fromBody.bondLookup?.kind !== "ok" ? linked : fromBody;
+}
+async function evaluate(deps, cache, facts) {
+  const { submission, comment } = facts;
   const repoLookup = await cache.get();
-  let bondLookup;
-  let earlier = [];
-  if (deps.config.kind === "ok" && deps.chain && repoLookup?.kind === "ok") {
-    const cfg = deps.config.config;
-    const marker = parseMarker(submission.body);
-    const needsBond = marker.kind === "found" && repoLookup.value.token === cfg.token && exemptionReason(cfg, submission.author) === null;
-    if (needsBond && marker.kind === "found") {
-      const bondId = deriveBondId(cfg.repo, submission.author.login, marker.nonce);
-      bondLookup = await deps.chain.getBond(bondId);
-      if (bondLookup.kind === "ok") {
-        earlier = await deps.gh.findEarlierWithNonce(marker.nonce, number);
+  let bond = {};
+  let priorUse = [];
+  if (deps.config.kind === "ok" && deps.chain && repoLookup?.kind === "ok" && rulesMatch(deps.config.config, repoLookup.value)) {
+    const linkedId = readState(comment?.body).bond;
+    if (linkedId || exemptionReason(deps.config.config, submission) === null) {
+      bond = await lookUpBond(deps, deps.chain, facts);
+      const marker = parseMarker(submission.body);
+      if (bond.bondId && bond.bondId !== linkedId && bond.bondLookup?.kind === "ok" && marker.kind === "found") {
+        priorUse = await deps.gh.findPriorUse({
+          number: submission.number,
+          login: submission.author.login,
+          nonce: marker.nonce,
+          bondId: bond.bondId
+        });
       }
     }
   }
-  const decision = decide({
+  return decide({
     repo: deps.repo,
     config: deps.config,
     ...deps.graceHoursOverride !== void 0 ? { graceHoursOverride: deps.graceHoursOverride } : {},
     ...repoLookup ? { repoLookup } : {},
-    ...bondLookup ? { bondLookup } : {},
-    earlierWithSameNonce: earlier,
+    ...bond,
+    priorUse,
     submission,
-    existingComment,
+    existingComment: comment,
     now: deps.now(),
     commentWhenUnprotected: deps.commentWhenUnprotected
   });
+}
+var sameFacts = (a, b) => a.submission.body === b.submission.body && a.submission.state === b.submission.state && a.comment?.body === b.comment?.body;
+async function processItem(deps, cache, number, listed) {
+  const read = async () => ({ submission: await deps.gh.getSubmission(number), comment: await deps.gh.findBotComment(number) });
+  let facts = listed?.state === "open" ? { submission: listed, comment: await deps.gh.findBotComment(number) } : await read();
+  let decision = await evaluate(deps, cache, facts);
+  if (!deps.dryRun && decision.actions.some((a) => a.type === "close" || a.type === "reopen" || a.type === "create_comment")) {
+    const fresh = await read();
+    if (!sameFacts(facts, fresh)) {
+      facts = fresh;
+      decision = await evaluate(deps, cache, facts);
+    }
+  }
+  const { submission } = facts;
   const tag = `#${number} (${submission.kind}, @${submission.author.login})`;
-  deps.log.info(`${tag}: ${decision.verdict.status}${decision.verdict.reason ? ` / ${decision.verdict.reason}` : ""}`);
-  for (const n of decision.verdict.notes) {
-    if (decision.verdict.status === "rpc_error") deps.log.warning(`${tag}: ${n}`);
-    else deps.log.info(`${tag}: ${n}`);
+  const { verdict } = decision;
+  deps.log.info(`${tag}: ${verdict.status}${verdict.reason ? ` / ${verdict.reason}` : ""}`);
+  const failed = verdict.status === "rpc_error" || verdict.status === "reuse_check_error";
+  for (const n of verdict.notes) deps.log[failed ? "warning" : "info"](`${tag}: ${n}`);
+  if (deps.dryRun) {
+    for (const a of decision.actions) deps.log.info(`${tag}: [dry-run] would ${describe(a)}`);
+    return { number, decision, applied: [] };
   }
   const applied = [];
-  for (const action of decision.actions) {
-    if (deps.dryRun) {
-      deps.log.info(`${tag}: [dry-run] would ${describe(action)}`);
-      continue;
-    }
+  const applyOne = async (action) => {
     await deps.gh.apply(number, submission.kind, action);
     deps.log.info(`${tag}: ${describe(action)}`);
     applied.push(action);
+  };
+  for (let queue = decision.actions; queue.length > 0; queue = queue.slice(1)) {
+    const action = queue[0];
+    try {
+      await applyOne(action);
+    } catch (e) {
+      if (action.type === "reopen") {
+        deps.log.warning(`${tag}: could not reopen: ${e.message}`);
+        decision = await evaluate(deps, cache, { ...facts, submission: { ...submission, closedByUs: false } });
+        queue = [action, ...decision.actions];
+        continue;
+      }
+      if (action.type === "close") {
+        const c = await deps.gh.findBotComment(number);
+        if (c) await applyOne({ type: "update_comment", id: c.id, body: withoutClosedFlag(c.body) });
+      }
+      throw e;
+    }
   }
   return { number, decision, applied };
 }
 
 // src/run.ts
 var SWEEP_EVENTS = /* @__PURE__ */ new Set(["schedule", "workflow_dispatch"]);
+var PR_EVENTS = /* @__PURE__ */ new Set(["pull_request_target", "pull_request"]);
+var UNCHECKED = /* @__PURE__ */ new Set(["rpc_error", "reuse_check_error"]);
 function numberInput(name) {
   const raw = getInput(name).trim();
   if (raw === "") return void 0;
@@ -81630,36 +81761,50 @@ function numberInput(name) {
   if (!Number.isFinite(n) || n <= 0) throw new Error(`input ${name} must be a positive number, got "${raw}"`);
   return n;
 }
-async function run() {
+function fail(status, message) {
+  setOutput("status", status);
+  setFailed(message);
+}
+async function run(overrides = {}) {
   const token = getInput("github-token", { required: true });
   const configPath = getInput("config-path") || ".github/submission-bond.json";
+  const botLogin = getInput("bot-login") || DEFAULT_BOT_LOGIN;
   const dryRun = getBooleanInput("dry-run");
   const commentWhenUnprotected = getBooleanInput("comment-when-unprotected");
   const graceOverride = numberInput("grace-hours");
-  const maxItems = numberInput("max-items") ?? 100;
-  const event = context2.eventName;
-  const handled = event === "issues" || event === "pull_request_target" || event === "pull_request" || SWEEP_EVENTS.has(event);
-  if (!handled) {
-    warning(`Event "${event}" is not handled by submission-bond; nothing to do.`);
+  const maxItems = Math.max(1, Math.floor(numberInput("max-items") ?? 100));
+  const { eventName: event, payload } = context2;
+  const sweep = SWEEP_EVENTS.has(event);
+  const number = event === "issues" ? payload.issue?.number : PR_EVENTS.has(event) ? payload.pull_request?.number : void 0;
+  if (!sweep && number === void 0) {
+    warning(`Event "${event}" is not handled by submission-bond, or carried no issue or pull request; nothing to do.`);
     return;
   }
   const { owner, repo } = context2.repo;
   const fullRepo = `${owner}/${repo}`;
-  const octokit = getOctokit(token);
-  const gh = new OctokitGitHub(octokit, owner, repo);
-  const defaultBranch = context2.payload.repository?.default_branch ?? await gh.getDefaultBranch();
-  const text = await gh.getFileText(configPath, defaultBranch);
-  const config2 = parseConfig(text);
-  let chain = null;
-  if (config2.kind === "ok") {
-    try {
-      chain = new SorobanChainReader({ rpcUrl: config2.config.rpcUrl, contract: config2.config.contract });
-    } catch (e) {
-      setFailed(`submission-bond config: ${e.message}`);
-      setOutput("status", "config_invalid");
-      return;
-    }
+  const gh = new OctokitGitHub(overrides.octokit ?? getOctokit(token), owner, repo, botLogin);
+  const defaultBranch = payload.repository?.default_branch ?? await gh.getDefaultBranch();
+  const config2 = parseConfig(await gh.getFileText(configPath, defaultBranch));
+  if (config2.kind === "missing") {
+    warning(`No ${configPath} on ${defaultBranch}: this repository is not protected. Nothing was changed.`);
+    setOutput("status", "unconfigured");
+    return;
   }
+  if (config2.kind === "invalid") {
+    for (const e of config2.errors) error(`${configPath}: ${e}`);
+    return fail("config_invalid", `${configPath} is invalid; nothing was changed.`);
+  }
+  const cfg = config2.config;
+  if (cfg.repo !== fullRepo.toLowerCase()) {
+    return fail("config_invalid", `${configPath}: "repo" is ${cfg.repo} but this repository is ${fullRepo}. Nothing was changed.`);
+  }
+  let chain;
+  try {
+    chain = overrides.chain ?? new SorobanChainReader({ rpcUrl: cfg.rpcUrl, contract: cfg.contract });
+  } catch (e) {
+    return fail("config_invalid", `submission-bond config: ${e.message}`);
+  }
+  const now = overrides.now ?? (() => /* @__PURE__ */ new Date());
   const deps = {
     gh,
     chain,
@@ -81668,54 +81813,63 @@ async function run() {
     ...graceOverride !== void 0 ? { graceHoursOverride: graceOverride } : {},
     commentWhenUnprotected,
     dryRun,
-    now: () => /* @__PURE__ */ new Date(),
+    now,
     log: core_exports
   };
   const cache = new RepoLookupCache(deps);
-  const payload = context2.payload;
-  let numbers;
-  if (event === "issues" && payload.issue) {
-    numbers = [payload.issue.number];
-  } else if ((event === "pull_request_target" || event === "pull_request") && payload.pull_request) {
-    numbers = [payload.pull_request.number];
-  } else if (SWEEP_EVENTS.has(event)) {
-    numbers = config2.kind === "ok" ? await gh.listOpenBondItems(maxItems) : [];
+  let work = [];
+  let repoProblem = null;
+  if (number !== void 0) {
+    work = [{ number }];
   } else {
-    warning(`Event "${event}" carried no issue or pull request; nothing to do.`);
-    return;
-  }
-  if (config2.kind === "missing") {
-    warning(`No ${configPath} on ${defaultBranch}: this repository is not protected. Nothing was changed.`);
-    setOutput("status", "unconfigured");
-    return;
-  }
-  if (config2.kind === "invalid") {
-    for (const e of config2.errors) error(`${configPath}: ${e}`);
-    setFailed(`${configPath} is invalid; nothing was changed.`);
-    setOutput("status", "config_invalid");
-    return;
+    const rules = await cache.get();
+    if (!rules || rules.kind === "error") {
+      repoProblem = "rpc_error";
+      warning(`Could not read this repository's rules from the chain (${rules?.message ?? "no result"}). No item was checked; the next run tries again.`);
+    } else if (rules.kind === "not_found" || !rulesMatch(cfg, rules.value)) {
+      repoProblem = "unprotected";
+      warning(`The on-chain rules for ${cfg.repo} are missing or differ from ${configPath} (maintainer, token or slashTo); it is not protected. Nothing was changed.`);
+    } else {
+      const plan = planSweep(await gh.listOpen(), await gh.listClosedToRefresh(now()), { config: cfg, now: now(), max: maxItems });
+      work = plan.items.map((listed) => ({ number: listed.number, listed }));
+      if (plan.skippedOld > 0) {
+        info(
+          `Left ${plan.skippedOld} never-checked item(s) older than ${DEFAULT_LOOKBACK_DAYS} days alone. Set "enforceFrom" in ${configPath} to choose the start date yourself.`
+        );
+      }
+    }
   }
   const results = [];
   let failures = 0;
-  for (const n of numbers) {
+  for (const { number: n, listed } of work) {
     try {
-      results.push(await processItem(deps, cache, n));
+      results.push(await processItem(deps, cache, n, listed));
     } catch (e) {
       failures++;
       error(`#${n}: ${e.message}`);
     }
   }
   const first = results[0]?.decision.verdict;
-  const status = first?.status ?? "none";
-  setOutput("status", status);
+  const unchecked = results.filter((r) => UNCHECKED.has(r.decision.verdict.status)).length;
+  setOutput("status", repoProblem ?? first?.status ?? "none");
   setOutput("bond-id", first?.bondId ?? "");
   setOutput("processed", String(results.length));
   setOutput("closed", String(results.filter((r) => r.applied.some((a) => a.type === "close")).length));
-  const unprotected = results.find((r) => r.decision.verdict.status === "unprotected");
-  if (unprotected) {
-    warning(unprotected.decision.verdict.notes.join(" "));
+  setOutput("unchecked", String(unchecked));
+  if (first?.status === "unprotected") {
+    repoProblem = "unprotected";
+    warning(first.notes.join(" "));
   }
-  await summary.addHeading("Submission Bond", 3).addTable([
+  summary.addHeading("Submission Bond", 3);
+  if (repoProblem === "rpc_error" || unchecked > 0) {
+    summary.addRaw(
+      `\u26A0\uFE0F Check not completed for ${repoProblem ? "any item" : `${unchecked} item(s)`}: the chain or GitHub could not be read. Nothing was changed for them; the next scheduled run tries again.`,
+      true
+    );
+  } else if (repoProblem) {
+    summary.addRaw("\u26A0\uFE0F The on-chain rules are missing or differ from the config file, so this repository is not protected.", true);
+  }
+  await summary.addTable([
     [
       { data: "Item", header: true },
       { data: "Status", header: true },

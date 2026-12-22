@@ -51,6 +51,8 @@ test('idempotent: a second run applies nothing, for every status', async () => {
   for (const status of ['Open', 'Accepted', 'Slashed', 'TimedOut'] as const) {
     const w = world();
     w.gh.addItem({ number: 1, author: { login: 'Octocat', type: 'User', association: 'NONE' }, body: `Bond-Nonce: ${NONCE}`, createdAt: created(1) });
+    w.chain.bonds.set(bondFor('octocat'), bondInfo());
+    if (status !== 'Open') await w.run(1);
     w.chain.bonds.set(bondFor('octocat'), bondInfo({ status }));
     const first = await w.run(1);
     assert.ok(first.applied.length > 0);
@@ -63,6 +65,9 @@ test('idempotent: a second run applies nothing, for every status', async () => {
 test('idempotent for unbonded items, including after the closing run', async () => {
   const w = world();
   w.gh.addItem({ number: 1, body: 'x', createdAt: created(30) });
+  await w.run(1);
+  assert.equal(w.gh.items.get(1)!.state, 'open', 'the run that gives notice never closes');
+  w.advance(25);
   const first = await w.run(1);
   assert.ok(first.applied.some((a) => a.type === 'close'));
   const second = await w.run(1);
@@ -83,23 +88,6 @@ test('slash closes the item once; a maintainer reopen is respected on the next r
   assert.ok(!again.applied.some((a) => a.type === 'close'));
 });
 
-test('scheduled sweep: stale unbonded item closes once grace passes; bonded items get their label refreshed', async () => {
-  const w = world();
-  w.gh.addItem({ number: 1, body: 'x', createdAt: created(1) });
-  w.gh.addItem({ number: 2, author: { login: 'Octocat', type: 'User', association: 'NONE' }, body: `Bond-Nonce: ${NONCE}`, createdAt: created(1) });
-  w.chain.bonds.set(bondFor('octocat'), bondInfo());
-  await w.run(1); await w.run(2);
-  assert.equal(w.gh.items.get(1)!.state, 'open');
-
-  w.advance(30);
-  w.chain.bonds.set(bondFor('octocat'), bondInfo({ status: 'Accepted' }));
-  const cache = new RepoLookupCache(w.deps);
-  for (const n of await w.gh.listOpenBondItems(100)) await processItem(w.deps, cache, n);
-  assert.equal(w.gh.items.get(1)!.state, 'closed');
-  assert.deepEqual(bondLabels(w.gh, 2), ['bond:accepted']);
-  assert.equal(w.gh.items.get(2)!.state, 'open');
-});
-
 test('get_repo is fetched once per run when a cache is shared', async () => {
   const w = world();
   w.gh.addItem({ number: 1, body: 'x', createdAt: created(1) });
@@ -118,7 +106,7 @@ test('nonce reuse: the second submission with the same nonce is refused, the fir
   await w.run(1); await w.run(2);
   assert.deepEqual(bondLabels(w.gh, 1), ['bond:posted']);
   assert.deepEqual(bondLabels(w.gh, 2), ['bond:required']);
-  assert.match(w.gh.botComments(2)[0]!, /already used on an earlier submission \(#1\)/);
+  assert.match(w.gh.botComments(2)[0]!, /already belongs to #1/);
   const rerun = await w.run(1);
   assert.deepEqual(rerun.applied, [], 'first submission stays valid on re-run');
 });
@@ -130,16 +118,16 @@ test('nonce reuse across different authors: the other author has no bond for tha
   w.chain.bonds.set(bondFor('alice'), bondInfo());
   await w.run(1); await w.run(2);
   assert.deepEqual(bondLabels(w.gh, 2), ['bond:required']);
-  assert.match(w.gh.botComments(2)[0]!, /No bond was found on-chain/);
+  assert.match(w.gh.botComments(2)[0]!, /no deposit was found/);
 });
 
-test('reuse search unavailable: still labels, does not close', async () => {
+test('reuse check unavailable: nothing is changed', async () => {
   const w = world();
   w.gh.searchBroken = true;
   w.gh.addItem({ number: 5, author: { login: 'Octocat', type: 'User', association: 'NONE' }, body: `Bond-Nonce: ${NONCE}`, createdAt: created(1) });
   w.chain.bonds.set(bondFor('octocat'), bondInfo());
   await w.run(5);
-  assert.deepEqual(bondLabels(w.gh, 5), ['bond:posted']);
+  assert.deepEqual(w.gh.mutations, []);
 });
 
 test('RPC down: nothing is mutated, nothing closes, even for an old unbonded item', async () => {

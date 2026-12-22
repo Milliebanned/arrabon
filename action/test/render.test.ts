@@ -1,18 +1,71 @@
+import { Asset } from '@stellar/stellar-sdk';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatAmount, hasCommentMarker, readClosedFlag, COMMENT_MARKER } from '../src/core/render';
+import { decide } from '../src/core/decide';
+import { PROJECT_URL, TESTNET_XLM, formatAmount, formatDuration } from '../src/core/render';
+import { COMMENT_MARKER, EMPTY_STATE, hasCommentMarker, readState, withoutClosedFlag, writeHeader } from '../src/core/state';
+import type { DecideInput } from '../src/core/types';
+import { CONTRACT, MAINTAINER, SLASH_TO, TOKEN, bondInfo, input, okConfig, repoInfo, submission } from './helpers';
 
-test('formatAmount uses 7 decimals', () => {
-  assert.equal(formatAmount(10_000_000n), '1.0000000');
-  assert.equal(formatAmount(1n), '0.0000001');
-  assert.equal(formatAmount(0n), '0.0000000');
-  assert.equal(formatAmount(123_456_789_012n), '12345.6789012');
+const bodyOf = (over: Partial<DecideInput>) => {
+  const a = decide(input(over)).actions.find((x) => x.type === 'create_comment');
+  return a?.type === 'create_comment' ? a.body : '';
+};
+const unbonded = { bondLookup: undefined, submission: submission({ body: 'x' }) };
+
+test('amounts and durations read naturally', () => {
+  assert.deepEqual([10_000_000n, 15_000_000n, 1n, 0n, 123_456_789_012n].map(formatAmount), ['1', '1.5', '0.0000001', '0', '12345.6789012']);
+  assert.deepEqual([259_200n, 86_400n, 7_200n, 60n, 90n].map(formatDuration), ['3 days', '1 day', '2 hours', '1 minute', '90 seconds']);
 });
-test('comment marker and closed flag parsing', () => {
-  assert.equal(hasCommentMarker(`${COMMENT_MARKER}\nx`), true);
-  assert.equal(hasCommentMarker('plain'), false);
-  assert.equal(readClosedFlag('<!-- submission-bond:closed=slashed -->'), 'slashed');
-  assert.equal(readClosedFlag('<!-- submission-bond:closed=grace_expired -->'), 'grace_expired');
-  assert.equal(readClosedFlag('<!-- submission-bond:closed=other -->'), null);
-  assert.equal(readClosedFlag('nothing'), null);
+
+test('H1 state is read only from the anchored header', () => {
+  const full = { closed: 'slashed', since: '2026-03-10T12:00:00.000Z', bond: 'a'.repeat(64) } as const;
+  assert.deepEqual(readState(`${writeHeader(full)}text`), full);
+  assert.deepEqual(readState(`${writeHeader(EMPTY_STATE)}text\n<!-- submission-bond:closed=slashed -->`), EMPTY_STATE);
+  assert.deepEqual(readState(`hello\n${writeHeader(full)}`), EMPTY_STATE);
+  assert.deepEqual(readState(`${COMMENT_MARKER}\n<!-- submission-bond:closed=other -->\n`), EMPTY_STATE);
+  assert.deepEqual(readState(null), EMPTY_STATE);
+  assert.deepEqual([hasCommentMarker(`${COMMENT_MARKER}\nx`), hasCommentMarker(`> ${COMMENT_MARKER}`)], [true, false]);
+  assert.equal(withoutClosedFlag(`${writeHeader(full)}text`), `${writeHeader({ ...full, closed: null })}text`);
+});
+
+test('H6 the first comment gives a stranger everything needed', () => {
+  const b = bodyOf(unbonded);
+  assert.match(b, /Hi @Octocat, thanks for contributing/);
+  assert.match(b, /\*\*1 testnet tokens\*\*/);
+  assert.match(b, /You get it back/);
+  assert.match(b, /If nobody decides within 1 day/);
+  assert.ok(b.includes(`node dist/cli.js post --contract ${CONTRACT} --repo acme/widgets --maintainer ${MAINTAINER} --login Octocat --key-file ./testnet.key`));
+  assert.ok(b.includes(PROJECT_URL));
+  assert.doesNotMatch(b, /BOND_SECRET_KEY|export /);
+  assert.match(b, /description\*\* of this issue \(not a comment\)/);
+  assert.match(b, /closed automatically after \*\*2026-03-11 12:00 UTC\*\*/);
+  assert.ok(b.includes(TOKEN));
+  assert.doesNotMatch(b, /Start here|friendbot|faucet/i, 'nothing is promised that is not configured');
+});
+
+test('H6 helpUrl comes before the command line when configured', () => {
+  const b = bodyOf({ ...unbonded, config: okConfig({ helpUrl: 'https://help.example/bond' }) });
+  assert.ok(b.indexOf('<https://help.example/bond>') > 0 && b.indexOf('<https://help.example/bond>') < b.indexOf('git clone'));
+});
+
+test('H6 native XLM is named and its free source given', () => {
+  assert.equal(TESTNET_XLM, Asset.native().contractId('Test SDF Network ; September 2015'));
+  const b = bodyOf({ ...unbonded, config: okConfig({ token: TESTNET_XLM }), repoLookup: { kind: 'ok', value: repoInfo({ token: TESTNET_XLM }) } });
+  assert.match(b, /\*\*1 testnet XLM\*\*/);
+  assert.match(b, /friendbot\.stellar\.org/);
+});
+
+test('slash_to: the comments name where a lost deposit goes, and never claim it without the field', () => {
+  const b = bodyOf(unbonded);
+  assert.match(b, /never goes to the maintainer's address/);
+  assert.ok(b.includes(SLASH_TO));
+  assert.doesNotMatch(bodyOf({ ...unbonded, repoLookup: { kind: 'ok', value: repoInfo({ slashTo: undefined }) } }), /never goes to/);
+  const s = bodyOf({ bondLookup: { kind: 'ok', value: bondInfo({ status: 'Slashed' }) } });
+  assert.ok(s.includes(`went to \`${SLASH_TO}\``));
+  assert.doesNotMatch(s, /to the maintainer/);
+});
+
+test('an empty Bond-Nonce line gets a readable explanation', () => {
+  assert.match(bodyOf({ ...unbonded, submission: submission({ body: 'Bond-Nonce:' }) }), /exactly 32 characters/);
 });

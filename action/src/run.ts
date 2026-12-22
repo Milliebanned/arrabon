@@ -1,12 +1,24 @@
 import * as core from '@actions/core';
 import * as github from '@actions/github';
 import { parseConfig } from './core/config';
-import type { ConfigResult, Status } from './core/types';
+import { rulesMatch } from './core/decide';
+import { DEFAULT_LOOKBACK_DAYS, planSweep } from './core/sweep';
+import type { ConfigResult, Status, Submission } from './core/types';
 import { SorobanChainReader } from './io/chain';
-import { OctokitGitHub } from './io/github';
+import { DEFAULT_BOT_LOGIN, OctokitGitHub } from './io/github';
+import type { ChainReader } from './io/ports';
 import { RepoLookupCache, processItem, type ItemResult, type RunDeps } from './io/process';
 
 const SWEEP_EVENTS = new Set(['schedule', 'workflow_dispatch']);
+const PR_EVENTS = new Set(['pull_request_target', 'pull_request']);
+const UNCHECKED = new Set<Status>(['rpc_error', 'reuse_check_error']);
+
+/** Replaceable for tests; the Action itself always uses the defaults. */
+export interface RunOverrides {
+  octokit?: ReturnType<typeof github.getOctokit>;
+  chain?: ChainReader;
+  now?: () => Date;
+}
 
 function numberInput(name: string): number | undefined {
   const raw = core.getInput(name).trim();
@@ -16,45 +28,57 @@ function numberInput(name: string): number | undefined {
   return n;
 }
 
-export async function run(): Promise<void> {
+function fail(status: Status, message: string): void {
+  core.setOutput('status', status);
+  core.setFailed(message);
+}
+
+export async function run(overrides: RunOverrides = {}): Promise<void> {
   const token = core.getInput('github-token', { required: true });
   const configPath = core.getInput('config-path') || '.github/submission-bond.json';
+  const botLogin = core.getInput('bot-login') || DEFAULT_BOT_LOGIN;
   const dryRun = core.getBooleanInput('dry-run');
   const commentWhenUnprotected = core.getBooleanInput('comment-when-unprotected');
   const graceOverride = numberInput('grace-hours');
-  const maxItems = numberInput('max-items') ?? 100;
+  const maxItems = Math.max(1, Math.floor(numberInput('max-items') ?? 100));
 
-  const event = github.context.eventName;
-  const handled =
-    event === 'issues' || event === 'pull_request_target' || event === 'pull_request' || SWEEP_EVENTS.has(event);
-  if (!handled) {
-    core.warning(`Event "${event}" is not handled by submission-bond; nothing to do.`);
+  const { eventName: event, payload } = github.context;
+  const sweep = SWEEP_EVENTS.has(event);
+  const number = event === 'issues' ? payload.issue?.number : PR_EVENTS.has(event) ? payload.pull_request?.number : undefined;
+  if (!sweep && number === undefined) {
+    core.warning(`Event "${event}" is not handled by submission-bond, or carried no issue or pull request; nothing to do.`);
     return;
   }
 
   const { owner, repo } = github.context.repo;
   const fullRepo = `${owner}/${repo}`;
-  const octokit = github.getOctokit(token);
-  const gh = new OctokitGitHub(octokit, owner, repo);
+  const gh = new OctokitGitHub(overrides.octokit ?? github.getOctokit(token), owner, repo, botLogin);
 
   // The config always comes from the DEFAULT branch via the API, never from the pull request's code.
   const defaultBranch =
-    (github.context.payload.repository as { default_branch?: string } | undefined)?.default_branch ??
-    (await gh.getDefaultBranch());
-  const text = await gh.getFileText(configPath, defaultBranch);
-  const config: ConfigResult = parseConfig(text);
-
-  let chain: SorobanChainReader | null = null;
-  if (config.kind === 'ok') {
-    try {
-      chain = new SorobanChainReader({ rpcUrl: config.config.rpcUrl, contract: config.config.contract });
-    } catch (e) {
-      core.setFailed(`submission-bond config: ${(e as Error).message}`);
-      core.setOutput('status', 'config_invalid');
-      return;
-    }
+    (payload.repository as { default_branch?: string } | undefined)?.default_branch ?? (await gh.getDefaultBranch());
+  const config: ConfigResult = parseConfig(await gh.getFileText(configPath, defaultBranch));
+  if (config.kind === 'missing') {
+    core.warning(`No ${configPath} on ${defaultBranch}: this repository is not protected. Nothing was changed.`);
+    core.setOutput('status', 'unconfigured');
+    return;
+  }
+  if (config.kind === 'invalid') {
+    for (const e of config.errors) core.error(`${configPath}: ${e}`);
+    return fail('config_invalid', `${configPath} is invalid; nothing was changed.`);
+  }
+  const cfg = config.config;
+  if (cfg.repo !== fullRepo.toLowerCase()) {
+    return fail('config_invalid', `${configPath}: "repo" is ${cfg.repo} but this repository is ${fullRepo}. Nothing was changed.`);
+  }
+  let chain: ChainReader;
+  try {
+    chain = overrides.chain ?? new SorobanChainReader({ rpcUrl: cfg.rpcUrl, contract: cfg.contract });
+  } catch (e) {
+    return fail('config_invalid', `submission-bond config: ${(e as Error).message}`);
   }
 
+  const now = overrides.now ?? (() => new Date());
   const deps: RunDeps = {
     gh,
     chain,
@@ -63,44 +87,41 @@ export async function run(): Promise<void> {
     ...(graceOverride !== undefined ? { graceHoursOverride: graceOverride } : {}),
     commentWhenUnprotected,
     dryRun,
-    now: () => new Date(),
+    now,
     log: core,
   };
   const cache = new RepoLookupCache(deps);
 
   // ---- which submissions to look at -------------------------------------------------------------
-  const payload = github.context.payload;
-  let numbers: number[];
-  if (event === 'issues' && payload.issue) {
-    numbers = [payload.issue.number];
-  } else if ((event === 'pull_request_target' || event === 'pull_request') && payload.pull_request) {
-    numbers = [payload.pull_request.number];
-  } else if (SWEEP_EVENTS.has(event)) {
-    // Only run the sweep when the repo is protected; otherwise report once and stop.
-    numbers = config.kind === 'ok' ? await gh.listOpenBondItems(maxItems) : [];
+  let work: Array<{ number: number; listed?: Submission }> = [];
+  let repoProblem: Status | null = null;
+  if (number !== undefined) {
+    work = [{ number }];
   } else {
-    core.warning(`Event "${event}" carried no issue or pull request; nothing to do.`);
-    return;
-  }
-
-  // ---- configuration problems are reported once, not per item -------------------------------
-  if (config.kind === 'missing') {
-    core.warning(`No ${configPath} on ${defaultBranch}: this repository is not protected. Nothing was changed.`);
-    core.setOutput('status', 'unconfigured');
-    return;
-  }
-  if (config.kind === 'invalid') {
-    for (const e of config.errors) core.error(`${configPath}: ${e}`);
-    core.setFailed(`${configPath} is invalid; nothing was changed.`);
-    core.setOutput('status', 'config_invalid');
-    return;
+    // Without readable, matching rules nothing can be decided for any item, so say it once instead of once per item.
+    const rules = await cache.get();
+    if (!rules || rules.kind === 'error') {
+      repoProblem = 'rpc_error';
+      core.warning(`Could not read this repository's rules from the chain (${rules?.message ?? 'no result'}). No item was checked; the next run tries again.`);
+    } else if (rules.kind === 'not_found' || !rulesMatch(cfg, rules.value)) {
+      repoProblem = 'unprotected';
+      core.warning(`The on-chain rules for ${cfg.repo} are missing or differ from ${configPath} (maintainer, token or slashTo); it is not protected. Nothing was changed.`);
+    } else {
+      const plan = planSweep(await gh.listOpen(), await gh.listClosedToRefresh(now()), { config: cfg, now: now(), max: maxItems });
+      work = plan.items.map((listed) => ({ number: listed.number, listed }));
+      if (plan.skippedOld > 0) {
+        core.info(
+          `Left ${plan.skippedOld} never-checked item(s) older than ${DEFAULT_LOOKBACK_DAYS} days alone. Set "enforceFrom" in ${configPath} to choose the start date yourself.`,
+        );
+      }
+    }
   }
 
   const results: ItemResult[] = [];
   let failures = 0;
-  for (const n of numbers) {
+  for (const { number: n, listed } of work) {
     try {
-      results.push(await processItem(deps, cache, n));
+      results.push(await processItem(deps, cache, n, listed));
     } catch (e) {
       failures++;
       core.error(`#${n}: ${(e as Error).message}`);
@@ -109,19 +130,27 @@ export async function run(): Promise<void> {
 
   // ---- outputs and summary --------------------------------------------------------------------------
   const first = results[0]?.decision.verdict;
-  const status: Status | 'none' = first?.status ?? 'none';
-  core.setOutput('status', status);
+  const unchecked = results.filter((r) => UNCHECKED.has(r.decision.verdict.status)).length;
+  core.setOutput('status', repoProblem ?? first?.status ?? 'none');
   core.setOutput('bond-id', first?.bondId ?? '');
   core.setOutput('processed', String(results.length));
   core.setOutput('closed', String(results.filter((r) => r.applied.some((a) => a.type === 'close')).length));
-
-  const unprotected = results.find((r) => r.decision.verdict.status === 'unprotected');
-  if (unprotected) {
-    core.warning(unprotected.decision.verdict.notes.join(' '));
+  core.setOutput('unchecked', String(unchecked));
+  if (first?.status === 'unprotected') {
+    repoProblem = 'unprotected';
+    core.warning(first.notes.join(' '));
   }
 
+  core.summary.addHeading('Submission Bond', 3);
+  if (repoProblem === 'rpc_error' || unchecked > 0) {
+    core.summary.addRaw(
+      `⚠️ Check not completed for ${repoProblem ? 'any item' : `${unchecked} item(s)`}: the chain or GitHub could not be read. Nothing was changed for them; the next scheduled run tries again.`,
+      true,
+    );
+  } else if (repoProblem) {
+    core.summary.addRaw('⚠️ The on-chain rules are missing or differ from the config file, so this repository is not protected.', true);
+  }
   await core.summary
-    .addHeading('Submission Bond', 3)
     .addTable([
       [
         { data: 'Item', header: true },

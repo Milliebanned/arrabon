@@ -11,8 +11,6 @@ export const STATUS_LABEL: Partial<Record<Status, string>> = {
   expired: 'bond:expired',
 };
 
-export const ALL_BOND_LABELS = Object.values(STATUS_LABEL) as string[];
-
 export const LABEL_META: Record<string, { color: string; description: string }> = {
   'bond:required': { color: 'd93f0b', description: 'A refundable bond is required before this is reviewed' },
   'bond:posted': { color: 'fbca04', description: 'Bond posted, waiting for the maintainer' },

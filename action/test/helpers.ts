@@ -1,8 +1,10 @@
 import { StrKey } from '@stellar/stellar-sdk';
+import { EMPTY_STATE, writeHeader, type CommentState } from '../src/core/state';
 import type {
   BondInfo,
   ConfigResult,
   DecideInput,
+  ExistingComment,
   RepoConfigFile,
   RepoInfo,
   Submission,
@@ -13,6 +15,7 @@ export const MAINTAINER = StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 1));
 export const OTHER_MAINTAINER = StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 2));
 export const PAYER = StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 3));
 export const TOKEN = StrKey.encodeContract(Buffer.alloc(32, 9));
+export const SLASH_TO = StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 4));
 export const REPO = 'acme/widgets';
 export const NONCE = '00112233445566778899aabbccddeeff';
 export const NOW = new Date('2026-03-10T12:00:00Z');
@@ -44,6 +47,7 @@ export function repoInfo(over: Partial<RepoInfo> = {}): RepoInfo {
     minAmount: 10_000_000n,
     timeoutSecs: 86_400n,
     active: true,
+    slashTo: SLASH_TO,
     ...over,
   };
 }
@@ -58,6 +62,7 @@ export function bondInfo(over: Partial<BondInfo> = {}): BondInfo {
     createdAt: BigInt(Math.floor(NOW.getTime() / 1000) - 3600),
     deadline: BigInt(Math.floor(NOW.getTime() / 1000) + 82_800),
     status: 'Open',
+    slashTo: SLASH_TO,
     ...over,
   };
 }
@@ -75,6 +80,12 @@ export function submission(over: Partial<Submission> = {}): Submission {
   };
 }
 
+/** Our comment, as left by a run that gave notice `h` hours before NOW, optionally with more state. */
+export function noticed(h: number, over: Partial<CommentState> = {}): ExistingComment {
+  const since = new Date(NOW.getTime() - h * 3_600_000).toISOString();
+  return { id: 1, body: `${writeHeader({ ...EMPTY_STATE, since, ...over })}old text` };
+}
+
 /** A fully valid, open-bond input. Tests override what they exercise. */
 export function input(over: Partial<DecideInput> = {}): DecideInput {
   return {
@@ -82,7 +93,7 @@ export function input(over: Partial<DecideInput> = {}): DecideInput {
     config: okConfig(),
     repoLookup: { kind: 'ok', value: repoInfo() },
     bondLookup: { kind: 'ok', value: bondInfo() },
-    earlierWithSameNonce: [],
+    priorUse: [],
     submission: submission(),
     existingComment: null,
     now: NOW,

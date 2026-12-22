@@ -1,29 +1,27 @@
-import type { BondInfo, CloseReason, RepoConfigFile, RepoInfo, RequiredReason, Status, Submission } from './types';
+import type { CommentState } from './state';
+import { writeHeader } from './state';
+import type { BondInfo, RepoConfigFile, RepoInfo, RequiredReason, Status, Submission } from './types';
 
-/** Hidden marker that identifies the single comment this Action owns. */
-export const COMMENT_MARKER = '<!-- submission-bond:v1 -->';
-const CLOSED_RE = /<!-- submission-bond:closed=(slashed|grace_expired) -->/;
+export const PROJECT_URL = 'https://github.com/Milliebanned/submission-bond';
 
-export function readClosedFlag(body: string): CloseReason | null {
-  const m = CLOSED_RE.exec(body);
-  return m ? (m[1] as CloseReason) : null;
-}
+const SCALE = 10n ** 7n;
 
-export function hasCommentMarker(body: string): boolean {
-  return body.includes(COMMENT_MARKER);
-}
-
-const DECIMALS = 7n;
-
-/** `10000000` -> `1.0000000`. Amounts are integers in the token's smallest unit (SPEC section 1). */
+/** `15000000` -> `1.5`. Amounts are integers in the token's smallest unit, 7 decimals (SPEC section 1). */
 export function formatAmount(units: bigint): string {
-  const scale = 10n ** DECIMALS;
-  const neg = units < 0n;
-  const abs = neg ? -units : units;
-  const frac = (abs % scale).toString().padStart(Number(DECIMALS), '0');
-  return `${neg ? '-' : ''}${abs / scale}.${frac}`;
+  const abs = units < 0n ? -units : units;
+  const frac = (abs % SCALE).toString().padStart(7, '0').replace(/0+$/, '');
+  return `${units < 0n ? '-' : ''}${abs / SCALE}${frac ? `.${frac}` : ''}`;
 }
 
+/** `259200` -> `3 days`. */
+export function formatDuration(secs: bigint): string {
+  for (const [size, name] of [[86_400n, 'day'], [3_600n, 'hour'], [60n, 'minute']] as const) {
+    if (secs >= size && secs % size === 0n) return `${secs / size} ${name}${secs === size ? '' : 's'}`;
+  }
+  return `${secs} seconds`;
+}
+
+/** Everything a comment may contain. Free text written by the submitter must never be added here. */
 export interface RenderContext {
   status: Status;
   reason?: string;
@@ -32,112 +30,145 @@ export interface RenderContext {
   repoInfo?: RepoInfo;
   bond?: BondInfo;
   bondId?: string;
-  nonce?: string;
-  malformedRaw?: string;
-  earlier?: number[];
-  graceDeadline?: Date;
-  /** Set when this Action closed (or earlier closed) the submission. */
-  closed: CloseReason | null;
-  /** True when the submission is closed right now (or is being closed in this run). Text only; the header flag is sticky. */
-  showClosed: boolean;
+  priorUse?: number[];
+  /** Null when this item will not be closed for age. */
+  graceDeadline?: Date | null;
+  /** Written to the hidden header. */
+  state: CommentState;
+  /** True when the submission is closed now, or is being closed in this run. */
+  isClosed: boolean;
   now: Date;
 }
 
-function header(extra?: CloseReason | null): string {
-  return extra ? `${COMMENT_MARKER}\n<!-- submission-bond:closed=${extra} -->` : COMMENT_MARKER;
-}
+/** Native XLM as a token contract on testnet. */
+export const TESTNET_XLM = 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC';
+
+const amountOf = (units: bigint, token: string): string =>
+  `${formatAmount(units)} ${token === TESTNET_XLM ? 'testnet XLM' : 'testnet tokens'}`;
 
 const FOOTER =
-  '\n\n---\n<sub>Submission Bond check. On Stellar testnet the deposit is a test token with no monetary value. ' +
-  'This comment is updated in place when the bond status changes.</sub>';
+  `\n\n---\n<sub>[Submission Bond](${PROJECT_URL}) runs on Stellar testnet, where tokens have no monetary value. ` +
+  'This comment is updated in place.</sub>';
 
-function nonceExample(): string {
-  return '`Bond-Nonce: <32 hex characters>`';
+const kindOf = (c: RenderContext): string => (c.submission.kind === 'pull_request' ? 'pull request' : 'issue');
+
+function problem(c: RenderContext): string {
+  switch (c.reason as RequiredReason | undefined) {
+    case 'malformed_marker':
+      return 'There is a `Bond-Nonce:` line in the description, but it is not valid. It must be alone on its line: `Bond-Nonce: ` followed by exactly 32 characters from 0-9 and a-f.';
+    case 'bond_not_found':
+      return `The description has a \`Bond-Nonce:\` line, but no deposit was found for it and the login \`${c.submission.author.login}\` (bond id \`${c.bondId}\`). It may not be confirmed yet, the line may have a typo, or the deposit was made for another login.`;
+    case 'wrong_repo':
+      return 'The deposit in the description was made for a different repository.';
+    case 'wrong_maintainer':
+      return 'The deposit in the description was made to a different maintainer address than the one this repository uses now.';
+    case 'nonce_reused':
+      return `The deposit in the description already belongs to ${(c.priorUse ?? []).map((n) => `#${n}`).join(', ')}. One deposit covers one submission, so this one needs its own.`;
+    default:
+      return '';
+  }
 }
 
-function instructions(c: RenderContext): string {
-  const repo = c.config.repo.toLowerCase();
-  const login = c.submission.author.login;
-  const min = c.repoInfo ? c.repoInfo.minAmount : undefined;
-  const minHuman = min !== undefined ? ` The repository minimum is ${formatAmount(min)} tokens (${min.toString()} units); \`--amount\` defaults to it.` : '';
-  const kind = c.submission.kind === 'pull_request' ? 'pull request' : 'issue';
-  return [
-    '**How to post a bond** with the project CLI `bondctl` (see the `client/` package of Submission Bond; needs a funded testnet account holding the bond token):',
+function howTo(c: RenderContext): string {
+  const { config, submission } = c;
+  const lines = ['**How to post it**', ''];
+  if (config.helpUrl) lines.push(`Start here: <${config.helpUrl}>`, '', 'Or use the command line (Node 22+, git):');
+  else lines.push('With the command line (Node 22+, git):');
+  const funding =
+    config.token === TESTNET_XLM
+      ? 'It needs testnet XLM for the deposit and fees, which is free: open `https://friendbot.stellar.org/?addr=` followed by the account address (`G...`).'
+      : `It needs testnet XLM for fees and the deposit token \`${config.token}\`. If you cannot get that token, say so in a comment here and a maintainer can decide.`;
+  lines.push(
     '',
     '```sh',
-    `export BOND_CONTRACT=${c.config.contract}`,
-    'export BOND_SECRET_KEY=S...   # or pass --key-file; use a dedicated testnet key',
-    `bondctl post --repo ${repo} --login ${login}`,
+    `git clone ${PROJECT_URL} && cd submission-bond/client && npm ci && npm run build`,
+    `node dist/cli.js post --contract ${config.contract} --repo ${config.repo} --maintainer ${config.maintainer} --login ${submission.author.login} --key-file ./testnet.key`,
     '```',
     '',
-    `\`bondctl post\` creates a fresh nonce, locks the deposit and prints the exact line to paste, \`Bond-Nonce: <32 hex characters>\`.${minHuman}`,
+    `\`testnet.key\` holds the secret key of a Stellar **testnet** account used only for this. ${funding} Never paste a secret key on GitHub.`,
     '',
-    `Add that line to the **description** of this ${kind} and save. The nonce goes in the body, not in a comment. The bond is tied to your GitHub login (\`${login}\`) and to this one submission.`,
-    '',
-    `Best order: post the bond **before**, or right after, you open the ${kind}. The check runs again when you edit the description.`,
-  ].join('\n');
+    `You get one line back, \`Bond-Nonce: ...\`. Edit the **description** of this ${kindOf(c)} (not a comment) and add it on a line of its own.`,
+  );
+  return lines.join('\n');
 }
 
-function graceLine(c: RenderContext): string {
-  if (c.showClosed || !c.graceDeadline) return '';
-  return `\n\nIf no valid bond is attached by **${c.graceDeadline.toISOString()}**, this will be closed automatically. A closed submission is never reopened automatically; a maintainer can reopen it.`;
-}
-
-function requiredHeadline(reason: RequiredReason | undefined, c: RenderContext): string {
-  switch (reason) {
-    case 'malformed_marker':
-      return `The \`Bond-Nonce:\` line in the description is not valid (found \`${c.malformedRaw ?? ''}\`). It must be exactly ${nonceExample()} with 32 hex characters (0-9, a-f).`;
-    case 'bond_not_found':
-      return `No bond was found on-chain for nonce \`${c.nonce}\` and login \`${c.submission.author.login}\` (bond id \`${c.bondId}\`). It may not be confirmed yet, the nonce may have a typo, or the bond was posted for a different login.`;
-    case 'wrong_repo':
-      return `Bond \`${c.bondId}\` exists but was posted for a different repository (\`${c.bond?.repo}\`), not \`${c.config.repo}\`.`;
-    case 'wrong_maintainer':
-      return `Bond \`${c.bondId}\` exists but is held under a different maintainer address than the one this repository publishes, so it does not count here.`;
-    case 'amount_too_low':
-      return `Bond \`${c.bondId}\` holds ${c.bond ? formatAmount(c.bond.amount) : '?'} tokens, below this repository's minimum of ${c.repoInfo ? formatAmount(c.repoInfo.minAmount) : '?'}.`;
-    case 'nonce_reused':
-      return `This nonce was already used on an earlier submission (${(c.earlier ?? []).map((n) => `#${n}`).join(', ')}). One bond covers one submission; use a new nonce and post a new bond.`;
-    default:
-      return `Unknown submitters must post a small refundable deposit (a "bond") before a maintainer reads this ${c.submission.kind === 'pull_request' ? 'pull request' : 'issue'}. No bond was found in the description.`;
+function requiredBody(c: RenderContext): string {
+  const amount = c.repoInfo ? `**${amountOf(c.repoInfo.minAmount, c.config.token)}**` : 'testnet tokens';
+  const window = c.repoInfo ? ` within ${formatDuration(c.repoInfo.timeoutSecs)}` : '';
+  const why = problem(c);
+  const parts = [
+    '### A small refundable deposit is needed',
+    `Hi @${c.submission.author.login}, thanks for contributing. This repository asks people it does not know yet for a refundable deposit of ${amount}, so that maintainers can keep up with real submissions.`,
+    ...(why ? [why] : []),
+    [
+      '- **You get it back** when a maintainer accepts this submission.',
+      `- **If nobody decides${window}** of the deposit, it can only go back to you.`,
+      `- **You lose it** only if a maintainer marks this submission as spam. That is their judgement, and there is no appeal.${
+        c.repoInfo?.slashTo ? ` It never goes to the maintainer's address, which the contract refuses. It goes to \`${c.repoInfo.slashTo}\`.` : ''
+      }`,
+    ].join('\n'),
+    howTo(c),
+  ];
+  if (c.isClosed) {
+    parts.push(
+      c.state.closed === 'grace_expired'
+        ? '**Closed for now:** no deposit was linked in time. Add one and this reopens by itself, or a maintainer can reopen it without a deposit.'
+        : 'This submission is closed. A maintainer can reopen it.',
+    );
+  } else if (c.graceDeadline) {
+    parts.push(`Without a deposit this ${kindOf(c)} is closed automatically after **${c.graceDeadline.toISOString().slice(0, 16).replace('T', ' ')} UTC**.`);
   }
+  return parts.join('\n\n');
 }
 
-function deadlineLine(bond: BondInfo, now: Date): string {
+function decisionWindow(bond: BondInfo, now: Date): string {
   const d = new Date(Number(bond.deadline) * 1000);
-  if (now.getTime() >= d.getTime()) {
-    return `The maintainer's decision window ended ${d.toISOString()}. Anyone can now call \`claim_timeout\` to refund the deposit.`;
+  const when = `${d.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+  return now.getTime() >= d.getTime()
+    ? `The decision window ended ${when}. The deposit can now only be refunded, and anyone can trigger that with \`claim_timeout\`.`
+    : `A maintainer can accept it or mark it as spam until ${when}. After that the deposit can only be refunded.`;
+}
+
+function closedNote(c: RenderContext): string {
+  return c.isClosed && c.state.closed ? ' This submission was closed earlier by the deposit check; a maintainer can reopen it.' : '';
+}
+
+function text(c: RenderContext): string | null {
+  switch (c.status) {
+    case 'required':
+      if (c.reason === 'already_settled') {
+        return (
+          '### This deposit was settled before it was linked here\n\n' +
+          `The deposit in the description (\`${c.bondId}\`) was already refunded when this check first saw it, so it cannot be linked automatically. ` +
+          'If a maintainer settled it for this submission, nothing more is needed. If not, post a new deposit and replace the `Bond-Nonce:` line. This will not be closed automatically.'
+        );
+      }
+      return requiredBody(c);
+    case 'posted':
+      return `### Bond posted\n\nThe deposit (\`${c.bondId}\`, ${c.bond ? amountOf(c.bond.amount, c.bond.token) : '?'}) is locked for this submission. ${c.bond ? decisionWindow(c.bond, c.now) : ''}${closedNote(c)}`;
+    case 'accepted':
+      return `### Bond accepted\n\nA maintainer accepted this submission and the deposit (\`${c.bondId}\`) was refunded.${closedNote(c)}`;
+    case 'slashed':
+      return `### Bond slashed\n\nA maintainer marked this submission as spam and the deposit (\`${c.bondId}\`) went to ${c.bond?.slashTo ? `\`${c.bond.slashTo}\`` : 'the address set in the repository rules'}.${c.isClosed ? ' This submission is closed. A maintainer can reopen it.' : ''}`;
+    case 'expired':
+      return `### Bond expired\n\nNo maintainer decided in time, so the deposit (\`${c.bondId}\`) was refunded.${closedNote(c)}`;
+    case 'exempt':
+      return '### No bond needed\n\nNo deposit is needed for this submission.';
+    case 'paused':
+      return '### Bond check paused\n\nThis repository is not taking deposits at the moment, so none is needed for now.';
+    case 'unprotected':
+      return `### Bond check inactive\n\n${
+        c.reason === 'token_mismatch' || c.reason === 'slash_to_mismatch'
+          ? `The ${c.reason === 'token_mismatch' ? 'token' : 'destination of lost deposits'} registered on-chain for \`${c.config.repo}\` differs from the one in the repository's config file`
+          : `\`${c.config.repo}\` is not registered on the Submission Bond contract under the maintainer address in its config file`
+      }, so this repository is **not protected** and no deposit is required.`;
+    default:
+      return null;
   }
-  return `The maintainer can accept or slash until ${d.toISOString()}. After that the deposit can only be refunded.`;
 }
 
 /** Body of the single bot comment for this submission, or null when no comment should exist for this status. */
 export function renderComment(c: RenderContext): string | null {
-  const h = header(c.closed);
-  const who = `@${c.submission.author.login}`;
-  switch (c.status) {
-    case 'required': {
-      const closedNote = c.showClosed && c.closed
-        ? `\n\n**Closed:** ${c.closed === 'grace_expired' ? 'no valid bond was attached within the grace period' : 'the bond was slashed'}. A maintainer can reopen it; it will not be reopened automatically.`
-        : '';
-      return `${h}\n### Bond required\n\n${who}, ${requiredHeadline(c.reason as RequiredReason | undefined, c)}\n\n${instructions(c)}${graceLine(c)}${closedNote}${FOOTER}`;
-    }
-    case 'posted':
-      return `${h}\n### Bond posted\n\nA valid bond (\`${c.bondId}\`, ${c.bond ? formatAmount(c.bond.amount) : '?'} tokens) is locked for this submission. It is waiting for a maintainer decision.\n\n${c.bond ? deadlineLine(c.bond, c.now) : ''}${c.showClosed && c.closed ? `\n\nThis submission was closed earlier by the bond check (${c.closed}); a maintainer can reopen it.` : ''}${FOOTER}`;
-    case 'accepted':
-      return `${h}\n### Bond accepted\n\nA maintainer accepted this submission and the deposit (\`${c.bondId}\`) was refunded to the payer.${c.showClosed && c.closed ? `\n\nThis submission was closed earlier by the bond check (${c.closed}); a maintainer can reopen it.` : ''}${FOOTER}`;
-    case 'slashed':
-      return `${h}\n### Bond slashed\n\nA maintainer judged this submission to be spam and the deposit (\`${c.bondId}\`) went to the maintainer. ${c.showClosed ? 'This submission has been closed. A maintainer can reopen it; it will not be reopened automatically.' : ''}${FOOTER}`;
-    case 'expired':
-      return `${h}\n### Bond expired\n\nNo maintainer decision was made in time, so the deposit (\`${c.bondId}\`) is refundable to the payer. The bond was valid.${c.showClosed && c.closed ? `\n\nThis submission was closed earlier by the bond check (${c.closed}); a maintainer can reopen it.` : ''}${FOOTER}`;
-    case 'exempt':
-      return `${h}\n### No bond needed\n\n${who} is a trusted contributor of this repository, so no bond is required.${FOOTER}`;
-    case 'unprotected':
-      return `${h}\n### Bond check inactive\n\n${
-        c.reason === 'token_mismatch'
-          ? `The bond token registered on-chain for \`${c.config.repo}\` differs from the token in \`.github/submission-bond.json\`, so this repository is **not protected** and no bond is required.`
-          : `\`${c.config.repo}\` is not registered on the Submission Bond contract under the maintainer address in \`.github/submission-bond.json\`, so this repository is **not protected** and no bond is required.`
-      }${FOOTER}`;
-    default:
-      return null;
-  }
+  const t = text(c);
+  return t === null ? null : writeHeader(c.state) + t + FOOTER;
 }
