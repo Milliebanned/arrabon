@@ -20,8 +20,12 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
+      - name: Install stellar-cli 30.1.0
+        run: |
+          curl -sSL https://github.com/stellar/stellar-cli/releases/download/v30.1.0/stellar-cli-30.1.0-x86_64-unknown-linux-gnu.tar.gz | sudo tar xz -C /usr/local/bin stellar
+          stellar --version
       - name: Build the Wasm
-        run: cargo build --release --target wasm32v1-none -p submission-bond
+        run: stellar contract build
       - name: Wasm size
         run: ls -l target/wasm32v1-none/release/submission_bond.wasm
 
