@@ -8,8 +8,9 @@ The Action **only reads the chain** (Soroban RPC `simulateTransaction` on `get_r
 It never holds, asks for or needs a secret key. `npm run lint` fails the build if shipped code mentions
 `Keypair`, secret keys, signing or `sendTransaction`.
 
-Status: built and unit-tested against the interface in `docs/SPEC.md`. It has **not** yet been run against a
-deployed Submission Bond contract or a live GitHub repository (see [What is verified](#what-is-verified)).
+Status: built and unit-tested against the interface in `docs/SPEC.md`, and run live on the issue path against the
+deployed testnet contract in a public sandbox repository (see [What is NOT verified or not built](#what-is-not-verified-or-not-built)
+for what was not run live, notably the pull request path).
 On testnet the bond token is a test token with no monetary value.
 
 ## What it does
@@ -193,13 +194,20 @@ and the GitHub adapter, `test/doubles/` holds the in-memory test doubles (never 
 
 ## What is NOT verified or not built
 
-Not verified:
-* No call has been made against a deployed Submission Bond contract (none existed when this was written). The
-  `get_repo(String, Address)` / `get_bond(BytesN<32>)` argument encoding and the exact simulation error text for
-  `RepoNotFound` (`Error(Contract, #2)`) / `BondNotFound` (`#4`) follow the SDK and the contract source but are untested live.
-* The GitHub adapter (`src/io/github.ts`) is type-checked and exercised only through the in-memory test double. It has
-  not been run against the real GitHub API or inside a workflow run.
-* The `bondctl post` command printed in the comment has not been run by this package, and `bondctl` itself has not been tested against a live contract (see `client/README.md`).
+Verified live (2026-12-22, sandbox repo `Milliebanned/submission-bond-sandbox`, testnet contract in `deployments.json`):
+* Issue with no bond: read the rule from the contract, labelled `bond:required`, posted the instruction comment.
+* Bond added by editing the description: `bond:posted`. After the maintainer accepted and the workflow was run by hand
+  (`workflow_dispatch`): `bond:accepted`, comment updated in place.
+* Second issue with a bond that was then slashed: `bond:slashed` and the issue was closed.
+* Archived copies of both issues, their comments and label events are in `evidence/github/`.
+
+Not verified live:
+* **Pull requests.** Creating a pull request in the sandbox started `pull_request_target` runs that ended in
+  `startup_failure`, and so did a probe workflow that only ran `echo` (runs 51141159496 and 51141162278 in the sandbox
+  repo). The cause was not found, so the pull request path has only been exercised through the in-memory test double.
+* The hourly `schedule` trigger (only `workflow_dispatch` was run), exempt authors, the nonce-reuse search, the
+  `graceHours` auto-close, and the fail-safe on an unreachable RPC.
+* The exact simulation error text for `RepoNotFound` and `BondNotFound` on a real network.
 
 Not built:
 * Mainnet (config accepts only `testnet`).

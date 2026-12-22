@@ -203,4 +203,10 @@ the `Transport` interface; the only double is `test/test-double-transport.ts`, w
 - Typecheck, build and all tests pass.
 - Read-only: `getHealth` on the testnet RPC returned `healthy`; a `get_repo` simulation against a contract id that does not exist returned the "No contract found" error, which shows the read path reaches the RPC without needing a funded account.
 - The `bond-mcp` stdio process was started and queried with the MCP SDK client: tool listing and error replies work.
-- **Not verified:** any transaction against a deployed contract (build, simulate with auth, sign, submit, poll), decoding of real contract responses (decoding is tested against the shapes `scValToNative` is expected to produce), and `claim_timeout` or `bump` on a real ledger.
+- **Verified live on testnet (2026-12-22)** against the contract in `deployments.json`: `status` (decoding a real `get_repo`),
+  `post` (read rules, pin token and window, sign, submit, poll), `check` (decoding a real `get_bond`), `accept`, `slash`,
+  `claim-timeout` (refused while the window was open, accepted after it), a refused late `accept`, and the `bond-mcp`
+  server driven over stdio by an MCP client (`scripts/mcp-demo.mjs`, output in `evidence/mcp-demo.log`). Transaction hashes
+  are in `deployments.json`.
+- Also verified live: `register`, `update-repo`, `bump --repo` and `bump --bond`.
+- **Not verified live:** a hostile or fee-charging token against the client (the contract's refusal is tested in Rust only).

@@ -27,6 +27,12 @@
       "maintainer": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
       "minAmountUnits": "100000000",
       "timeoutSecs": 60
+    },
+    {
+      "repo": "milliebanned/submission-bond-registered-by-bondctl",
+      "maintainer": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
+      "minAmountUnits": "60000000",
+      "timeoutSecs": 172800
     }
   ],
   "transactions": [
@@ -92,6 +98,50 @@
       "hash": "d693a3bf9e9d32cbbc097703f4d1c245fa28a42a86aed689e71158ae036383de",
       "what": "accept: maintainer refunds the agent",
       "bondId": "edbd9652dc2c214891856f74a6ac2582dd7c4113b74e5138dc5609be38dad139"
+    },
+    {
+      "id": "action-demo-1-post",
+      "hash": "00550247edf673876be4f55a48e0a9ede89acd6f83559101298a050f7fd959d0",
+      "what": "post_bond for sandbox issue #1 (GitHub login Milliebanned)",
+      "bondId": "990ab98a14f2ca31fc3ff8a4bf54a52ec33a82577666fedf33f2c174bdc38a9a"
+    },
+    {
+      "id": "action-demo-1-accept",
+      "hash": "ab4d36f295cebf0caf59f5c958822fbf4c52b7a3c546a8d47aaac952d632e2ff",
+      "what": "accept for sandbox issue #1: label became bond:accepted",
+      "bondId": "990ab98a14f2ca31fc3ff8a4bf54a52ec33a82577666fedf33f2c174bdc38a9a"
+    },
+    {
+      "id": "action-demo-2-post",
+      "hash": "b6c7da4e0efc6ced092ea563143b07e67bfb2c4722bcccb437e5b336abc67699",
+      "what": "post_bond for sandbox issue #2 (junk submission)",
+      "bondId": "5be447d7bd99539b9ea5ece44c459002eda44aa992bdae29a679673c4a40c16a"
+    },
+    {
+      "id": "action-demo-2-slash",
+      "hash": "b2b5b82794e808d90b0621b539676cd43835f0f7afb42ec535c52b20cb3fa23f",
+      "what": "slash for sandbox issue #2: label became bond:slashed and the issue was closed",
+      "bondId": "5be447d7bd99539b9ea5ece44c459002eda44aa992bdae29a679673c4a40c16a"
+    },
+    {
+      "id": "bondctl-register",
+      "hash": "edf19317b64336d1b0606e0262939c2ac3db532dea92f45559510e5a3779e2a3",
+      "what": "bondctl register: repo milliebanned/submission-bond-registered-by-bondctl (min 5, 2 days)"
+    },
+    {
+      "id": "bondctl-update-repo",
+      "hash": "d1401ebef51d6de6dfc4927dbe97569aba836facd1f65f5f5120f49d587fcae6",
+      "what": "bondctl update-repo: minimum raised to 6"
+    },
+    {
+      "id": "bondctl-bump-repo",
+      "hash": "df08ff2cdd5ab1c88011e5fb0e8d541a9f654337f162d13fc432f2c3c2f5fee1",
+      "what": "bondctl bump --repo"
+    },
+    {
+      "id": "bondctl-bump-bond",
+      "hash": "a0a6522188b4ffbb7405d2250f5c14ce15c3f878adc2587e41c50dc59fee4833",
+      "what": "bondctl bump --bond (an accepted bond)"
     }
   ],
   "superseded": [
@@ -106,5 +156,13 @@
   ],
   "minimumBondBalances": {
     "maintainer": "10.0000000"
+  },
+  "githubSandbox": {
+    "repo": "https://github.com/Milliebanned/submission-bond-sandbox",
+    "issues": [
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/1",
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/2"
+    ],
+    "note": "Issue 1: no bond -> bond:required -> bond added -> bond:posted -> accepted -> bond:accepted. Issue 2: bond:posted -> slashed -> bond:slashed and closed. Pull request 3 could not be tested live: every pull_request_target run, including a probe that only ran echo, ended in startup_failure."
   }
 }
