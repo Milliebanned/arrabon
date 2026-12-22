@@ -3,9 +3,19 @@ export type BondStatus = "Open" | "Accepted" | "Slashed" | "TimedOut";
 export interface RepoConfig {
   maintainer: string;
   token: string;
+  /** Receives slashed deposits. The contract refuses a repo where this is the maintainer. */
+  slashTo: string;
   minAmount: bigint;
   timeoutSecs: bigint;
   active: boolean;
+}
+
+/** How a maintainer has treated bonds for one repo so far. Open bonds are posted minus the other three. */
+export interface RepoRecord {
+  posted: number;
+  accepted: number;
+  slashed: number;
+  timedOut: number;
 }
 
 export interface Bond {
@@ -13,6 +23,7 @@ export interface Bond {
   payer: string;
   maintainer: string;
   token: string;
+  slashTo: string;
   amount: bigint;
   createdAt: bigint;
   deadline: bigint;
@@ -35,19 +46,22 @@ export interface TxResult {
   hash?: string;
   explorerUrl?: string;
   ledger?: number;
-  /** Simulation resource fee in stroops, when known. */
-  minResourceFee?: string;
+  /** The contract that was called. */
+  contract: string;
+  /** Most this transaction can cost in fees, in stroops. The network refunds what it does not use. */
+  maxFeeStroops: bigint;
 }
 
 /** `.github/submission-bond.json` (docs/SPEC.md section 5). */
 export interface RepoConfigFile {
   version: 1;
   network: "testnet";
-  rpcUrl: string;
   contract: string;
   repo: string;
   maintainer: string;
   token: string;
+  /** Informational; when present it must equal the on-chain value. */
+  slashTo?: string;
   trusted: string[];
   trustedAssociations: string[];
   graceHours: number;

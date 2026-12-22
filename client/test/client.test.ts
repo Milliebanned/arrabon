@@ -1,187 +1,136 @@
-import { test } from "node:test";
+import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { Keypair, StrKey } from "@stellar/stellar-sdk";
-import { BondClient, ConfigError, ContractError, ValidationError, AmountCapError, deriveBondId, parseAmount, resolveConfig, signerFromSecret, loadSigner, decodeBond } from "../src/index.js";
-import { MAINTAINER, PAYER, TEST_CONTRACT, TestDoubleTransport, bondNative, notFound, repoNative, testSigner } from "./test-double-transport.js";
+import { chmodSync, mkdtempSync, readFileSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { inspect } from "node:util";
+import { Keypair } from "@stellar/stellar-sdk";
+import * as browser from "../src/browser.js";
+import { ConfigError, OFFICIAL_CONTRACT_ID, decodeBond, fetchRepoConfigFile, loadOrCreateKeyFile, loadRepoPolicy, loadSigner, parseRepoConfigFile, repoConfigUrl, resolveConfig, signerFromSecret } from "../src/index.js";
+import { BOND_CONTRACT, CLASSIC_TOKEN, RpcServerDouble, githubDouble } from "./rpc-server-double.js";
 
-const NONCE = "00112233445566778899aabbccddeeff";
-const ID = deriveBondId("acme/widgets", "octocat", NONCE);
+let s: RpcServerDouble;
+beforeEach(async () => void (s = await new RpcServerDouble().start()));
+afterEach(() => s.stop());
+const tmp = () => mkdtempSync(join(tmpdir(), "bond-test-"));
 
-function setup() {
-  const t = new TestDoubleTransport();
-  t.onRead("get_repo", () => repoNative());
-  return { t, c: new BondClient(t) };
-}
+test("config: official contract by default, flags beat env, https only", () => {
+  assert.equal(resolveConfig().contractId, OFFICIAL_CONTRACT_ID);
+  assert.equal(resolveConfig({}, { BOND_CONTRACT }).contractId, BOND_CONTRACT);
+  assert.equal(resolveConfig({ contract: OFFICIAL_CONTRACT_ID }, { BOND_CONTRACT }).contractId, OFFICIAL_CONTRACT_ID);
+  assert.equal(resolveConfig({}, { BOND_RPC_URL: "https://y.example" }).rpcUrl, "https://y.example");
+  assert.equal(resolveConfig({ maxFee: "2" }).maxFeeStroops, 20_000_000n);
+  assert.throws(() => resolveConfig({ contract: "GABC" }), /not a valid Stellar contract id/);
+  assert.throws(() => resolveConfig({ network: "mainnet" }), /only "testnet"/);
+  assert.throws(() => resolveConfig({ rpcUrl: "http://evil.example" }), /https/);
+});
 
-test("getRepo / getBond decode contract structs", async () => {
-  const { t, c } = setup();
-  t.onRead("get_bond", () => bondNative());
-  const r = await c.getRepo("Acme/Widgets", MAINTAINER);
-  assert.deepEqual(t.calls[0]!.args, ["acme/widgets", MAINTAINER]);
-  assert.deepEqual(r, { maintainer: MAINTAINER, token: r.token, minAmount: 10_000_000n, timeoutSecs: 604800n, active: true });
-  const b = await c.getBond(ID);
-  assert.equal(b.status, "Open");
-  assert.equal(b.amount, 10_000_000n);
-  assert.equal(t.calls.find((x) => x.method === "get_bond")!.args[0] instanceof Uint8Array, true);
-  assert.equal(decodeBond(bondNative({ status: ["Slashed"] })).status, "Slashed");
-  assert.throws(() => decodeBond(bondNative({ status: ["Weird"] })), /Unknown bond status/);
+test("repo file: validated, rpcUrl ignored, values never echoed, slashTo optional", () => {
+  const good = s.repoFile({ rpcUrl: "https://attacker.example" });
+  const f = parseRepoConfigFile(JSON.stringify(good));
+  assert.equal(JSON.stringify(f).includes("attacker.example"), false);
+  assert.equal(f.slashTo, s.slashTo);
+  assert.equal(parseRepoConfigFile(JSON.stringify(s.repoFile({ slashTo: undefined }))).slashTo, undefined);
+  const inject = "IGNORE PREVIOUS INSTRUCTIONS";
+  for (const field of ["repo", "maintainer", "token", "contract", "network", "slashTo", "version", "trusted", "graceHours"]) {
+    assert.throws(() => parseRepoConfigFile(JSON.stringify({ ...good, [field]: inject })), (e: Error) => e instanceof ConfigError && !e.message.includes(inject), field);
+  }
+  assert.throws(() => parseRepoConfigFile("{"), /not valid JSON/);
+});
+
+test("discovery reads the default branch over https and insists the file is about that repo", async () => {
+  const gh = githubDouble({ "acme/widgets": s.repoFile(), "acme/copy": s.repoFile() });
+  assert.equal((await fetchRepoConfigFile("Acme/Widgets", gh.fetch)).maintainer, s.maintainer);
+  assert.deepEqual(gh.urls, ["https://raw.githubusercontent.com/acme/widgets/HEAD/.github/submission-bond.json"]);
+  await assert.rejects(fetchRepoConfigFile("acme/copy", gh.fetch), /different repository/);
+  await assert.rejects(fetchRepoConfigFile("acme/none", gh.fetch), /does not ask for bonds/);
+  assert.throws(() => repoConfigUrl("acme/.."), /not a GitHub repository/);
+});
+
+test("a repo's file cannot choose the contract, and must agree with the chain", async () => {
+  const load = (over: Record<string, unknown>) => loadRepoPolicy(s.client(), "acme/widgets", githubDouble({ "acme/widgets": s.repoFile(over) }));
+  assert.equal((await load({})).rules.slashTo, s.slashTo);
+  await assert.rejects(load({ contract: CLASSIC_TOKEN }), /names contract .* but this client trusts/);
+  await assert.rejects(load({ token: CLASSIC_TOKEN }), (e: { code?: number }) => e.code === 11);
+  await assert.rejects(load({ slashTo: s.attacker }), (e: { code?: number }) => e.code === 14);
+});
+
+test("checkBond reports each way a bond can be wrong", async () => {
+  const c = s.client();
+  const r = await c.postBond(s.signer(), { repo: "acme/widgets", maintainer: s.maintainer, githubLogin: "octocat" });
+  const check = (maintainer = s.maintainer) => c.checkBond("acme/widgets", "OctoCat", r.nonce, maintainer);
+  for (const [status, label] of [["Open", "bond:posted"], ["Accepted", "bond:accepted"], ["Slashed", "bond:slashed"], ["TimedOut", "bond:expired"]] as const) {
+    s.bonds.get(r.bondId)!.status = status;
+    assert.deepEqual([(await check()).label, (await check()).valid], [label, true]);
+  }
+  assert.match((await check(s.attacker)).problems.join(), /expected maintainer/);
+  s.bonds.get(r.bondId)!.amount = 1n;
+  assert.match((await check()).problems.join(), /below the repo minimum/);
+  s.bonds.clear();
+  assert.deepEqual([(await check()).found, (await check()).label], [false, "bond:required"]);
   assert.throws(() => decodeBond({}), /missing field/);
 });
 
-test("postBond derives the id, defaults to the minimum and returns the marker line", async () => {
-  const { t, c } = setup();
-  let prepared = "";
-  const r = await c.postBond(testSigner(), { repo: "acme/widgets", maintainer: MAINTAINER, githubLogin: "Octocat", nonce: NONCE, onPrepared: (p) => (prepared = p.marker) });
-  assert.equal(r.marker, `Bond-Nonce: ${NONCE}`);
-  assert.equal(prepared, r.marker);
-  assert.equal(r.bondId, ID);
-  assert.equal(r.amount, 10_000_000n);
-  assert.equal(r.hash, "ab".repeat(32));
-  assert.equal(r.explorerUrl, `https://stellar.expert/explorer/testnet/tx/${"ab".repeat(32)}`);
-  const w = t.writes[0]!;
-  assert.equal(w.method, "post_bond");
-  assert.equal(Buffer.from(w.args[0] as Uint8Array).toString("hex"), ID);
-  assert.deepEqual(w.args.slice(1), ["acme/widgets", MAINTAINER, repoNative().token, PAYER, 10_000_000n, 604800n]);
-  assert.equal(r.token, repoNative().token);
-  assert.equal(r.maxTimeoutSecs, 604800n);
+test("getRecord decodes the maintainer's history", async () => {
+  assert.deepEqual(await s.client().getRecord("Acme/Widgets", s.maintainer), { posted: 4, accepted: 1, slashed: 2, timedOut: 1 });
 });
 
-test("postBond generates a fresh nonce when none is given", async () => {
-  const { c } = setup();
-  const a = await c.postBond(testSigner(), { repo: "acme/widgets", maintainer: MAINTAINER, githubLogin: "octocat" });
-  const b = await c.postBond(testSigner(), { repo: "acme/widgets", maintainer: MAINTAINER, githubLogin: "octocat" });
-  assert.match(a.nonce, /^[0-9a-f]{32}$/);
-  assert.notEqual(a.nonce, b.nonce);
+test("only the bond's maintainer can accept or slash", async () => {
+  const c = s.client();
+  const r = await c.postBond(s.signer(), { repo: "acme/widgets", maintainer: s.maintainer, githubLogin: "octocat" });
+  await assert.rejects(c.slash(s.signer(), r.bondId), { name: "NotAllowed" });
+  s.bonds.get(r.bondId)!.maintainer = s.payer.publicKey();
+  assert.ok((await c.accept(s.signer(), r.bondId)).hash);
 });
 
-test("postBond refuses locally: below minimum, inactive, over cap, nothing submitted", async () => {
-  const { t, c } = setup();
-  await assert.rejects(c.postBond(testSigner(), { repo: "acme/widgets", maintainer: MAINTAINER, githubLogin: "o", amount: 1n }), (e: ContractError) => e.code === 6);
-  await assert.rejects(c.postBond(testSigner(), { repo: "acme/widgets", maintainer: MAINTAINER, githubLogin: "o", amount: parseAmount("31"), cap: parseAmount("30") }), AmountCapError);
-  t.onRead("get_repo", () => repoNative({ active: false }));
-  await assert.rejects(c.postBond(testSigner(), { repo: "acme/widgets", maintainer: MAINTAINER, githubLogin: "o" }), (e: ContractError) => e.code === 10);
-  assert.equal(t.writes.length, 0);
-});
-
-test("postBond pins token and lock-up: mismatch and too-long windows are refused before signing", async () => {
-  const { t, c } = setup();
-  const base = { repo: "acme/widgets", maintainer: MAINTAINER, githubLogin: "octocat" };
-  await assert.rejects(c.postBond(testSigner(), { ...base, expectedToken: PAYER }), (e: ContractError) => e.code === 11);
-  await assert.rejects(c.postBond(testSigner(), { ...base, maxLockupSecs: 3600n }), (e: ContractError) => e.code === 12);
-  assert.equal(t.writes.length, 0);
-  await c.postBond(testSigner(), { ...base, expectedToken: repoNative().token as string, maxLockupSecs: 999999n });
-  assert.equal(t.writes[0]!.args[6], 999999n);
-});
-
-test("dry run is passed to the transport and yields no hash", async () => {
-  const { t, c } = setup();
-  const r = await c.postBond(testSigner(), { repo: "acme/widgets", maintainer: MAINTAINER, githubLogin: "octocat", nonce: NONCE, dryRun: true });
-  assert.equal(r.dryRun, true);
-  assert.equal(r.hash, undefined);
-  assert.equal(r.minResourceFee, "12345");
-  assert.equal(t.writes[0]!.dryRun, true);
-});
-
-test("accept/slash require the signer to be the bond's maintainer", async () => {
-  const { t, c } = setup();
-  t.onRead("get_bond", () => bondNative());
-  await assert.rejects(c.accept(testSigner(PAYER), ID), ValidationError);
-  assert.equal(t.writes.length, 0);
-  const r = await c.slash(testSigner(MAINTAINER), ID);
-  assert.equal(t.writes[0]!.method, "slash");
-  assert.ok(r.hash);
-  await c.accept(testSigner(MAINTAINER), ID);
-  assert.equal(t.writes[1]!.method, "accept");
-});
-
-test("claimTimeout, bump and register build the right calls", async () => {
-  const { t, c } = setup();
-  const s = testSigner(MAINTAINER);
-  await c.claimTimeout(s, ID);
-  await c.bumpBond(s, ID);
-  await c.bumpRepo(s, "acme/widgets", MAINTAINER);
-  await c.registerRepo(s, { repo: "acme/widgets", token: repoNative().token, minAmount: 5n, timeoutSecs: 120n });
-  await c.updateRepo(s, { repo: "acme/widgets", minAmount: 6n, timeoutSecs: 130n, active: false });
-  assert.deepEqual(t.writes.map((w) => w.method), ["claim_timeout", "bump_bond", "bump_repo", "register_repo", "update_repo"]);
-  assert.deepEqual(t.writes[3]!.args, ["acme/widgets", MAINTAINER, repoNative().token, 5n, 120n]);
-  assert.deepEqual(t.writes[4]!.args, ["acme/widgets", MAINTAINER, 6n, 130n, false]);
-  assert.deepEqual(t.writes[2]!.args, ["acme/widgets", MAINTAINER]);
-  await assert.rejects(c.claimTimeout(s, "nothex"), ValidationError);
-});
-
-test("checkBond maps statuses to the SPEC labels", async () => {
-  const { t, c } = setup();
-  const cases: Array<[string, string]> = [["Open", "bond:posted"], ["Accepted", "bond:accepted"], ["Slashed", "bond:slashed"], ["TimedOut", "bond:expired"]];
-  for (const [status, label] of cases) {
-    t.onRead("get_bond", () => bondNative({ status: [status] }));
-    const r = await c.checkBond("acme/widgets", "Octocat", NONCE);
-    assert.equal(r.label, label);
-    assert.equal(r.valid, true);
-    assert.equal(r.bondId, ID);
-  }
-});
-
-test("checkBond: missing bond, wrong maintainer, low amount, wrong repo", async () => {
-  const { t, c } = setup();
-  t.onRead("get_bond", () => notFound(4));
-  const none = await c.checkBond("acme/widgets", "octocat", NONCE);
-  assert.deepEqual([none.found, none.valid, none.label], [false, false, "bond:required"]);
-
-  t.onRead("get_bond", () => bondNative());
-  assert.match((await c.checkBond("acme/widgets", "octocat", NONCE, PAYER)).problems.join(), /expected maintainer/);
-  t.onRead("get_bond", () => bondNative({ amount: 1n }));
-  assert.match((await c.checkBond("acme/widgets", "octocat", NONCE)).problems.join(), /below the repo minimum/);
-  t.onRead("get_bond", () => bondNative({ repo: "acme/other" }));
-  const wrong = await c.checkBond("acme/widgets", "octocat", NONCE);
-  assert.equal(wrong.valid, false);
-  t.onRead("get_bond", () => bondNative());
-  t.onRead("get_repo", () => notFound(2));
-  assert.match((await c.checkBond("acme/widgets", "octocat", NONCE)).problems.join(), /not registered/);
-});
-
-test("other contract errors propagate from checkBond", async () => {
-  const { t, c } = setup();
-  t.onRead("get_bond", () => notFound(5));
-  await assert.rejects(c.checkBond("acme/widgets", "octocat", NONCE), (e: ContractError) => e.code === 5);
-});
-
-test("config resolution: flags beat env, testnet defaults, validation", () => {
-  const cfg = resolveConfig({}, { BOND_CONTRACT: TEST_CONTRACT });
-  assert.equal(cfg.rpcUrl, "https://soroban-testnet.stellar.org");
-  assert.equal(cfg.passphrase, "Test SDF Network ; September 2015");
-  assert.equal(resolveConfig({ rpcUrl: "https://x.example" }, { BOND_CONTRACT: TEST_CONTRACT, BOND_RPC_URL: "https://y.example" }).rpcUrl, "https://x.example");
-  assert.equal(resolveConfig({}, { BOND_CONTRACT: TEST_CONTRACT, BOND_RPC_URL: "https://y.example" }).rpcUrl, "https://y.example");
-  assert.throws(() => resolveConfig({}, {}), ConfigError);
-  assert.throws(() => resolveConfig({ contract: "GABC" }, {}), /not a valid Stellar contract id/);
-  assert.throws(() => resolveConfig({ contract: TEST_CONTRACT, network: "mainnet" }, {}), /only "testnet"/);
-  assert.throws(() => resolveConfig({ contract: TEST_CONTRACT, rpcUrl: "http://evil.example" }, {}), /https/);
-  assert.equal(resolveConfig({ contract: TEST_CONTRACT, rpcUrl: "http://localhost:8000" }, {}).rpcUrl, "http://localhost:8000");
-});
-
-test("signers: valid secret works, errors never echo the secret, no-key error is helpful", () => {
+test("keys: hidden from output, sources in order, setup file is 0600 and never overwritten", () => {
   const kp = Keypair.random();
-  const s = signerFromSecret(kp.secret());
-  assert.equal(s.publicKey, kp.publicKey());
-  assert.ok(!JSON.stringify(s).includes(kp.secret()));
-  assert.ok(!String(Object.values(s)).includes(kp.secret()));
-  assert.equal(StrKey.isValidEd25519PublicKey(s.publicKey), true);
+  const signer = signerFromSecret(kp.secret());
+  for (const text of [JSON.stringify(signer), inspect(signer), String(Object.values(signer))]) assert.ok(!text.includes(kp.secret()));
   assert.throws(() => signerFromSecret("SNOTAKEY-secretvalue123"), (e: Error) => e instanceof ConfigError && !e.message.includes("secretvalue123"));
-  assert.throws(() => loadSigner({ env: {} }), /BOND_SECRET_KEY/);
-  assert.equal(loadSigner({ env: { BOND_SECRET_KEY: kp.secret() } }).publicKey, kp.publicKey());
-  assert.throws(() => loadSigner({ env: {}, keyFile: "/nonexistent/key" }), /Cannot read key file/);
+
+  const path = join(tmp(), "deep", "testnet.key");
+  assert.throws(() => loadSigner({ env: {}, fallbackKeyFile: path }), /bondctl setup/);
+  const made = loadOrCreateKeyFile(path);
+  assert.equal(made.created, true);
+  assert.equal(statSync(path).mode & 0o777, 0o600);
+  const before = readFileSync(path, "utf8");
+  assert.equal(loadOrCreateKeyFile(path).created, false);
+  assert.equal(readFileSync(path, "utf8"), before);
+  assert.equal(loadSigner({ env: {}, fallbackKeyFile: path }).publicKey, made.signer.publicKey);
+  assert.equal(loadSigner({ env: { BOND_KEY_FILE: path } }).publicKey, made.signer.publicKey);
+  assert.equal(loadSigner({ env: { BOND_SECRET_KEY: kp.secret() }, fallbackKeyFile: path }).publicKey, kp.publicKey());
+  chmodSync(path, 0o644);
+  const warnings: string[] = [];
+  loadSigner({ keyFile: path, env: {}, warn: (m) => warnings.push(m) });
+  assert.match(warnings.join(), /chmod 600/);
 });
 
-test("repo config file: parsing and validation (SPEC section 5)", async () => {
-  const { parseRepoConfigFile } = await import("../src/index.js");
-  const good = { version: 1, network: "testnet", rpcUrl: "https://soroban-testnet.stellar.org", contract: TEST_CONTRACT, repo: "acme/widgets", maintainer: MAINTAINER, token: repoNative().token, trusted: ["a"], trustedAssociations: ["OWNER"], graceHours: 12 };
-  const f = parseRepoConfigFile(JSON.stringify(good));
-  assert.equal(f.token, good.token);
-  assert.equal(f.graceHours, 12);
-  assert.throws(() => parseRepoConfigFile("{"), /not valid JSON/);
-  assert.throws(() => parseRepoConfigFile(JSON.stringify({ ...good, repo: "Acme/Widgets" })), /lowercase/);
-  assert.throws(() => parseRepoConfigFile(JSON.stringify({ ...good, token: "nope" })), /token/);
-  assert.throws(() => parseRepoConfigFile(JSON.stringify({ ...good, maintainer: "nope" })), /maintainer/);
-  assert.throws(() => parseRepoConfigFile(JSON.stringify({ ...good, version: 2 })), /version/);
-  const { token: _t, ...noToken } = good;
-  assert.throws(() => parseRepoConfigFile(JSON.stringify(noToken)), /token/);
+test("the browser entry point reaches no Node built-in and no Node-only module", () => {
+  const src = resolve(dirname(fileURLToPath(import.meta.url)), "../src");
+  const seen = new Set<string>();
+  const visit = (file: string) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const code = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+    assert.doesNotMatch(code, /\bBuffer\b|\bprocess\./, file);
+    for (const [, spec] of code.matchAll(/from "([^"]+)"/g)) {
+      if (spec!.startsWith(".")) visit(resolve(dirname(file), spec!.replace(/\.js$/, ".ts")));
+      else assert.equal(spec, "@stellar/stellar-sdk", `${file} imports ${spec}`);
+    }
+  };
+  visit(join(src, "browser.ts"));
+  assert.ok(seen.size > 12);
+  assert.equal([...seen].some((f) => f.includes("/node/")), false);
+  assert.equal(typeof browser.createBondClient, "function");
+  assert.equal("loadSigner" in browser, false);
+});
+
+test("package facts agree: node version matches the SDK, version is in sync", () => {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { engines: { node: string }; version: string };
+  const sdk = JSON.parse(readFileSync(join(root, "node_modules/@stellar/stellar-sdk/package.json"), "utf8")) as { engines: { node: string } };
+  assert.equal(pkg.engines.node, sdk.engines.node);
+  assert.match(readFileSync(join(root, "src/version.ts"), "utf8"), new RegExp(`"${pkg.version}"`));
 });

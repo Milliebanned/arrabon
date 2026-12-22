@@ -1,140 +1,146 @@
-import { test } from "node:test";
+import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { z } from "zod";
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { BondClient, ConfigError, deriveBondId } from "../src/index.js";
-import { checkBondInput, getRepoRuleInput, postBondInput } from "../src/agent-tools.js";
-import { createMcpServer, TOOL_DESCRIPTIONS } from "../src/mcp-server.js";
-import { MAINTAINER, PAYER, TestDoubleTransport, bondNative, repoNative, testSigner } from "./test-double-transport.js";
+import { AgentLedger } from "../src/node/agent-ledger.js";
+import { createMcpServer } from "../src/node/mcp-server.js";
+import { CLASSIC_TOKEN, RpcServerDouble, githubDouble } from "./rpc-server-double.js";
 
-const NONCE = "00112233445566778899aabbccddeeff";
+let s: RpcServerDouble;
+let state: string;
+beforeEach(async () => {
+  s = await new RpcServerDouble().start();
+  state = join(mkdtempSync(join(tmpdir(), "bond-mcp-")), "state.json");
+});
+afterEach(() => s.stop());
 
-async function connect(env: Record<string, string> = {}, signerFails = false) {
-  const t = new TestDoubleTransport();
-  t.onRead("get_repo", () => repoNative());
-  t.onRead("get_bond", () => bondNative());
+/** A fresh server process as far as the limits are concerned: only the state file is shared. */
+async function connect(env: Record<string, string> = { BOND_MAX_AMOUNT: "15" }, timing: Record<string, number> = {}) {
+  const repos = ["acme/widgets", ...Array.from({ length: 9 }, (_, i) => `acme/r${i}`)];
   const server = createMcpServer({
-    client: new BondClient(t),
-    env,
-    getSigner: () => {
-      if (signerFails) throw new ConfigError("No secret key: set BOND_SECRET_KEY");
-      return testSigner(PAYER);
-    },
+    client: s.client(timing), env, ledger: new AgentLedger(state), getSigner: () => s.signer(),
+    fetch: githubDouble(Object.fromEntries(repos.map((repo) => [repo, s.repoFile({ repo })]))).fetch,
   });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "0" });
   await Promise.all([server.connect(a), client.connect(b)]);
   const call = async (name: string, args: Record<string, unknown>) => {
     const r = await client.callTool({ name, arguments: args });
-    const text = (r.content as Array<{ text: string }>)[0]!.text;
-    return { isError: Boolean(r.isError), body: JSON.parse(text) as Record<string, unknown> };
+    return JSON.parse((r.content as Array<{ text: string }>)[0]!.text) as Record<string, any>;
   };
-  return { t, client, call };
+  return { client, call, post: (over: Record<string, unknown> = {}) => call("post_bond", { repo: "acme/widgets", github_login: "octocat", ...over }) };
 }
 
-test("input schemas accept valid and reject invalid arguments", () => {
-  const post = z.object(postBondInput);
-  assert.ok(post.safeParse({ repo: "acme/widgets", maintainer: MAINTAINER, github_login: "octocat" }).success);
-  assert.ok(post.safeParse({ repo: "acme/widgets", maintainer: MAINTAINER, github_login: "octocat", amount: "1.5" }).success);
-  assert.ok(post.safeParse({ repo: "acme/widgets", maintainer: MAINTAINER, github_login: "octocat", amount: 2 }).success);
-  assert.ok(!post.safeParse({ repo: "acme/widgets" }).success);
-  assert.ok(!post.safeParse({ repo: "a", github_login: "x" }).success);
-  assert.ok(!post.safeParse({ repo: "acme/widgets", maintainer: MAINTAINER, github_login: "x", amount: {} }).success);
-  assert.ok(z.object(getRepoRuleInput).safeParse({ repo: "acme/widgets" }).success);
-  assert.ok(!z.object(getRepoRuleInput).safeParse({}).success);
-  assert.ok(!z.object(checkBondInput).safeParse({ repo: "acme/widgets", maintainer: MAINTAINER, github_login: "x" }).success);
+test("tools: post_bond is marked destructive and no tool accepts a maintainer, token or limit", async () => {
+  const { tools } = await (await connect()).client.listTools();
+  const shape = Object.fromEntries(tools.map((t) => [t.name, Object.keys(t.inputSchema.properties ?? {}).sort()]));
+  assert.deepEqual(shape, { get_repo_rule: ["repo"], post_bond: ["amount", "github_login", "nonce", "repo"], check_bond: ["github_login", "nonce", "repo"] });
+  assert.equal(tools.find((t) => t.name === "post_bond")!.annotations!.destructiveHint, true);
 });
 
-test("server lists exactly the three tools with honest descriptions", async () => {
-  const { client } = await connect();
-  const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((t) => t.name).sort(), ["check_bond", "get_repo_rule", "post_bond"]);
-  const post = tools.find((t) => t.name === "post_bond")!;
-  assert.match(post.description!, /MOVES TEST FUNDS/);
-  assert.match(post.description!, /BOND_MAX_AMOUNT/);
-  assert.equal(post.annotations?.readOnlyHint, false);
-  assert.equal(tools.find((t) => t.name === "get_repo_rule")!.annotations?.readOnlyHint, true);
-  assert.equal(TOOL_DESCRIPTIONS.check_bond.includes("Read-only"), true);
-  assert.deepEqual((post.inputSchema as { required?: string[] }).required?.sort(), ["github_login", "repo"]);
+test("rule, post, check: happy path, with the maintainer taken from the repo's file", async () => {
+  const { call, post } = await connect();
+  const rule = await call("get_repo_rule", { repo: "Acme/Widgets" });
+  assert.deepEqual([rule["maintainer"], rule["tokenSymbol"], rule["slashTo"]], [s.maintainer, "XLM", s.slashTo]);
+  assert.deepEqual(rule["record"], { posted: 4, accepted: 1, slashed: 2, timedOut: 1 });
+  const r = await post();
+  assert.equal(r["ok"], true, JSON.stringify(r));
+  assert.deepEqual([r["amount"], r["slash_to"]], ["10.0000000 XLM", s.slashTo]);
+  const c = await call("check_bond", { repo: "acme/widgets", github_login: "octocat", nonce: r["nonce"] });
+  assert.deepEqual([c["valid"], c["label"], c["bond"].slashTo], [true, "bond:posted", s.slashTo]);
 });
 
-test("get_repo_rule returns the repo's rules", async () => {
-  const { call } = await connect();
-  const r = await call("get_repo_rule", { repo: "acme/widgets", maintainer: MAINTAINER });
-  assert.equal(r.isError, false);
-  assert.equal(r.body.minAmount, "10000000");
+test("without BOND_MAX_AMOUNT nothing is spent; the repo's minimum never sets the cap", async () => {
+  assert.match((await (await connect({})).post())["message"], /BOND_MAX_AMOUNT/);
+  s.minAmount = 50_000_000_000n; // a hostile repo asking for 5000 XLM
+  assert.equal((await (await connect()).post())["error"], "AmountCapError");
+  assert.equal(s.sends, 0);
 });
 
-test("post_bond posts the minimum by default and returns marker, hash, explorer link", async () => {
-  const { call, t } = await connect();
-  const r = await call("post_bond", { repo: "acme/widgets", maintainer: MAINTAINER, github_login: "octocat" });
-  assert.equal(r.isError, false);
-  assert.match(String(r.body.marker), /^Bond-Nonce: [0-9a-f]{32}$/);
-  assert.match(String(r.body.explorer_url), /^https:\/\/stellar\.expert\/explorer\/testnet\/tx\//);
-  assert.equal(r.body.transaction_hash, "ab".repeat(32));
-  assert.equal(t.writes.length, 1);
-  assert.equal(r.body.bond_id, deriveBondId("acme/widgets", "octocat", String(r.body.nonce)));
+test("only allowed tokens; BOND_MAINTAINER can narrow it further", async () => {
+  s.token = CLASSIC_TOKEN;
+  assert.match((await (await connect()).post())["message"], /not allowed/);
+  assert.equal((await (await connect({ BOND_MAX_AMOUNT: "15", BOND_TOKENS: `XLM,${CLASSIC_TOKEN}` })).post())["ok"], true);
+  assert.match((await (await connect({ BOND_MAX_AMOUNT: "15", BOND_MAINTAINER: s.attacker })).post())["message"], /limited to the maintainer/);
 });
 
-test("post_bond refuses above the default cap (3x min) and above BOND_MAX_AMOUNT, without signing", async () => {
-  const a = await connect();
-  const over = await a.call("post_bond", { repo: "acme/widgets", maintainer: MAINTAINER, github_login: "octocat", amount: "3.0000001" });
-  assert.equal(over.isError, true);
-  assert.equal(over.body.error, "AmountCapError");
-  assert.equal(a.t.writes.length, 0);
-  const atCap = await a.call("post_bond", { repo: "acme/widgets", maintainer: MAINTAINER, github_login: "octocat", amount: "3" });
-  assert.equal(atCap.isError, false);
-
-  const b = await connect({ BOND_MAX_AMOUNT: "1.5" }, true); // signer would fail, proving cap is checked first
-  const r = await b.call("post_bond", { repo: "acme/widgets", maintainer: MAINTAINER, github_login: "octocat", amount: "2" });
-  assert.equal(r.body.error, "AmountCapError");
-  const bad = await (await connect({ BOND_MAX_AMOUNT: "lots" })).call("post_bond", { repo: "acme/widgets", maintainer: MAINTAINER, github_login: "octocat" });
-  assert.equal(bad.isError, true);
+test("20 calls for the same submission lock one deposit, and the refusal hands back the existing line", async () => {
+  const { post } = await connect();
+  const first = await post();
+  for (let i = 0; i < 19; i++) {
+    const again = await post();
+    assert.equal(again["error"], "DuplicateBond");
+    assert.equal(again["existing"].marker, first["marker"]);
+    assert.equal(again["recovery"], undefined, "no line for a bond that was never posted");
+  }
+  assert.equal(s.bonds.size, 1);
+  assert.equal((await (await connect({ BOND_MAX_AMOUNT: "15", BOND_ALLOW_DUPLICATES: "1" })).post())["ok"], true);
 });
 
-test("post_bond refuses below the repo minimum and reports a missing key clearly", async () => {
-  const a = await connect();
-  const low = await a.call("post_bond", { repo: "acme/widgets", maintainer: MAINTAINER, github_login: "octocat", amount: "0.5" });
-  assert.equal(low.isError, true);
-  assert.equal(low.body.error, "AmountTooLow");
-  const b = await connect({}, true);
-  const nokey = await b.call("post_bond", { repo: "acme/widgets", maintainer: MAINTAINER, github_login: "octocat" });
-  assert.equal(nokey.isError, true);
-  assert.match(String(nokey.body.message), /BOND_SECRET_KEY/);
+test("open bonds are limited; settling one frees the slot", async () => {
+  const { post } = await connect({ BOND_MAX_AMOUNT: "10", BOND_MAX_OPEN: "2" });
+  const first = await post({ repo: "acme/r0" });
+  assert.equal((await post({ repo: "acme/r1" }))["ok"], true);
+  assert.match((await post({ repo: "acme/r2" }))["message"], /BOND_MAX_OPEN/);
+  s.bonds.get(first["bond_id"])!.status = "Accepted";
+  assert.equal((await post({ repo: "acme/r2" }))["ok"], true);
 });
 
-test("check_bond reports status and label; invalid input is an error result", async () => {
-  const { call } = await connect();
-  const r = await call("check_bond", { repo: "acme/widgets", maintainer: MAINTAINER, github_login: "octocat", nonce: NONCE });
-  assert.equal(r.body.label, "bond:posted");
-  assert.equal(r.body.valid, true);
-  const bad = await call("check_bond", { repo: "acme/widgets", maintainer: MAINTAINER, github_login: "octocat", nonce: "short" });
-  assert.equal(bad.isError, true);
+test("the total budget survives restarts and is not restored by slashing or refunds", async () => {
+  const env = { BOND_MAX_AMOUNT: "10", BOND_BUDGET_TOTAL: "30" };
+  let posted = 0;
+  for (let i = 0; i < 6; i++) {
+    const r = await (await connect(env)).post({ repo: `acme/r${i}` });
+    if (r["ok"]) posted++;
+    else assert.match(r["message"], /BOND_BUDGET_TOTAL/);
+    for (const b of s.bonds.values()) b.status = "Slashed";
+  }
+  assert.equal(posted, 3);
+  assert.equal(statSync(state).mode & 0o777, 0o600);
 });
 
-test("maintainer comes from the argument or BOND_MAINTAINER; the agent cannot override the operator's value", async () => {
-  const a = await connect({ BOND_MAINTAINER: MAINTAINER });
-  const ok = await a.call("post_bond", { repo: "Acme/Widgets", github_login: "octocat" });
-  assert.equal(ok.isError, false);
-  assert.equal(ok.body.maintainer, MAINTAINER);
-  assert.equal(typeof ok.body.token, "string");
-  assert.deepEqual(a.t.calls[0]!.args, ["acme/widgets", MAINTAINER]);
-  const over = await a.call("post_bond", { repo: "acme/widgets", maintainer: PAYER, github_login: "octocat" });
-  assert.equal(over.isError, true);
-  assert.equal(over.body.error, "ConfigError");
-  const b = await connect();
-  const none = await b.call("get_repo_rule", { repo: "acme/widgets" });
-  assert.equal(none.isError, true);
-  assert.match(String(none.body.message), /maintainer is required/);
-  const badAddr = await b.call("get_repo_rule", { repo: "acme/widgets", maintainer: "GBAD" });
-  assert.equal(badAddr.isError, true);
+test("fees have their own budget, so tiny deposits cannot burn the balance", async () => {
+  s.minAmount = 1n;
+  const { post } = await connect({ BOND_MAX_AMOUNT: "10", BOND_FEE_BUDGET: "0.1" }); // each signs for up to about 0.038
+  const ok = [];
+  for (let i = 0; i < 4; i++) {
+    ok.push((await post({ repo: `acme/r${i}` }))["ok"]);
+    for (const b of s.bonds.values()) b.status = "Slashed";
+  }
+  assert.deepEqual(ok, [true, true, false, false]);
 });
 
-test("BOND_TOKEN pins the token the agent will pay with", async () => {
-  const { call, t } = await connect({ BOND_TOKEN: PAYER });
-  const r = await call("post_bond", { repo: "acme/widgets", maintainer: MAINTAINER, github_login: "octocat" });
-  assert.equal(r.isError, true);
-  assert.equal(r.body.error, "TokenMismatch");
-  assert.equal(t.writes.length, 0);
+test("parallel calls from two servers cannot slip past the limits", async () => {
+  const env = { BOND_MAX_AMOUNT: "10", BOND_MAX_OPEN: "2" };
+  const [a, b] = [await connect(env), await connect(env)];
+  const results = await Promise.all(Array.from({ length: 6 }, (_, i) => (i % 2 ? a : b).post({ repo: `acme/r${i}` })));
+  assert.equal(results.filter((r) => r["ok"]).length, 2);
+  assert.equal(s.bonds.size, 2);
+});
+
+test("an unknown outcome returns the nonce, keeps the reservation, and a retry with it succeeds without paying twice", async () => {
+  s.poll = () => "http500";
+  const lost = await (await connect({ BOND_MAX_AMOUNT: "15" }, { txTimeoutSecs: 1 })).post();
+  assert.equal(lost["recovery"].submitted, "maybe");
+  assert.ok(lost["recovery"].transaction_hash);
+  s.poll = () => "ok";
+  const { post } = await connect();
+  assert.equal((await post())["existing"].nonce, lost["recovery"].nonce, "a blind retry is refused and pointed at the same bond");
+  const again = await post({ nonce: lost["recovery"].nonce });
+  assert.deepEqual([again["ok"], again["already_posted"], again["marker"]], [true, true, lost["recovery"].marker]);
+  assert.equal(s.bonds.size, 1);
+});
+
+test("a refused transaction gives the budget back; a damaged state file stops spending", async () => {
+  s.send = () => ({ answer: "ERROR", lands: false });
+  const env = { BOND_MAX_AMOUNT: "10", BOND_BUDGET_TOTAL: "10" };
+  assert.equal((await (await connect(env)).post())["recovery"].submitted, "no");
+  s.send = () => ({ answer: "ok", lands: true });
+  assert.equal((await (await connect(env)).post())["ok"], true);
+  assert.ok(!readFileSync(state, "utf8").includes(s.payer.secret()));
+  writeFileSync(state, "{");
+  assert.match((await (await connect(env)).post({ repo: "acme/r1" }))["message"], /Refusing to spend/);
 });

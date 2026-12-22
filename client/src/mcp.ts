@@ -1,19 +1,30 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { createStellarClient } from "./factory.js";
-import { loadSigner } from "./keys.js";
-import { createMcpServer } from "./mcp-server.js";
+import { createStellarClient } from "./index.js";
+import { AgentLedger, defaultStateFile } from "./node/agent-ledger.js";
+import { loadAgentPolicy } from "./node/agent-policy.js";
+import { loadSigner } from "./node/keys.js";
+import { createMcpServer } from "./node/mcp-server.js";
 
 // stdout carries the protocol; all diagnostics go to stderr and never include secrets.
+const log = (m: string) => void process.stderr.write(m + "\n");
 try {
+  const { env } = process;
+  const client = createStellarClient({}, env);
   const server = createMcpServer({
-    client: createStellarClient({}, process.env),
-    getSigner: () => loadSigner({ env: process.env, warn: (m) => process.stderr.write(m + "\n") }),
-    env: process.env,
+    client,
+    ledger: new AgentLedger(env.BOND_STATE_FILE?.trim() || defaultStateFile()),
+    getSigner: () => loadSigner({ env, warn: log }),
+    env,
   });
   await server.connect(new StdioServerTransport());
-  process.stderr.write("bond-mcp: ready on stdio (Stellar testnet, test funds only)\n");
+  log(`bond-mcp: ready on stdio (Stellar testnet, contract ${client.contractId})`);
+  try {
+    loadAgentPolicy(env, client.passphrase);
+  } catch (e) {
+    log(`bond-mcp: read-only until configured: ${(e as Error).message}`);
+  }
 } catch (e) {
-  process.stderr.write(`bond-mcp: failed to start: ${(e as Error).message}\n`);
+  log(`bond-mcp: failed to start: ${(e as Error).message}`);
   process.exit(1);
 }

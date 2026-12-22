@@ -1,77 +1,103 @@
 import { parseArgs } from "node:util";
-import { formatAmount, parseAmount, parseDuration, resolveCap } from "./amount.js";
-import { BondClient } from "./client.js";
-import { MAX_TIMEOUT_SECS, MIN_TIMEOUT_SECS } from "./constants.js";
-import { ConfigError, TransactionError, ValidationError, toBondError } from "./errors.js";
-import { txExplorerUrl } from "./explorer.js";
 import { StrKey } from "@stellar/stellar-sdk";
-import { canonicalRepo, validateBondId, validateLogin, validateNonce } from "./id.js";
-import { loadRepoConfigFile } from "./repofile.js";
-import type { RepoConfigFile } from "./types.js";
-import { loadSigner, type Signer } from "./keys.js";
-import { serializeBond, serializeRepo } from "./serialize.js";
-import type { TxResult } from "./types.js";
+import { formatAmount, parseAmount, parseDuration, resolveCap } from "../amount.js";
+import type { BondClient, WriteCallOptions } from "../client.js";
+import type { ConfigInput, Env } from "../config.js";
+import { MAX_TIMEOUT_SECS, MIN_TIMEOUT_SECS, OFFICIAL_CONTRACT_ID } from "../constants.js";
+import { BondError, ConfigError, TransactionError, ValidationError, toBondError } from "../errors.js";
+import { txExplorerUrl } from "../explorer.js";
+import { assertTrustedContract, fetchRepoConfigFile, type FetchLike } from "../github.js";
+import { canonicalRepo, isAddress, validateBondId, validateLogin, validateNonce } from "../id.js";
+import { serializeBond, serializeRepo } from "../serialize.js";
+import { publicKeyOnly, type Signer } from "../signer.js";
+import { describeAmount, nativeTokenId } from "../tokens.js";
+import type { RepoConfigFile, TxResult } from "../types.js";
+import { VERSION } from "../version.js";
+import { loadRepoConfigFile } from "./config-file.js";
+import { defaultKeyFile, loadOrCreateKeyFile, loadSigner } from "./keys.js";
+import { ensureFunded } from "./setup.js";
 
 export const EXIT = { OK: 0, FAILURE: 1, USAGE: 2, NEGATIVE: 3 } as const;
 
 export interface CliContext {
-  env: Record<string, string | undefined>;
+  env: Env;
   stdout(text: string): void;
   stderr(text: string): void;
-  /** Build a client from the resolved connection flags. Injected so tests never touch the network. */
-  makeClient(input: { contract?: string | undefined; rpcUrl?: string | undefined; network?: string | undefined }): BondClient;
+  makeClient(input: ConfigInput): BondClient;
   /** Load the signing key. Defaults to loadSigner. */
   makeSigner?(src: { keyFile?: string | undefined }): Signer;
+  /** Ask a yes/no question. Absent when nobody is at the terminal. */
+  confirm?(question: string): Promise<boolean>;
+  fetch?: FetchLike;
+  /** Default key file; injectable for tests. */
+  keyFile?: string;
 }
 
-const HELP = `bondctl - Submission Bond command line (Stellar testnet, test funds only)
+const HELP = `bondctl - Submission Bond command line (Stellar testnet only; test funds have no value)
 
 Usage: bondctl <command> [options]
 
-Commands:
-  register        --repo owner/name --token C... --min-amount 10 --timeout 7d
-  update-repo     --repo owner/name --min-amount 10 --timeout 7d [--inactive]
-  status <repo>   show a repo's rules (needs the maintainer, see below)
-  post            --repo owner/name --login <github-login> [--amount 10] [--max-lockup 7d]
-  check           --repo owner/name --login <github-login> --nonce <32 hex>
-  accept <bond-id>          maintainer refunds the payer
-  slash <bond-id>           maintainer takes the deposit
-  claim-timeout <bond-id>   anyone: refund the payer after the deadline
-  bump            --repo owner/name [maintainer] | --bond <bond-id>   extend storage lifetime
+Start here:
+  setup           create a testnet key file (or reuse it) and fund it with free test XLM
+  post            --repo owner/name --login <github-login>   lock a deposit, print the line to paste
 
-Options:
-  --maintainer <G...>  maintainer the repo's rules are registered under (env BOND_MAINTAINER)
-  --config <path>      a repo's .github/submission-bond.json: supplies repo, maintainer, token, contract
-  --max-lockup <dur>   post: longest lock-up you accept (default: the repo's window just read)
-  --contract <C...>    contract id (env BOND_CONTRACT)
-  --rpc-url <url>      Soroban RPC (env BOND_RPC_URL, default testnet)
-  --network testnet    (env BOND_NETWORK)
-  --key-file <path>    file holding the secret key; otherwise env BOND_SECRET_KEY
-  --json               machine-readable output
-  --dry-run            simulate only; nothing is submitted
+Submitters:
+  status <repo>             show a repo's rules
+  check                     --repo owner/name --login <github-login> --nonce <32 hex>
+  claim-timeout <bond-id>   refund the payer after the deadline (anyone may call it)
+
+Maintainers:
+  register        --repo owner/name --slash-to <G... or C...> --min-amount 10 --timeout 7d [--token XLM]
+  update-repo     --repo owner/name --slash-to <G... or C...> --min-amount 10 --timeout 7d [--inactive]
+  accept <bond-id>          refund the payer
+  slash <bond-id>           send the deposit to the repo's --slash-to address
+  bump            --repo owner/name | --bond <bond-id>   extend storage lifetime
+
+Finding a repo's rules (post, status, check, bump):
+  By default they come from .github/submission-bond.json on the repo's default branch on GitHub.
+  --github <owner/name>  same as --repo, and ignores BOND_MAINTAINER
+  --config <path>        use a local copy of that file
+  --maintainer <G...>    name the maintainer yourself (or set BOND_MAINTAINER)
+
+Options for post:
+  --amount <n>         default: the repo's minimum
+  --nonce <32 hex>     retry an earlier attempt without risking a second deposit
+  --max-lockup <dur>   longest lock-up you accept (default: the repo's current window)
+  --public-key <G...>  with --dry-run: preview without a key
+  -y, --yes            do not ask for confirmation
+
+Other options:
+  --key-file <path>    otherwise BOND_SECRET_KEY, BOND_KEY_FILE, then the key made by "setup"
+  --max-fee <xlm>      refuse to sign above this network fee (env BOND_MAX_FEE, default 100)
+  --contract <C...>    trust a contract other than the official one (env BOND_CONTRACT)
+  --rpc-url <url>      Soroban RPC (env BOND_RPC_URL)
+  --dry-run            simulate and check; sign nothing
+  --json               one JSON object on stdout
   -h, --help, -v, --version
 
-Rules are keyed by (repo, maintainer); repo names are lowercase owner/name.
-post reads the repo's token and window first, prints them, then signs post_bond pinning
-that token and window; the signing key pays the fee and the deposit.
-Amounts are decimal tokens with up to 7 decimals (1.5 = 15000000 units).
-The secret key is read only from BOND_SECRET_KEY or --key-file, never from an argument.
-Exit codes: 0 ok, 1 error, 2 usage error, 3 check negative (no/invalid/slashed bond).
+Amounts are decimal tokens with up to 7 decimals. Durations are seconds or 30m, 24h, 7d.
+Secret keys are never accepted as arguments.
+Exit codes: 0 ok, 1 error, 2 usage error, 3 "check" found no usable bond (none, invalid, slashed or timed out).
 `;
 
 const OPTIONS = {
   repo: { type: "string" },
+  github: { type: "string" },
   login: { type: "string" },
   nonce: { type: "string" },
   amount: { type: "string" },
   token: { type: "string" },
+  "slash-to": { type: "string" },
   "min-amount": { type: "string" },
   timeout: { type: "string" },
   bond: { type: "string" },
   maintainer: { type: "string" },
   config: { type: "string" },
   "max-lockup": { type: "string" },
+  "max-fee": { type: "string" },
+  "public-key": { type: "string" },
   inactive: { type: "boolean" },
+  yes: { type: "boolean", short: "y" },
   contract: { type: "string" },
   "rpc-url": { type: "string" },
   network: { type: "string" },
@@ -89,30 +115,44 @@ function need(v: string | undefined, flag: string): string {
   return v;
 }
 
-function txLines(r: TxResult): string[] {
-  if (r.dryRun) return [`dry run: simulation succeeded, nothing was submitted${r.minResourceFee ? ` (resource fee ${r.minResourceFee} stroops)` : ""}`];
-  return [`transaction: ${r.hash}`, `explorer:    ${r.explorerUrl ?? (r.hash ? txExplorerUrl(r.hash) : "")}`];
+const stringifyBig = (_k: string, v: unknown) => (typeof v === "bigint" ? v.toString() : v);
+
+/** Where the rules' maintainer came from; `file` is set when a config file vouches for the token too. */
+interface Target {
+  repo: string;
+  maintainer: string;
+  file?: RepoConfigFile | undefined;
 }
 
 /** Runs the CLI and returns the process exit code. Never throws. */
 export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
   const wantsJson = argv.includes("--json");
-  const fail = (err: unknown, usage = false): number => {
+  const fail = (err: unknown): number => {
     const e = toBondError(err);
+    const usage = e instanceof ValidationError;
+    const hash = e instanceof TransactionError ? e.hash : undefined;
+    const r = e.recovery;
     if (wantsJson) {
-      ctx.stdout(JSON.stringify({ ok: false, error: { name: e.name, message: e.message, ...("code" in e ? { code: (e as { code: number }).code } : {}), ...(e instanceof TransactionError && e.hash ? { hash: e.hash, explorerUrl: txExplorerUrl(e.hash) } : {}) } }) + "\n");
+      const error = {
+        name: e.name, message: e.message,
+        ...("code" in e ? { code: (e as { code: number }).code } : {}),
+        ...(hash ? { status: (e as TransactionError).status, hash, explorerUrl: txExplorerUrl(hash) } : {}),
+        ...(r ? { recovery: r } : {}),
+      };
+      ctx.stdout(JSON.stringify({ ok: false, error }) + "\n");
     } else {
       ctx.stderr(`error: ${e.message}\n`);
-      if (e instanceof TransactionError && e.hash) ctx.stderr(`transaction: ${e.hash}\nexplorer:    ${txExplorerUrl(e.hash)}\n`);
+      if (hash) ctx.stderr(`transaction: ${hash}\nexplorer:    ${txExplorerUrl(hash)}\n`);
+      if (r && r.submitted !== "no") ctx.stderr(`bond id:     ${r.bondId}\nnonce:       ${r.nonce}\n`);
+      if (r) ctx.stderr(`${r.advice}\n${r.submitted === "maybe" ? `Retry with: --nonce ${r.nonce}\n` : ""}`);
       if (usage) ctx.stderr("Run bondctl --help for usage.\n");
     }
     return usage ? EXIT.USAGE : EXIT.FAILURE;
   };
 
   for (const a of argv) {
-    const flag = a.split("=")[0]!;
-    if (SECRET_FLAGS.includes(flag)) {
-      return fail(new ValidationError("Secret keys are never accepted as command-line arguments. Set BOND_SECRET_KEY or use --key-file <path>."), true);
+    if (SECRET_FLAGS.includes(a.split("=")[0]!)) {
+      return fail(new ValidationError("Secret keys are never accepted as command-line arguments. Use --key-file <path>, BOND_KEY_FILE or BOND_SECRET_KEY."));
     }
   }
 
@@ -120,7 +160,7 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
   try {
     parsed = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true });
   } catch (e) {
-    return fail(new ValidationError((e as Error).message), true);
+    return fail(new ValidationError((e as Error).message));
   }
   const { values: v, positionals } = parsed;
   const json = v.json === true;
@@ -128,7 +168,7 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
   const command = positionals[0];
 
   if (v.version) {
-    ctx.stdout("bondctl 0.1.0\n");
+    ctx.stdout(`bondctl ${VERSION}\n`);
     return EXIT.OK;
   }
   if (v.help || !command || command === "help") {
@@ -136,157 +176,232 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
     return v.help || command === "help" ? EXIT.OK : EXIT.USAGE;
   }
 
-  const out = (human: string[], data: unknown) => ctx.stdout(json ? JSON.stringify({ ok: true, ...(data as object) }) + "\n" : human.join("\n") + "\n");
-  const client = () => ctx.makeClient({ contract: v.contract ?? file()?.contract, rpcUrl: v["rpc-url"] ?? (ctx.env.BOND_RPC_URL ? undefined : file()?.rpcUrl), network: v.network });
-  const signer = (): Signer => (ctx.makeSigner ?? ((s) => loadSigner({ keyFile: s.keyFile, env: ctx.env, warn: (m) => ctx.stderr(m + "\n") })))({ keyFile: v["key-file"] });
-  let fileCache: RepoConfigFile | undefined;
-  const file = (): RepoConfigFile | undefined => {
-    if (v.config === undefined) return undefined;
-    return (fileCache ??= loadRepoConfigFile(v.config));
+  const warn = (m: string) => ctx.stderr(m + "\n");
+  const out = (human: string[], data: object) => ctx.stdout(json ? JSON.stringify({ ok: true, command, ...data }, stringifyBig) + "\n" : human.join("\n") + "\n");
+  const noExtra = (max = 1) => {
+    if (positionals.length > max) throw new ValidationError(`Unexpected argument "${positionals[max]}".`);
   };
-  const repoArg = (explicit: string | undefined): string => {
-    const f = file();
-    const r = explicit ?? f?.repo;
-    if (r === undefined) throw new ValidationError("Missing repository: pass --repo owner/name or --config <path>.");
-    const c = canonicalRepo(r);
-    if (f && c !== f.repo) throw new ValidationError(`--repo ${c} does not match the repo in ${v.config} (${f.repo}).`);
-    return c;
+  const bondIdArg = (): string => {
+    if (positionals.length !== 2 || !positionals[1]) throw new ValidationError(`Usage: bondctl ${command} <bond-id>`);
+    return validateBondId(positionals[1]);
   };
-  const maintainerArg = (required: boolean): string | undefined => {
-    const f = file();
-    const flag = v.maintainer;
-    if (flag !== undefined && f && flag !== f.maintainer) throw new ValidationError(`--maintainer ${flag} differs from the maintainer in ${v.config} (${f.maintainer}).`);
-    const m = flag ?? f?.maintainer ?? (ctx.env.BOND_MAINTAINER?.trim() || undefined);
-    if (m === undefined) {
-      if (required) throw new ValidationError("Missing maintainer: pass --maintainer G..., --config <path> or set BOND_MAINTAINER.");
-      return undefined;
+  const addressArg = (value: string | undefined, flag: string): string => {
+    const a = need(value, flag);
+    if (!isAddress(a)) throw new ValidationError(`${flag} must be a G... account or C... contract address.`);
+    return a;
+  };
+  const accountArg = (value: string, name: string): string => {
+    if (!StrKey.isValidEd25519PublicKey(value)) throw new ValidationError(`${name} is not a valid G... address.`);
+    return value;
+  };
+
+  let cached: BondClient | undefined;
+  const client = (): BondClient => {
+    if (cached) return cached;
+    cached = ctx.makeClient({ contract: v.contract, rpcUrl: v["rpc-url"], network: v.network, maxFee: v["max-fee"] });
+    if (cached.contractId !== OFFICIAL_CONTRACT_ID) warn(`warning: using contract ${cached.contractId}, not the official one (${OFFICIAL_CONTRACT_ID}).`);
+    return cached;
+  };
+  const signer = (): Signer => {
+    const pk = v["public-key"];
+    if (pk !== undefined) {
+      if (!dryRun) throw new ValidationError("--public-key only works with --dry-run; signing needs a key.");
+      return publicKeyOnly(accountArg(pk, "--public-key"));
     }
-    if (!StrKey.isValidEd25519PublicKey(m)) throw new ConfigError(`"${m}" is not a valid maintainer address (expected G... with 56 characters).`);
-    return m;
+    if (ctx.makeSigner) return ctx.makeSigner({ keyFile: v["key-file"] });
+    return loadSigner({ keyFile: v["key-file"], env: ctx.env, fallbackKeyFile: ctx.keyFile ?? defaultKeyFile(), warn });
   };
-  const oneArg = (name: string): string => {
-    if (positionals.length !== 2 || !positionals[1]) throw new ValidationError(`Usage: bondctl ${command} <${name}>`);
-    return positionals[1];
+
+  /** Resolve repo and maintainer: --config file, then an explicit maintainer, then the repo's own file on GitHub. */
+  const target = async (positional?: string): Promise<Target> => {
+    const named = [positional, v.repo, v.github].filter((r): r is string => r !== undefined).map(canonicalRepo);
+    if (new Set(named).size > 1) throw new ValidationError(`Different repositories were given: ${[...new Set(named)].join(", ")}.`);
+    if (v.config !== undefined && v.github !== undefined) throw new ValidationError("Use --config or --github, not both.");
+    const flag = v.maintainer !== undefined ? accountArg(v.maintainer, "--maintainer") : undefined;
+    const envMaintainer = v.github === undefined ? ctx.env.BOND_MAINTAINER?.trim() || undefined : undefined;
+
+    let file: RepoConfigFile | undefined;
+    if (v.config !== undefined) file = loadRepoConfigFile(v.config);
+    const repo = named[0] ?? file?.repo;
+    if (repo === undefined) throw new ValidationError("Missing repository: pass --repo owner/name or --config <path>.");
+    if (file && file.repo !== repo) throw new ValidationError(`${repo} does not match the repo in ${v.config} (${file.repo}).`);
+    if (!file) {
+      const own = v.github === undefined ? (flag ?? (envMaintainer !== undefined ? accountArg(envMaintainer, "BOND_MAINTAINER") : undefined)) : undefined;
+      if (own !== undefined) return { repo, maintainer: own };
+      file = await fetchRepoConfigFile(repo, ctx.fetch);
+    }
+    if (flag !== undefined && flag !== file.maintainer) throw new ValidationError(`--maintainer ${flag} differs from the maintainer in the repo's file (${file.maintainer}).`);
+    assertTrustedContract(file, client().contractId);
+    return { repo, maintainer: file.maintainer, file };
   };
-  const noExtra = () => {
-    if (positionals.length > 1) throw new ValidationError(`Unexpected argument "${positionals[1]}".`);
+
+  const fee = (stroops: bigint) => `${formatAmount(stroops)} XLM`;
+  /** Every signing command shows what it calls and what it can cost before it signs. */
+  const review: WriteCallOptions = {
+    dryRun,
+    onReview: (r) => warn([`contract:    ${r.contract}`, `function:    ${r.method}`, `max fee:     ${fee(r.maxFeeStroops)}`].join("\n")),
+  };
+  const txLines = (r: TxResult): string[] =>
+    r.dryRun ? ["dry run: every check passed, nothing was signed or sent"] : r.hash ? [`transaction: ${r.hash}`, `explorer:    ${r.explorerUrl}`] : [];
+  const rulesArgs = () => {
+    const slashTo = addressArg(v["slash-to"], "--slash-to");
+    const minAmount = parseAmount(need(v["min-amount"], "--min-amount"));
+    const timeoutSecs = parseDuration(need(v.timeout, "--timeout"));
+    if (timeoutSecs < MIN_TIMEOUT_SECS || timeoutSecs > MAX_TIMEOUT_SECS) throw new ValidationError("--timeout must be between 60 seconds and 30 days.");
+    return { slashTo, minAmount, timeoutSecs };
   };
 
   try {
     switch (command) {
+      case "setup": {
+        noExtra();
+        const path = v["key-file"] ?? ctx.keyFile ?? defaultKeyFile();
+        const { signer: s, created } = loadOrCreateKeyFile(path, warn);
+        if (!json) warn(`${created ? "created" : "using"} key file ${path}`);
+        const { account, funded } = await ensureFunded(client(), s.publicKey, { fetch: ctx.fetch });
+        out(
+          [
+            `account:  ${s.publicKey}`,
+            `balance:  ${formatAmount(account.balance)} XLM${funded ? " (just funded by Friendbot)" : ""}`,
+            "",
+            `Next: bondctl post --repo owner/name --login <your-github-login>${v["key-file"] ? ` --key-file ${path}` : ""}`,
+          ],
+          { account: s.publicKey, keyFile: path, created, funded, balance: account.balance },
+        );
+        return EXIT.OK;
+      }
       case "register": {
         noExtra();
-        const repo = canonicalRepo(need(v.repo, "--repo"));
-        const token = need(v.token, "--token");
-        const minAmount = parseAmount(need(v["min-amount"], "--min-amount"));
-        const timeoutSecs = parseDuration(need(v.timeout, "--timeout"));
-        if (timeoutSecs < MIN_TIMEOUT_SECS || timeoutSecs > MAX_TIMEOUT_SECS) throw new ValidationError("--timeout must be between 60 seconds and 90 days.");
+        const repo = canonicalRepo(need(v.repo ?? v.github, "--repo"));
+        const rules = rulesArgs();
+        const c = client();
+        const token = v.token === undefined || v.token.toUpperCase() === "XLM" ? nativeTokenId(c.passphrase) : v.token;
+        if (!StrKey.isValidContract(token)) throw new ValidationError('--token must be "XLM" or a C... token contract.');
         const s = signer();
-        const r = await client().registerRepo(s, { repo, token, minAmount, timeoutSecs }, dryRun);
-        out([`registered ${repo} (maintainer ${s.publicKey})`, ...txLines(r)], { command, repo, maintainer: s.publicKey, ...r });
+        if (rules.slashTo === s.publicKey) throw new ValidationError("--slash-to must not be your own maintainer address: a slashed deposit may not pay the maintainer.");
+        const r = await c.registerRepo(s, { repo, token, ...rules }, review);
+        out([`${r.dryRun ? "would register" : "registered"} ${repo}`, `maintainer:  ${s.publicKey}`, `minimum:     ${describeAmount(rules.minAmount, token, c.passphrase)}`, `slash to:    ${rules.slashTo}`, ...txLines(r)], { repo, maintainer: s.publicKey, token, ...rules, ...r });
         return EXIT.OK;
       }
       case "update-repo": {
         noExtra();
-        const repo = canonicalRepo(need(v.repo, "--repo"));
-        const minAmount = parseAmount(need(v["min-amount"], "--min-amount"));
-        const timeoutSecs = parseDuration(need(v.timeout, "--timeout"));
-        if (timeoutSecs < MIN_TIMEOUT_SECS || timeoutSecs > MAX_TIMEOUT_SECS) throw new ValidationError("--timeout must be between 60 seconds and 90 days.");
-        const r = await client().updateRepo(signer(), { repo, minAmount, timeoutSecs, active: !v.inactive }, dryRun);
-        out([`updated ${repo}`, ...txLines(r)], { command, repo, ...r });
+        const repo = canonicalRepo(need(v.repo ?? v.github, "--repo"));
+        const rules = rulesArgs();
+        const s = signer();
+        if (rules.slashTo === s.publicKey) throw new ValidationError("--slash-to must not be your own maintainer address: a slashed deposit may not pay the maintainer.");
+        const r = await client().updateRepo(s, { repo, ...rules, active: !v.inactive }, review);
+        out([`${r.dryRun ? "would update" : "updated"} ${repo}`, `slash to:    ${rules.slashTo}`, ...txLines(r)], { repo, ...rules, active: !v.inactive, ...r });
         return EXIT.OK;
       }
       case "status": {
-        const repo = repoArg(positionals[1] ?? v.repo);
-        const maintainer = maintainerArg(true)!;
-        const r = await client().getRepo(repo, maintainer);
+        noExtra(2);
+        const t = await target(positionals[1]);
+        const c = client();
+        const [r, record] = await Promise.all([c.getRepo(t.repo, t.maintainer), c.getRecord(t.repo, t.maintainer)]);
+        const problem = t.file && t.file.token !== r.token ? "token" : t.file?.slashTo !== undefined && t.file.slashTo !== r.slashTo ? "slashTo" : undefined;
         out(
-          [`repo:        ${repo}`, `maintainer:  ${r.maintainer}`, `token:       ${r.token}`, `min amount:  ${formatAmount(r.minAmount)} (${r.minAmount} units)`, `window:      ${r.timeoutSecs} seconds`, `active:      ${r.active}`],
-          { command, repo, config: serializeRepo(r) },
+          [
+            `repo:        ${t.repo}`,
+            `minimum:     ${describeAmount(r.minAmount, r.token, c.passphrase)}`,
+            `window:      ${r.timeoutSecs} seconds`,
+            `maintainer:  ${r.maintainer}`,
+            `slash to:    ${r.slashTo}`,
+            `token:       ${r.token}`,
+            `active:      ${r.active}`,
+            `record:      ${record.posted} posted, ${record.accepted} accepted, ${record.slashed} slashed, ${record.timedOut} timed out`,
+            ...(problem ? [`problem:     "${problem}" in the repo's file differs from the contract; posting is refused`] : []),
+          ],
+          { repo: t.repo, config: serializeRepo(r, c.passphrase), record, ...(problem ? { problem: `${problem} mismatch` } : {}) },
         );
         return EXIT.OK;
       }
       case "post": {
         noExtra();
-        const repo = repoArg(v.repo);
-        const maintainer = maintainerArg(true)!;
         const login = validateLogin(need(v.login, "--login"));
         const amount = v.amount !== undefined ? parseAmount(v.amount) : undefined;
         const nonce = v.nonce !== undefined ? validateNonce(v.nonce) : undefined;
         const maxLockupSecs = v["max-lockup"] !== undefined ? parseDuration(v["max-lockup"]) : undefined;
-        const capEnv = ctx.env.BOND_MAX_AMOUNT;
-        const cap = capEnv !== undefined && capEnv.trim() !== "" ? resolveCap(capEnv, 0n) : undefined;
+        const cap = resolveCap(ctx.env.BOND_MAX_AMOUNT);
         const s = signer();
-        const r = await client().postBond(s, {
-          repo, maintainer, githubLogin: login, amount, nonce, cap, dryRun, maxLockupSecs, expectedToken: file()?.token,
-          onPrepared: (p) => {
-            if (json) return;
-            ctx.stderr(
+        const t = await target();
+        const c = client();
+        const r = await c.postBond(s, {
+          repo: t.repo, maintainer: t.maintainer, githubLogin: login, amount, nonce, cap, dryRun, maxLockupSecs, expectedToken: t.file?.token, expectedSlashTo: t.file?.slashTo,
+          onPrepared: async (p) => {
+            // Always on stderr, also with --json: if the process is killed after this, the nonce is not lost.
+            warn(
               [
-                `repo:        ${repo}`,
+                `contract:    ${p.contract}`,
+                `repo:        ${p.repo}`,
+                `deposit:     ${describeAmount(p.amount, p.token, c.passphrase)}`,
+                `max fee:     ${fee(p.maxFeeStroops)}`,
+                `locked for:  up to ${p.windowSecs} seconds (you accept at most ${p.maxTimeoutSecs})`,
                 `maintainer:  ${p.maintainer}`,
-                `token:       ${p.token}`,
-                `payer:       ${s.publicKey} (signs and pays)`,
-                `amount:      ${formatAmount(p.amount)}`,
-                `lock-up:     window ${p.windowSecs}s, you accept at most ${p.maxTimeoutSecs}s`,
-                dryRun ? "simulating only" : `submitting; keep this line in case confirmation is slow: ${p.marker}`,
-              ].join("\n") + "\n",
+                `if slashed:  goes to ${p.slashTo}`,
+                `payer:       ${p.payer}`,
+                ...(dryRun ? [] : [`nonce:       ${p.nonce} (keep it: it finds or retries this bond)`]),
+              ].join("\n"),
             );
+            if (!dryRun && !v.yes && !json && ctx.confirm && !(await ctx.confirm("Sign and lock this deposit? [y/N] "))) throw new BondError("Cancelled", "Cancelled; nothing was signed.");
           },
         });
         out(
-          [
-            ...(r.dryRun ? ["dry run: this is the bond that WOULD be posted"] : [`bond posted by ${s.publicKey}`]),
-            `amount:  ${formatAmount(r.amount)} (test token ${r.token})`,
-            `bond id: ${r.bondId}`,
-            ...txLines(r),
-            "",
-            ...(r.dryRun ? ["Nothing was posted, so this nonce is not backed by a bond: " + r.marker] : ["Paste this line into your issue or pull request:", r.marker]),
-          ],
-          { command, repo, maintainer, token: r.token, login, payer: s.publicKey, amount: r.amount.toString(), maxTimeoutSecs: r.maxTimeoutSecs.toString(), nonce: r.nonce, bondId: r.bondId, marker: r.marker, dryRun: r.dryRun, hash: r.hash, explorerUrl: r.explorerUrl, ledger: r.ledger },
+          r.dryRun && !r.alreadyPosted
+            ? ["dry run: every check passed, nothing was signed or sent", `would lock:  ${describeAmount(r.amount, r.token, c.passphrase)}`]
+            : [
+                r.alreadyPosted ? `this bond was already posted (status ${r.status}); nothing more was locked` : `bond posted: ${describeAmount(r.amount, r.token, c.passphrase)}`,
+                `bond id:     ${r.bondId}`,
+                ...txLines({ ...r, dryRun: false }),
+                "",
+                "Paste this line into the description of your issue or pull request:",
+                r.marker,
+              ],
+          { ...r },
         );
         return EXIT.OK;
       }
       case "check": {
         noExtra();
-        const repo = repoArg(v.repo);
         const login = validateLogin(need(v.login, "--login"));
         const nonce = validateNonce(need(v.nonce, "--nonce"));
-        const c = await client().checkBond(repo, login, nonce, maintainerArg(false));
-        const human = [`bond id: ${c.bondId}`, `label:   ${c.label}`];
-        if (c.bond) human.push(`status:  ${c.bond.status}`, `amount:  ${formatAmount(c.bond.amount)}`, `deadline: ${new Date(Number(c.bond.deadline) * 1000).toISOString()}`);
-        for (const p of c.problems) human.push(`problem: ${p}`);
-        human.push("note: reuse of a nonce by an earlier issue/PR is checked by the GitHub Action, not here.");
-        out(human, { command, bondId: c.bondId, found: c.found, valid: c.valid, label: c.label, problems: c.problems, ...(c.bond ? { bond: serializeBond(c.bond) } : {}) });
-        const ok = c.valid && (c.bond?.status === "Open" || c.bond?.status === "Accepted");
-        return ok ? EXIT.OK : EXIT.NEGATIVE;
+        const t = await target();
+        const c = client();
+        const r = await c.checkBond(t.repo, login, nonce, t.maintainer);
+        const human = [`bond id:  ${r.bondId}`, `label:    ${r.label}`];
+        if (r.bond) human.push(`status:   ${r.bond.status}`, `amount:   ${describeAmount(r.bond.amount, r.bond.token, c.passphrase)}`, `deadline: ${new Date(Number(r.bond.deadline) * 1000).toISOString()}`, `slash to: ${r.bond.slashTo}`);
+        for (const p of r.problems) human.push(`problem:  ${p}`);
+        human.push("note: only the GitHub Action can tell whether an earlier issue already used this nonce.");
+        out(human, { bondId: r.bondId, found: r.found, valid: r.valid, label: r.label, problems: r.problems, ...(r.bond ? { bond: serializeBond(r.bond, c.passphrase) } : {}) });
+        return r.valid && (r.bond?.status === "Open" || r.bond?.status === "Accepted") ? EXIT.OK : EXIT.NEGATIVE;
       }
       case "accept":
       case "slash":
       case "claim-timeout": {
-        const id = validateBondId(oneArg("bond-id"));
+        const id = bondIdArg();
         const c = client();
         const s = signer();
-        const r = command === "accept" ? await c.accept(s, id, dryRun) : command === "slash" ? await c.slash(s, id, dryRun) : await c.claimTimeout(s, id, dryRun);
-        const verb = { accept: "accepted (deposit refunded to payer)", slash: "slashed (deposit sent to maintainer)", "claim-timeout": "timeout claimed (deposit refunded to payer)" }[command];
-        out([`bond ${id} ${r.dryRun ? "would be " : ""}${verb}`, ...txLines(r)], { command, bondId: id, ...r });
+        const r = command === "accept" ? await c.accept(s, id, review) : command === "slash" ? await c.slash(s, id, review) : await c.claimTimeout(s, id, review);
+        const what = { accept: "accepted: deposit refunded to the payer", slash: "slashed: deposit sent to the repo's slash-to address", "claim-timeout": "timed out: deposit refunded to the payer" }[command];
+        out([`bond ${id}`, `${r.dryRun ? "would be " : ""}${what}`, ...txLines(r)], { bondId: id, ...r });
         return EXIT.OK;
       }
       case "bump": {
         noExtra();
-        if ((v.repo === undefined) === (v.bond === undefined)) throw new ValidationError("bump needs exactly one of --repo or --bond.");
-        const c = client();
+        if (v.bond !== undefined && (v.repo ?? v.github ?? v.config) !== undefined) throw new ValidationError("bump takes a repository or --bond, not both.");
         const s = signer();
-        const r = v.repo !== undefined ? await c.bumpRepo(s, canonicalRepo(v.repo), maintainerArg(true)!, dryRun) : await c.bumpBond(s, validateBondId(v.bond!), dryRun);
-        out([`storage lifetime extended`, ...txLines(r)], { command, ...r });
+        let r: TxResult;
+        if (v.bond !== undefined) r = await client().bumpBond(s, validateBondId(v.bond), review);
+        else {
+          const t = await target();
+          r = await client().bumpRepo(s, t.repo, t.maintainer, review);
+        }
+        out([`storage lifetime ${r.dryRun ? "would be " : ""}extended`, ...txLines(r)], { ...r });
         return EXIT.OK;
       }
       default:
-        return fail(new ValidationError(`Unknown command "${command}".`), true);
+        throw new ValidationError(`Unknown command "${command}".`);
     }
   } catch (e) {
-    const be = toBondError(e);
-    return fail(be, be instanceof ValidationError);
+    return fail(e);
   }
 }
-

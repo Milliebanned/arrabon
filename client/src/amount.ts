@@ -1,5 +1,5 @@
-import { DEFAULT_CAP_MULTIPLIER, TOKEN_DECIMALS } from "./constants.js";
-import { AmountCapError, ValidationError } from "./errors.js";
+import { MAX_I128, TOKEN_DECIMALS } from "./constants.js";
+import { AmountCapError, ConfigError, ValidationError } from "./errors.js";
 
 const SCALE = 10n ** BigInt(TOKEN_DECIMALS);
 
@@ -12,6 +12,7 @@ export function parseAmount(text: string | number): bigint {
   const frac = BigInt((m[2] ?? "").padEnd(TOKEN_DECIMALS, "0") || "0");
   const v = whole * SCALE + frac;
   if (v <= 0n) throw new ValidationError("Amount must be greater than zero.");
+  if (v > MAX_I128) throw new ValidationError("Amount is larger than the contract can hold.");
   return v;
 }
 
@@ -24,16 +25,14 @@ export function formatAmount(units: bigint): string {
   return `${neg ? "-" : ""}${whole}.${frac}`;
 }
 
-/** Spending cap: BOND_MAX_AMOUNT (decimal tokens) if set, else 3 x the repo minimum. */
-export function resolveCap(maxAmountEnv: string | undefined, minAmount: bigint): bigint {
-  if (maxAmountEnv !== undefined && maxAmountEnv.trim() !== "") {
-    try {
-      return parseAmount(maxAmountEnv);
-    } catch {
-      throw new ValidationError(`BOND_MAX_AMOUNT "${maxAmountEnv}" is not a valid amount; refusing to spend without a valid cap.`);
-    }
+/** Per-bond spending cap from BOND_MAX_AMOUNT (decimal tokens), or undefined when it is not set. Never derived from the repo's own rules. */
+export function resolveCap(maxAmountEnv: string | undefined): bigint | undefined {
+  if (maxAmountEnv === undefined || maxAmountEnv.trim() === "") return undefined;
+  try {
+    return parseAmount(maxAmountEnv);
+  } catch {
+    throw new ConfigError(`BOND_MAX_AMOUNT "${maxAmountEnv}" is not a valid amount; refusing to spend without a valid cap.`);
   }
-  return minAmount * DEFAULT_CAP_MULTIPLIER;
 }
 
 /** Throw AmountCapError if amount exceeds cap. */

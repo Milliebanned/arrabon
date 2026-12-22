@@ -2,18 +2,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   AmountCapError, CONTRACT_ERRORS, ContractError, RpcError, ValidationError, enforceCap, extractContractCode, formatAmount,
-  parseAmount, parseDuration, resolveCap, toBondError, txExplorerUrl, contractExplorerUrl,
+  parseAmount, parseDuration, resolveCap, toBondError, txExplorerUrl, contractExplorerUrl, TESTNET, describeAmount, nativeTokenId,
 } from "../src/index.js";
 
-test("all contract error codes 1-13 map to named, readable messages", () => {
-  const names = ["RepoAlreadyRegistered", "RepoNotFound", "BondAlreadyExists", "BondNotFound", "BondNotOpen", "AmountTooLow", "DecisionWindowClosed", "DecisionWindowStillOpen", "InvalidConfig", "RepoInactive", "TokenMismatch", "LockupTooLong", "UnsupportedToken"];
-  for (let code = 1; code <= 13; code++) {
+test("all contract error codes 1-15 map to named, readable messages", () => {
+  const names = ["RepoAlreadyRegistered", "RepoNotFound", "BondAlreadyExists", "BondNotFound", "BondNotOpen", "AmountTooLow", "DecisionWindowClosed", "DecisionWindowStillOpen", "InvalidConfig", "RepoInactive", "TokenMismatch", "LockupTooLong", "UnsupportedToken", "SlashToMismatch", "RecipientCannotReceive"];
+  for (let code = 1; code <= 15; code++) {
     const e = new ContractError(code);
     assert.equal(e.name, names[code - 1]);
     assert.equal(e.code, code);
     assert.ok(e.message.length > 20);
   }
-  assert.equal(Object.keys(CONTRACT_ERRORS).length, 13);
+  assert.equal(Object.keys(CONTRACT_ERRORS).length, 15);
 });
 
 test("unknown codes are reported, not hidden", () => {
@@ -47,14 +47,28 @@ test("amount parsing and formatting", () => {
   }
 });
 
-test("spending cap defaults to 3x the minimum and honours BOND_MAX_AMOUNT", () => {
-  const min = parseAmount("10");
-  assert.equal(resolveCap(undefined, min), parseAmount("30"));
-  assert.equal(resolveCap("", min), parseAmount("30"));
-  assert.equal(resolveCap("12.5", min), parseAmount("12.5"));
-  assert.throws(() => resolveCap("lots", min), /refusing to spend/);
+test("the spending cap comes only from the operator, never from the repo's minimum", () => {
+  assert.equal(resolveCap(undefined), undefined);
+  assert.equal(resolveCap(" "), undefined);
+  assert.equal(resolveCap("12.5"), parseAmount("12.5"));
+  assert.throws(() => resolveCap("lots"), /refusing to spend/);
   enforceCap(parseAmount("30"), parseAmount("30"));
   assert.throws(() => enforceCap(parseAmount("30.0000001"), parseAmount("30")), AmountCapError);
+});
+
+test("amounts beyond the contract's i128 are rejected", () => {
+  assert.equal(parseAmount("17014118346046923173168730371588.4105727"), 2n ** 127n - 1n);
+  assert.throws(() => parseAmount("17014118346046923173168730371588.4105728"), /larger than the contract/);
+});
+
+test("the InvalidConfig text states the contract's real limits", () => {
+  assert.match(new ContractError(9).message, /3-128 characters.*30 days/);
+});
+
+test("XLM is named only for the real native token contract", () => {
+  assert.equal(nativeTokenId(TESTNET.passphrase), "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC");
+  assert.equal(describeAmount(100_000_000n, nativeTokenId(TESTNET.passphrase), TESTNET.passphrase), "10.0000000 XLM");
+  assert.equal(describeAmount(1n, "CXYZ", TESTNET.passphrase), "0.0000001 of token CXYZ");
 });
 
 test("durations", () => {

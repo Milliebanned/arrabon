@@ -1,16 +1,13 @@
-export * from "./constants.js";
-export * from "./errors.js";
-export * from "./explorer.js";
-export * from "./id.js";
-export * from "./marker.js";
-export * from "./amount.js";
-export * from "./config.js";
-export * from "./keys.js";
-export * from "./repofile.js";
-export * from "./types.js";
-export type { Transport, WriteOutcome } from "./transport.js";
-export { StellarTransport } from "./chain.js";
-export { BondClient, decodeBond, decodeRepoConfig } from "./client.js";
-export type { PostBondOptions, PostBondResult, BondCheck } from "./client.js";
-export { createStellarClient } from "./factory.js";
-export * from "./serialize.js";
+/** Node entry point: the browser-safe library plus key files, config files and environment settings. */
+import { createBondClient, type CreateClientOptions } from "./factory.js";
+import type { BondClient } from "./client.js";
+import type { Env } from "./config.js";
+
+export * from "./browser.js";
+export * from "./node/keys.js";
+export * from "./node/config-file.js";
+
+/** Like createBondClient, but fills gaps from BOND_CONTRACT, BOND_RPC_URL, BOND_NETWORK and BOND_MAX_FEE. */
+export function createStellarClient(options: CreateClientOptions = {}, env: Env = process.env): BondClient {
+  return createBondClient(options, env);
+}

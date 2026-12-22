@@ -1,12 +1,14 @@
 import { Address, nativeToScVal, xdr } from "@stellar/stellar-sdk";
-import { enforceCap, formatAmount, resolveCap } from "./amount.js";
-import { ContractError, ValidationError, BondError } from "./errors.js";
+import { enforceCap, formatAmount } from "./amount.js";
+import type { ExpectedTransfer } from "./auth-check.js";
+import { BondError, ContractError, FundsError, NotAllowedError, TokenError, TransactionError, ValidationError, toBondError, type Recovery } from "./errors.js";
 import { txExplorerUrl } from "./explorer.js";
-import { bondIdToBytes, canonicalRepo, deriveBondId, newNonce, validateBondId, validateLogin, validateNonce, validateRepo } from "./id.js";
-import type { Signer } from "./keys.js";
+import { bondIdToBytes, canonicalRepo, deriveBondId, newNonce, validateBondId, validateLogin, validateNonce } from "./id.js";
 import { formatMarker } from "./marker.js";
-import type { Transport } from "./transport.js";
-import { STATUS_LABELS, type Bond, type BondStatus, type RepoConfig, type TxResult } from "./types.js";
+import type { Signer } from "./signer.js";
+import { describeAmount, nativeTokenId } from "./tokens.js";
+import type { NativeAccount, Review, Transport } from "./transport.js";
+import { STATUS_LABELS, type Bond, type BondStatus, type RepoConfig, type RepoRecord, type TxResult } from "./types.js";
 
 const str = (v: string) => nativeToScVal(v, { type: "string" });
 const addr = (v: string) => new Address(v).toScVal();
@@ -31,15 +33,22 @@ function decodeStatus(v: unknown): BondStatus {
   throw new BondError("DecodeError", `Unknown bond status ${JSON.stringify(name)}.`);
 }
 
+/** Picks the fields it knows, so a newer contract may add fields without breaking this client. */
 export function decodeRepoConfig(raw: unknown): RepoConfig {
   const o = asRecord(raw, "repo");
   return {
     maintainer: String(field(o, "maintainer")),
     token: String(field(o, "token")),
+    slashTo: String(field(o, "slash_to")),
     minAmount: BigInt(field<bigint>(o, "min_amount")),
     timeoutSecs: BigInt(field<bigint>(o, "timeout_secs")),
     active: Boolean(field(o, "active")),
   };
+}
+
+export function decodeRepoRecord(raw: unknown): RepoRecord {
+  const o = asRecord(raw, "record");
+  return { posted: Number(field(o, "posted")), accepted: Number(field(o, "accepted")), slashed: Number(field(o, "slashed")), timedOut: Number(field(o, "timed_out")) };
 }
 
 export function decodeBond(raw: unknown): Bond {
@@ -49,6 +58,7 @@ export function decodeBond(raw: unknown): Bond {
     payer: String(field(o, "payer")),
     maintainer: String(field(o, "maintainer")),
     token: String(field(o, "token")),
+    slashTo: String(field(o, "slash_to")),
     amount: BigInt(field<bigint>(o, "amount")),
     createdAt: BigInt(field<bigint>(o, "created_at")),
     deadline: BigInt(field<bigint>(o, "deadline")),
@@ -56,24 +66,53 @@ export function decodeBond(raw: unknown): Bond {
   };
 }
 
+export interface WriteCallOptions {
+  /** Simulate and check everything, sign nothing. */
+  dryRun?: boolean | undefined;
+  /** Runs right before signing. Throwing (or rejecting) cancels. */
+  onReview?: ((r: Review) => void | Promise<void>) | undefined;
+}
+
+export interface PreparedBond extends Review {
+  repo: string;
+  githubLogin: string;
+  nonce: string;
+  marker: string;
+  bondId: string;
+  payer: string;
+  maintainer: string;
+  token: string;
+  /** Who receives the deposit if the maintainer slashes it. */
+  slashTo: string;
+  amount: bigint;
+  windowSecs: bigint;
+  maxTimeoutSecs: bigint;
+}
+
 export interface PostBondOptions {
   repo: string;
-  /** The maintainer address the repo's rules are registered under. */
+  /** The maintainer address the repo's rules are registered under. Take it from loadRepoPolicy, not from issue text. */
   maintainer: string;
-  /** If set, refuse unless the repo's on-chain token equals this (e.g. from .github/submission-bond.json). */
+  /** If set, refuse unless the repo's on-chain token equals this. */
   expectedToken?: string | undefined;
+  /** If set, refuse unless the repo's on-chain slash recipient equals this. */
+  expectedSlashTo?: string | undefined;
   /** Longest lock-up (seconds) the payer accepts. Defaults to the window just read from the contract. */
   maxLockupSecs?: bigint | undefined;
   githubLogin: string;
   /** Smallest units. Defaults to the repo's min_amount. */
   amount?: bigint | undefined;
-  /** Generated when omitted. */
+  /**
+   * Generated when omitted. Passing the nonce of an earlier attempt makes a retry safe: if this account already paid
+   * for that bond, it is returned with `alreadyPosted: true` and nothing is signed. If somebody else took the id,
+   * a fresh nonce is used instead, so always read the nonce from the result.
+   */
   nonce?: string | undefined;
   /** Spending cap in smallest units. When set, amounts above it are refused. */
   cap?: bigint | undefined;
   dryRun?: boolean | undefined;
-  /** Called with the nonce BEFORE anything is submitted, so it can be saved even if confirmation is slow. */
-  onPrepared?: ((p: { nonce: string; bondId: string; marker: string; amount: bigint; maintainer: string; token: string; maxTimeoutSecs: bigint; windowSecs: bigint }) => void) | undefined;
+  /** Runs after every check and right before signing, with everything needed to recover later. Throwing (or rejecting) cancels. */
+  onPrepared?: ((p: PreparedBond) => void | Promise<void>) | undefined;
 }
 
 export interface PostBondResult extends TxResult {
@@ -86,10 +125,16 @@ export interface PostBondResult extends TxResult {
   amount: bigint;
   maintainer: string;
   token: string;
+  slashTo: string;
   payer: string;
-  maxTimeoutSecs: bigint;
-  windowSecs: bigint;
+  /** True when this nonce's bond was already ours, so nothing (more) was locked. */
+  alreadyPosted: boolean;
+  /** On-chain status of an already posted bond. */
+  status?: BondStatus;
 }
+
+/** Fresh nonces to try when somebody else already holds the bond id. */
+const MAX_NONCE_ATTEMPTS = 3;
 
 export interface BondCheck {
   bondId: string;
@@ -105,11 +150,29 @@ export interface BondCheck {
 export class BondClient {
   constructor(private readonly transport: Transport) {}
 
+  /** The bond contract this client trusts. */
+  get contractId(): string {
+    return this.transport.contractId;
+  }
+  get passphrase(): string {
+    return this.transport.passphrase;
+  }
+
   // ---- reads ----------------------------------------------------------------
 
   /** Rules are keyed by (repo, maintainer). The repo is lowercased before the call. */
   async getRepo(repo: string, maintainer: string): Promise<RepoConfig> {
     return decodeRepoConfig(await this.transport.read("get_repo", [str(canonicalRepo(repo)), addr(maintainer)]));
+  }
+
+  /** The maintainer's track record for this repo; all zero if no bond was ever posted. */
+  async getRecord(repo: string, maintainer: string): Promise<RepoRecord> {
+    return decodeRepoRecord(await this.transport.read("get_record", [str(canonicalRepo(repo)), addr(maintainer)]));
+  }
+
+  /** XLM balance and reserve of an account, or null if it does not exist. */
+  nativeAccount(address: string): Promise<NativeAccount | null> {
+    return this.transport.nativeAccount(address);
   }
 
   async getBond(bondId: string): Promise<Bond> {
@@ -155,99 +218,190 @@ export class BondClient {
 
   // ---- writes ---------------------------------------------------------------
 
-  async registerRepo(
-    signer: Signer,
-    p: { repo: string; token: string; minAmount: bigint; timeoutSecs: bigint },
-    dryRun = false,
-  ): Promise<TxResult> {
-    const repo = canonicalRepo(p.repo);
-    return this.#write("register_repo", [str(repo), addr(signer.publicKey), addr(p.token), i128(p.minAmount), u64(p.timeoutSecs)], signer, dryRun);
+  async registerRepo(signer: Signer, p: { repo: string; token: string; slashTo: string; minAmount: bigint; timeoutSecs: bigint }, opts: WriteCallOptions = {}): Promise<TxResult> {
+    return this.#write("register_repo", [str(canonicalRepo(p.repo)), addr(signer.publicKey), addr(p.token), addr(p.slashTo), i128(p.minAmount), u64(p.timeoutSecs)], signer, opts);
   }
 
-  async updateRepo(
-    signer: Signer,
-    p: { repo: string; minAmount: bigint; timeoutSecs: bigint; active: boolean },
-    dryRun = false,
-  ): Promise<TxResult> {
-    const repo = canonicalRepo(p.repo);
-    return this.#write("update_repo", [str(repo), addr(signer.publicKey), i128(p.minAmount), u64(p.timeoutSecs), bool(p.active)], signer, dryRun);
+  async updateRepo(signer: Signer, p: { repo: string; slashTo: string; minAmount: bigint; timeoutSecs: bigint; active: boolean }, opts: WriteCallOptions = {}): Promise<TxResult> {
+    return this.#write("update_repo", [str(canonicalRepo(p.repo)), addr(signer.publicKey), addr(p.slashTo), i128(p.minAmount), u64(p.timeoutSecs), bool(p.active)], signer, opts);
   }
 
   /**
-   * Lock a deposit. Reads the repo rules for (repo, maintainer) first, then signs post_bond naming the token and
-   * the longest lock-up (`max_timeout_secs`) that were just read, so the payer's signature pins what they saw.
-   * Refuses locally when the amount is below the minimum or over the cap, the repo is inactive, the on-chain token
-   * differs from `expectedToken`, or the repo's window exceeds `maxLockupSecs`. The payer is the transaction source account.
+   * Lock a deposit. Reads the rules for (repo, maintainer), then signs post_bond naming the token, the slash recipient
+   * and the longest lock-up it just read, so the signature pins what the payer saw.
+   * Any error after a nonce exists carries `recovery`.
    */
   async postBond(signer: Signer, o: PostBondOptions): Promise<PostBondResult> {
     const repo = canonicalRepo(o.repo);
     validateLogin(o.githubLogin);
+    let nonce = o.nonce !== undefined ? validateNonce(o.nonce) : newNonce();
+    let mayExist = o.nonce !== undefined;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.#postWithNonce(signer, o, repo, nonce, mayExist);
+      } catch (e) {
+        // Ids are first come, first served and anyone can take one. Nothing was signed for this id, so just use another.
+        if (!(e instanceof ContractError && e.code === 3) || attempt >= MAX_NONCE_ATTEMPTS) throw e;
+        nonce = newNonce();
+        mayExist = false;
+      }
+    }
+  }
+
+  async #postWithNonce(signer: Signer, o: PostBondOptions, repo: string, nonce: string, mayExist: boolean): Promise<PostBondResult> {
+    const payer = signer.publicKey;
+    const bondId = deriveBondId(repo, o.githubLogin, nonce);
+    const marker = formatMarker(nonce);
+    const base = { repo, githubLogin: o.githubLogin, nonce, bondId, marker, payer, dryRun: o.dryRun ?? false };
+    const existing = async (): Promise<PostBondResult | undefined> => {
+      const bond = await this.#findBond(bondId);
+      if (!bond) return undefined;
+      if (bond.payer !== payer || bond.repo !== repo || bond.maintainer !== o.maintainer) throw new ContractError(3);
+      return { ...base, contract: this.contractId, maxFeeStroops: 0n, amount: bond.amount, maintainer: bond.maintainer, token: bond.token, slashTo: bond.slashTo, alreadyPosted: true, status: bond.status };
+    };
+
+    if (mayExist) {
+      const found = await existing();
+      if (found) return found;
+    }
+
     const rules = await this.getRepo(repo, o.maintainer);
+    const { token, slashTo, timeoutSecs: windowSecs } = rules;
     if (!rules.active) throw new ContractError(10);
-    if (o.expectedToken !== undefined && o.expectedToken !== rules.token) throw new ContractError(11);
-    const maxLockup = o.maxLockupSecs ?? rules.timeoutSecs;
-    if (rules.timeoutSecs > maxLockup) throw new ContractError(12);
+    if (o.expectedToken !== undefined && o.expectedToken !== token) throw new ContractError(11);
+    if (o.expectedSlashTo !== undefined && o.expectedSlashTo !== slashTo) throw new ContractError(14);
+    const maxTimeoutSecs = o.maxLockupSecs ?? windowSecs;
+    if (windowSecs > maxTimeoutSecs) throw new ContractError(12);
     const amount = o.amount ?? rules.minAmount;
     if (amount <= 0n) throw new ValidationError("Amount must be greater than zero.");
     if (amount < rules.minAmount) throw new ContractError(6);
     if (o.cap !== undefined) enforceCap(amount, o.cap);
-    const nonce = o.nonce !== undefined ? validateNonce(o.nonce) : newNonce();
-    const bondId = deriveBondId(repo, o.githubLogin, nonce);
-    const marker = formatMarker(nonce);
-    o.onPrepared?.({ nonce, bondId, marker, amount, maintainer: o.maintainer, token: rules.token, maxTimeoutSecs: maxLockup, windowSecs: rules.timeoutSecs });
-    const tx = await this.#write(
-      "post_bond",
-      [bytes32(bondId), str(repo), addr(o.maintainer), addr(rules.token), addr(signer.publicKey), i128(amount), u64(maxLockup)],
-      signer,
-      o.dryRun ?? false,
-    );
-    return { ...tx, repo, githubLogin: o.githubLogin, nonce, bondId, marker, amount, maintainer: o.maintainer, token: rules.token, payer: signer.publicKey, maxTimeoutSecs: maxLockup, windowSecs: rules.timeoutSecs };
+    await this.#requireFunds(payer, token, amount, 0n);
+
+    let hash: string | undefined;
+    try {
+      const tx = await this.#write(
+        "post_bond",
+        [bytes32(bondId), str(repo), addr(o.maintainer), addr(token), addr(slashTo), addr(payer), i128(amount), u64(maxTimeoutSecs)],
+        signer,
+        {
+          dryRun: base.dryRun,
+          onReview: async (r) => {
+            await this.#requireFunds(payer, token, amount, r.maxFeeStroops);
+            await o.onPrepared?.({ ...base, ...r, maintainer: o.maintainer, token, slashTo, amount, windowSecs, maxTimeoutSecs });
+            hash = r.hash;
+          },
+        },
+        { token, from: payer, to: this.contractId, amount },
+      );
+      return { ...base, ...tx, amount, maintainer: o.maintainer, token, slashTo, alreadyPosted: false };
+    } catch (e) {
+      let err = this.#fundsFromToken(toBondError(e), payer, token, amount);
+      let idTaken = false;
+      const included = err instanceof TransactionError && err.status === "FAILED";
+      if (included || (err instanceof ContractError && err.code === 3)) {
+        // Either our own earlier attempt won the race (then we are done) or somebody else took the id.
+        try {
+          const found = await existing();
+          if (found) return found;
+        } catch (e2) {
+          idTaken = e2 instanceof ContractError && e2.code === 3;
+          if (idTaken && !included) err = e2 as BondError;
+        }
+      }
+      if (!base.dryRun) err.recovery = recoveryFor(err, { nonce, marker, bondId }, hash, idTaken);
+      throw err;
+    }
   }
 
-  async accept(signer: Signer, bondId: string, dryRun = false): Promise<TxResult> {
+  async accept(signer: Signer, bondId: string, opts: WriteCallOptions = {}): Promise<TxResult> {
     await this.#requireMaintainer(signer, bondId);
-    return this.#write("accept", [bytes32(bondId)], signer, dryRun);
+    return this.#write("accept", [bytes32(bondId)], signer, opts);
   }
 
-  async slash(signer: Signer, bondId: string, dryRun = false): Promise<TxResult> {
+  async slash(signer: Signer, bondId: string, opts: WriteCallOptions = {}): Promise<TxResult> {
     await this.#requireMaintainer(signer, bondId);
-    return this.#write("slash", [bytes32(bondId)], signer, dryRun);
+    return this.#write("slash", [bytes32(bondId)], signer, opts);
   }
 
   /** Anyone may call this once the deadline has passed. The signer only pays the fee. */
-  async claimTimeout(signer: Signer, bondId: string, dryRun = false): Promise<TxResult> {
-    validateBondId(bondId);
-    return this.#write("claim_timeout", [bytes32(bondId)], signer, dryRun);
+  async claimTimeout(signer: Signer, bondId: string, opts: WriteCallOptions = {}): Promise<TxResult> {
+    return this.#write("claim_timeout", [bytes32(bondId)], signer, opts);
   }
 
-  async bumpBond(signer: Signer, bondId: string, dryRun = false): Promise<TxResult> {
-    validateBondId(bondId);
-    return this.#write("bump_bond", [bytes32(bondId)], signer, dryRun);
+  async bumpBond(signer: Signer, bondId: string, opts: WriteCallOptions = {}): Promise<TxResult> {
+    return this.#write("bump_bond", [bytes32(bondId)], signer, opts);
   }
 
-  async bumpRepo(signer: Signer, repo: string, maintainer: string, dryRun = false): Promise<TxResult> {
-    return this.#write("bump_repo", [str(canonicalRepo(repo)), addr(maintainer)], signer, dryRun);
+  async bumpRepo(signer: Signer, repo: string, maintainer: string, opts: WriteCallOptions = {}): Promise<TxResult> {
+    return this.#write("bump_repo", [str(canonicalRepo(repo)), addr(maintainer)], signer, opts);
   }
 
   // ---- internals ------------------------------------------------------------
 
+  async #findBond(bondId: string): Promise<Bond | undefined> {
+    try {
+      return await this.getBond(bondId);
+    } catch (e) {
+      if (e instanceof ContractError && e.code === 4) return undefined;
+      throw e;
+    }
+  }
+
   async #requireMaintainer(signer: Signer, bondId: string): Promise<void> {
     const bond = await this.getBond(validateBondId(bondId));
     if (bond.maintainer !== signer.publicKey) {
-      throw new ValidationError(`The signing key ${signer.publicKey} is not this bond's maintainer (${bond.maintainer}); only the maintainer can accept or slash.`);
+      throw new NotAllowedError(`The signing key ${signer.publicKey} is not this bond's maintainer (${bond.maintainer}); only the maintainer can accept or slash.`);
     }
   }
 
-  async #write(method: string, args: xdr.ScVal[], signer: Signer, dryRun: boolean): Promise<TxResult> {
-    const out = await this.transport.write(method, args, signer, { dryRun });
-    const res: TxResult = { dryRun: out.dryRun };
-    if (out.hash !== undefined) {
-      res.hash = out.hash;
-      res.explorerUrl = txExplorerUrl(out.hash);
+  /** Say plainly that the payer cannot cover the deposit, before the contract fails with a bare number. */
+  async #requireFunds(payer: string, token: string, amount: bigint, fee: bigint): Promise<void> {
+    if (token === nativeTokenId(this.passphrase)) {
+      const acc = await this.transport.nativeAccount(payer);
+      if (!acc) throw new FundsError("AccountNotFound", `Account ${payer} does not exist on testnet yet. Fund it with Friendbot ("bondctl setup" does this).`);
+      const spendable = acc.balance > acc.reserve ? acc.balance - acc.reserve : 0n;
+      if (spendable < amount + fee) {
+        throw new FundsError("InsufficientBalance", `Account ${payer} can spend ${formatAmount(spendable)} XLM (after its ${formatAmount(acc.reserve)} XLM reserve), but this needs ${formatAmount(amount)} XLM for the deposit${fee > 0n ? ` and up to ${formatAmount(fee)} XLM for the fee` : " plus the fee"}.`);
+      }
+      return;
     }
-    if (out.ledger !== undefined) res.ledger = out.ledger;
-    if (out.minResourceFee !== undefined) res.minResourceFee = out.minResourceFee;
-    return res;
+    if (fee > 0n) return; // the token balance was already checked before simulation
+    let balance: bigint;
+    try {
+      balance = BigInt((await this.transport.read("balance", [addr(payer)], token)) as bigint);
+    } catch (e) {
+      throw this.#fundsFromToken(toBondError(e), payer, token, amount);
+    }
+    if (balance < amount) throw new FundsError("InsufficientBalance", `Account ${payer} holds ${describeAmount(balance, token, this.passphrase)}, but the deposit is ${formatAmount(amount)}.`);
+  }
+
+  #fundsFromToken(e: BondError, payer: string, token: string, amount: bigint): BondError {
+    if (!(e instanceof TokenError) || e.contractId !== token) return e;
+    if (e.tokenCode === 13) return new FundsError("NoTrustline", `Account ${payer} has no trustline for token ${token}. Add the trustline and get some of the token first.`);
+    if (e.tokenCode === 10) return new FundsError("InsufficientBalance", `Account ${payer} cannot cover a deposit of ${describeAmount(amount, token, this.passphrase)}.`);
+    return e;
+  }
+
+  async #write(method: string, args: xdr.ScVal[], signer: Signer, opts: WriteCallOptions, transfer?: ExpectedTransfer): Promise<TxResult> {
+    const out = await this.transport.write(method, args, signer, { dryRun: opts.dryRun ?? false, onReview: opts.onReview, transfer });
+    return {
+      dryRun: out.dryRun,
+      contract: this.contractId,
+      maxFeeStroops: out.maxFeeStroops,
+      ...(out.hash !== undefined ? { hash: out.hash, explorerUrl: txExplorerUrl(out.hash) } : {}),
+      ...(out.ledger !== undefined ? { ledger: out.ledger } : {}),
+    };
   }
 }
 
+function recoveryFor(err: BondError, ids: { nonce: string; marker: string; bondId: string }, hash: string | undefined, idTaken: boolean): Recovery {
+  const submitted: Recovery["submitted"] = !(err instanceof TransactionError) || err.status === "REJECTED" ? "no" : err.status === "UNKNOWN" ? "maybe" : "failed";
+  const advice =
+    submitted === "maybe"
+      ? "The deposit may be locked. Retry with this same nonce: it returns the bond if it landed and cannot lock a second deposit. Do not retry without the nonce."
+      : idTaken
+        ? "No deposit was locked. Somebody else took this bond id; retry without a nonce to get a fresh one."
+        : "No deposit was locked. Fix the cause, then retry (this nonce can be reused).";
+  return { ...ids, ...(hash !== undefined ? { hash, explorerUrl: txExplorerUrl(hash) } : {}), submitted, advice };
+}

@@ -1,21 +1,51 @@
 import type { xdr } from "@stellar/stellar-sdk";
-import type { Signer } from "./keys.js";
+import type { ExpectedTransfer } from "./auth-check.js";
+import type { Signer } from "./signer.js";
 
 export interface WriteOutcome {
   dryRun: boolean;
+  /** Set once the transaction succeeded. */
   hash?: string;
   ledger?: number;
-  minResourceFee?: string;
+  maxFeeStroops: bigint;
+}
+
+/** What is about to be signed. */
+export interface Review {
+  contract: string;
+  method: string;
+  /** Known before signing, so it can be recorded before anything is sent. */
+  hash: string;
+  maxFeeStroops: bigint;
+  dryRun: boolean;
+}
+
+export interface WriteOptions {
+  dryRun: boolean;
+  /** The only token movement the signer may authorize. */
+  transfer?: ExpectedTransfer | undefined;
+  /** Runs after simulation and all checks, before signing. Throwing (or rejecting) cancels. */
+  onReview?: ((r: Review) => void | Promise<void>) | undefined;
+}
+
+export interface NativeAccount {
+  /** XLM balance in stroops. */
+  balance: bigint;
+  /** Part of the balance the network does not let the account spend. */
+  reserve: bigint;
 }
 
 /**
- * The only boundary between the client and the network. Tests use
- * test/fake-transport.ts (a clearly named test double); shipped code uses
- * StellarTransport in chain.ts.
+ * The only boundary between the client and the network. Unit tests use test/test-double-transport.ts;
+ * shipped code uses StellarTransport in chain.ts.
  */
 export interface Transport {
-  /** Simulate a read-only contract call and return the decoded native value. */
-  read(method: string, args: xdr.ScVal[]): Promise<unknown>;
-  /** Build, simulate, sign and submit (or only simulate when dryRun) a contract call. */
-  write(method: string, args: xdr.ScVal[], signer: Signer, opts: { dryRun: boolean }): Promise<WriteOutcome>;
+  readonly contractId: string;
+  readonly passphrase: string;
+  /** Simulate a read-only call (on the bond contract unless `contract` is given) and return the decoded value. */
+  read(method: string, args: xdr.ScVal[], contract?: string): Promise<unknown>;
+  /** XLM balance of an account, or null when the account does not exist. */
+  nativeAccount(address: string): Promise<NativeAccount | null>;
+  /** Build, simulate, verify, sign, submit and confirm (or stop before signing when dryRun). */
+  write(method: string, args: xdr.ScVal[], signer: Signer, opts: WriteOptions): Promise<WriteOutcome>;
 }

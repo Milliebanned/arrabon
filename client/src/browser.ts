@@ -1,0 +1,20 @@
+/** Browser-safe entry point ("submission-bond-client/browser"): nothing here imports a Node built-in. */
+export * from "./constants.js";
+export * from "./errors.js";
+export * from "./explorer.js";
+export * from "./id.js";
+export * from "./marker.js";
+export * from "./amount.js";
+export * from "./tokens.js";
+export * from "./types.js";
+export * from "./serialize.js";
+export * from "./repofile.js";
+export * from "./github.js";
+export * from "./signer.js";
+export * from "./auth-check.js";
+export { resolveConfig, type ClientConfig, type ConfigInput, type Env } from "./config.js";
+export type { NativeAccount, Review, Transport, WriteOptions, WriteOutcome } from "./transport.js";
+export { StellarTransport, type TransportTiming } from "./chain.js";
+export { BondClient, decodeBond, decodeRepoConfig, decodeRepoRecord } from "./client.js";
+export type { BondCheck, PostBondOptions, PostBondResult, PreparedBond, WriteCallOptions } from "./client.js";
+export { createBondClient, type CreateClientOptions } from "./factory.js";

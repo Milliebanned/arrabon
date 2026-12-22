@@ -41,13 +41,15 @@ test("validation rejects malformed input", () => {
   assert.throws(() => validateRepo("/ab"), /owner\/name/);
   assert.throws(() => validateRepo("ab/"), /owner\/name/);
   assert.equal(canonicalRepo(" Acme/Widgets "), "acme/widgets");
-  assert.throws(() => validateRepo("o/" + "x".repeat(100)), /owner\/name/);
+  assert.equal(validateRepo("o/" + "x".repeat(126)).length, 128);
+  assert.throws(() => validateRepo("o/" + "x".repeat(127)), /owner\/name/);
   assert.throws(() => validateRepo("owner/na me"), /owner\/name/);
   assert.equal(validateRepo("acme/widgets.js_x-1"), "acme/widgets.js_x-1");
   assert.throws(() => validateLogin("-bad"), /Invalid GitHub login/);
   assert.throws(() => validateLogin("has space"), /Invalid GitHub login/);
   assert.throws(() => validateLogin(""), /Invalid GitHub login/);
   assert.equal(validateLogin("dependabot[bot]"), "dependabot[bot]");
+  assert.equal(validateLogin("mona-cat_octo"), "mona-cat_octo", "Enterprise Managed Users have an underscore");
   assert.throws(() => validateBondId("abc"), /64 hexadecimal/);
   assert.throws(() => deriveBondId("bad", "x", VECTOR.nonce), /owner\/name/);
 });
