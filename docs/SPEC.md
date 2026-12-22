@@ -12,31 +12,48 @@ Every part must follow this file exactly, because they are built separately.
 | Soroban RPC | `https://soroban-testnet.stellar.org` |
 | Horizon | `https://horizon-testnet.stellar.org` |
 | Amounts | integers in the token's smallest unit, 7 decimals (`10000000` = 1.0000000) |
-| Bond token | a Stellar Asset Contract. On testnet this is a **test token issued by this project** unless noted. It is not real USDC, and every README/demo line must say so. |
+| Bond token | any plain Stellar Asset Contract, chosen per repo. The demo repos use native testnet XLM (`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`), which Friendbot gives away free. |
 
-## 2. Contract functions (already written, `contracts/bond/src/lib.rs`)
+## 2. Contract functions (`contracts/bond/src/lib.rs`)
 
 | Function | Auth | Result |
 |---|---|---|
-| `register_repo(repo: String, maintainer: Address, token: Address, min_amount: i128, timeout_secs: u64)` | maintainer | stores rules under the key (repo, maintainer) |
-| `update_repo(repo, maintainer, min_amount, timeout_secs, active: bool)` | maintainer | changes rules for future bonds (token cannot change) |
-| `post_bond(bond_id: BytesN<32>, repo: String, maintainer: Address, token: Address, payer: Address, amount: i128, max_timeout_secs: u64)` | payer | locks funds; the payer's signature pins repo, maintainer, token and the longest lock-up they accept |
-| `accept(bond_id)` | bond's maintainer, before deadline | refund payer |
-| `slash(bond_id)` | bond's maintainer, before deadline | funds go to maintainer |
-| `claim_timeout(bond_id)` | nobody (anyone may call), at/after deadline | refund payer |
-| `get_repo(repo, maintainer) -> RepoConfig` | none | `{maintainer, token, min_amount, timeout_secs, active}` |
-| `get_bond(bond_id) -> Bond` | none | `{repo, payer, maintainer, token, amount, created_at, deadline, status}` |
-| `bump_bond(bond_id)`, `bump_repo(repo, maintainer)` | none | extends storage lifetime: a bond to its deadline plus 2 days (nothing if it already lasts that long); repo rules to about 8 days |
+| `register_repo(repo: String, maintainer: Address, token: Address, slash_to: Address, min_amount: i128, timeout_secs: u64)` | maintainer | stores rules under the key (repo, maintainer) |
+| `update_repo(repo, maintainer, slash_to, min_amount, timeout_secs, active: bool)` | maintainer | changes rules for future bonds (the token cannot change) |
+| `post_bond(bond_id: BytesN<32>, repo: String, maintainer: Address, token: Address, slash_to: Address, payer: Address, amount: i128, max_timeout_secs: u64)` | payer | locks funds; the payer's signature pins repo, maintainer, token, slash recipient and the longest lock-up they accept |
+| `accept(bond_id)` | bond's maintainer, before the deadline | refund payer |
+| `slash(bond_id)` | bond's maintainer, before the deadline | funds go to `slash_to`; the maintainer receives nothing |
+| `claim_timeout(bond_id)` | nobody (anyone may call), at/after the deadline | refund payer |
+| `get_repo(repo, maintainer) -> RepoConfig` | none | `{maintainer, token, slash_to, min_amount, timeout_secs, active}` |
+| `get_record(repo, maintainer) -> Record` | none | `{posted, accepted, slashed, timed_out}` as `u32`; all zero if nothing was posted |
+| `get_bond(bond_id) -> Bond` | none | `{repo, payer, maintainer, token, slash_to, amount, created_at, deadline, status}` |
+| `bump_bond(bond_id)`, `bump_repo(repo, maintainer)` | none | extends storage lifetime: a bond to its deadline plus 2 days; repo rules to about 30 days (posting a bond does this too) |
 
 `status` is one of `Open`, `Accepted`, `Slashed`, `TimedOut`.
+Limits: decision window 60 seconds to 30 days; repo name 3 to 128 characters; `slash_to` must differ from the maintainer and from the contract, and must be able to hold the token.
 
-Contract error codes: 1 RepoAlreadyRegistered, 2 RepoNotFound, 3 BondAlreadyExists, 4 BondNotFound,
-5 BondNotOpen, 6 AmountTooLow, 7 DecisionWindowClosed, 8 DecisionWindowStillOpen, 9 InvalidConfig, 10 RepoInactive,
-11 TokenMismatch (the payer named a token other than the repo's), 12 LockupTooLong (the repo's window exceeds the payer's `max_timeout_secs`),
-13 UnsupportedToken (the contract did not end up holding exactly `amount`, e.g. a fee-taking token).
+| Code | Error | Meaning |
+|---|---|---|
+| 1 | RepoAlreadyRegistered | this maintainer already registered this repo |
+| 2 | RepoNotFound | no rules under (repo, maintainer) |
+| 3 | BondAlreadyExists | the bond id is taken |
+| 4 | BondNotFound | no such bond |
+| 5 | BondNotOpen | already accepted, slashed or timed out |
+| 6 | AmountTooLow | below the repo's minimum |
+| 7 | DecisionWindowClosed | too late to accept or slash |
+| 8 | DecisionWindowStillOpen | too early to claim the timeout refund |
+| 9 | InvalidConfig | bad name, amount, window or slash recipient |
+| 10 | RepoInactive | the maintainer paused new bonds |
+| 11 | TokenMismatch | the payer named a token other than the repo's |
+| 12 | LockupTooLong | the repo's window exceeds the payer's `max_timeout_secs` |
+| 13 | UnsupportedToken | the contract did not receive exactly `amount` |
+| 14 | SlashToMismatch | the payer named a slash recipient other than the repo's |
+| 15 | RecipientCannotReceive | `slash_to` cannot hold the token (no trustline), or `token` is not a token contract |
 
-Events (topic 0 is the name): `repo_registered`, `repo_updated`, `bond_posted`, `bond_accepted`, `bond_slashed`, `bond_timed_out`;
-topic 1 is the repo (for `repo_registered`) or the bond id (for the others).
+Token contracts have their own error numbers, which overlap with these. Decode a code only when it comes from the bond contract.
+
+Events: topic 0 is the name (`repo_registered`, `repo_updated`, `bond_posted`, `bond_accepted`, `bond_slashed`, `bond_timed_out`),
+topic 1 is the maintainer, topic 2 is the repo (for `repo_*`) or the bond id (for `bond_*`).
 
 ## 3. Bond id (the one thing every part must compute identically)
 
@@ -45,7 +62,7 @@ nonce    = 32 lowercase hex chars (16 random bytes), chosen by the submitter, on
 bond_id  = SHA-256( utf8("submission-bond/v1|" + lower(repo) + "|" + lower(github_login) + "|" + nonce) )
 ```
 
-`repo` is `owner/name` and the contract only accepts it in ONE canonical spelling: lowercase ASCII letters, digits and `- _ .`, exactly one `/` (not first or last), 3-100 chars. Clients and the Action must lowercase the repo before every contract call. `bond_id` is 32 bytes, written as 64 lowercase hex chars when shown to humans.
+`repo` is `owner/name` and the contract only accepts it in ONE canonical spelling: lowercase ASCII letters, digits and `- _ .`, exactly one `/` (not first or last), 3-128 chars. Clients and the Action must lowercase the repo before every contract call. `bond_id` is 32 bytes, written as 64 lowercase hex chars when shown to humans.
 Because the GitHub login is inside the hash, one person's bond cannot be used for another person's submission.
 
 Test vector (all parts must reproduce it):
@@ -56,7 +73,7 @@ login  = "Octocat"
 nonce  = "00112233445566778899aabbccddeeff"
 input  = "submission-bond/v1|acme/widgets|octocat|00112233445566778899aabbccddeeff"
 ```
-Compute the expected hash with SHA-256 and put it in a unit test.
+expected = `d8d98516a94874af5a21a10d750b28ff6bac351c2552fbc992bd1c4bc49b57e0`
 
 ## 4. The marker in an issue or pull request
 

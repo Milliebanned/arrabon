@@ -4,3 +4,4 @@ client/dist/
 *.key
 .env
 .DS_Store
+contracts/bond/test_snapshots/
