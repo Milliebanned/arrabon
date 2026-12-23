@@ -52,13 +52,14 @@ the suite failed for every one.
    maintainer address, it is visible before anyone pays, it cannot change for a posted bond, and every slash is counted
    in public. There is no appeal in this version.
 3. **Bond reuse across submissions.** The bond id includes the author's GitHub login, so it cannot be borrowed. The
-   checker also rejects a nonce that already appears in an earlier issue or PR in the same repo. This check is off-chain.
+   Action records which item a bond belongs to and refuses it on the same author's other items. This check is off-chain.
 4. **Identity.** The GitHub login inside the bond id is a claim the submitter makes. Claiming someone else's login only
    wastes the claimer's own deposit, because the checker compares it with the real PR author.
 5. **Pricing out honest newcomers.** A deposit is a barrier. Trusted people skip it, and anyone may post the bond on a
    newcomer's behalf (the payer and the GitHub login are separate; the refund goes back to the payer). An honest
    submitter still pays network fees, locks the money for the window, and carries the risk of an unfair slash.
-6. **Chain availability.** If the RPC cannot be read, the checker never closes anything.
+6. **Chain availability.** If the chain or GitHub cannot be read, the Action changes nothing, says so in the run, and tries again
+   next time.
 7. **Storage lifetime.** The contract keeps bond and repo entries alive, but not its own instance and code, because every
    caller would pay for that; the deployer extends those with `stellar contract extend`. Since protocol 23 an archived
    entry is restored automatically by the next transaction that touches it, whose sender pays the fee
@@ -75,6 +76,23 @@ the suite failed for every one.
 11. **Tokens sent straight to the contract.** A plain transfer outside `post_bond` belongs to no bond and is stuck.
     There is deliberately no admin function that could move it.
 12. **Dust bonds.** The contract enforces the repo's minimum, not a sensible one. Choosing it is the maintainer's job.
+13. **New commits after review.** A deposit covers the submission, not its contents. A contributor can push something else
+    to the same pull request after it was read. Review the final commits before merging, as always.
+14. **Late checks.** GitHub blocks instant pull request checks by default and runs schedules late, so an unpaid pull request
+    can sit unlabelled for hours in a quiet repository. Nobody loses money by it.
+
+## What protects the person who signs
+
+A repo's file, issue text and the RPC server are all untrusted. The client (CLI, MCP server and web page share the code):
+
+* trusts one contract id of its own, and stops if a repo's file names another;
+* compares the authorization it is asked to sign, byte for byte, with the one it built itself: this call and one transfer of
+  this amount. An extra transfer hidden in a hostile server's answer is refused;
+* pins token, spam address, amount and longest lock-up in the signature, and caps the network fee;
+* saves the nonce before signing, so a retry after a lost connection finds the first deposit instead of paying twice;
+* for agents, keeps per-deposit and total limits in the server's environment, where text the agent reads cannot reach them.
+
+The web page keeps its test keys in the browser's local storage. That is acceptable for free test money only.
 
 ## Not in scope
 

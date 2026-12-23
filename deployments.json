@@ -1,168 +1,164 @@
 {
   "network": "testnet",
   "passphrase": "Test SDF Network ; September 2015",
-  "contract": "CCLE24GV4Z5INZZJKHCB5LDXOQBDU7SW5PX33QQU65UERHKJD23OIOOE",
-  "wasmHash": "5ff36b64c1f8e6c2e2ae834d7af01a666bdb84a150cf1954de16390892211b79",
-  "testToken": {
-    "code": "BOND",
-    "issuer": "GAWLFEBJTH6QTWZ36GJWFHFAHGMXQDIHJDRGPIFUABLTKIPD4GDM6QME",
-    "contract": "CAWV2WTAVUXHHDIZOVSDHRZWGKVYHBMTKIJRTZKUKVA5FBARVKXYPJPK",
-    "note": "A test asset issued for this project. It is not USDC and has no value."
+  "contract": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
+  "wasmHash": "54cfeb04182c8469710b64c26f2d210dff5a10946848e2f84203f22b6e827ba7",
+  "token": {
+    "name": "native test XLM",
+    "contract": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
   },
   "accounts": {
     "maintainer": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
-    "payer": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
-    "agent": "GANQYKV5GF37BF3ZMTXMVZRPHLN6Y6IIE5DTJSVDPYWXGAFHCBMDKXQD",
-    "deployer": "GDU6ULUKZ3RWRZDVMVWSCJWO2XQKLXMRPMOYOCB7TKS4SHJKFXBHVFTE"
+    "spamAddress": "GBXDFDKNEH7Q3PVUQDTWV7FHJCHBAHF4UYK72JIW7XHHBE6V77X4M3LD",
+    "note": "Both belong to this project. In real use the spam address would be a charity or a community fund."
   },
-  "repos": [
-    {
-      "repo": "milliebanned/submission-bond-sandbox",
-      "maintainer": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
-      "minAmountUnits": "100000000",
-      "timeoutSecs": 259200
-    },
-    {
-      "repo": "milliebanned/submission-bond-fastdemo",
-      "maintainer": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
-      "minAmountUnits": "100000000",
-      "timeoutSecs": 60
-    },
-    {
-      "repo": "milliebanned/submission-bond-registered-by-bondctl",
-      "maintainer": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
-      "minAmountUnits": "60000000",
-      "timeoutSecs": 172800
-    }
-  ],
   "transactions": [
     {
-      "id": "deploy-contract",
-      "hash": "af8ee6b293801bb558e3bc0029db8424e0a5138b9df2d01b101c942fff009560",
-      "what": "Deploy the bond contract"
+      "id": "deploy",
+      "hash": "52da2bf3d3ee1a8b87d27ce734145f4b5a14b8e9166278f62f3cb7a640b3364a",
+      "what": "Deploy the contract",
+      "call": null,
+      "moves": []
     },
     {
       "id": "register-sandbox",
-      "hash": "0ff40017011f269334c019cf1136bdef1d8edef1991df4888f97135a4aa6b841",
-      "what": "register_repo for the sandbox repo (3 day window)"
+      "hash": "07788161f5918da241c7b06a9e81979a066efb8f05cb1ce21d82bba26e250249",
+      "what": "The sandbox's rules: 5 XLM, 3 days to decide",
+      "call": "register_repo",
+      "moves": []
     },
     {
-      "id": "register-fastdemo",
-      "hash": "e0f38f0291846d0f72b92dcc07b834e11682196464943996f923dcec331d43c2",
-      "what": "register_repo for the fast demo repo (60 second window)"
+      "id": "pr4-post",
+      "hash": "c19613ca0127f5cd987bae8af41c74004b8ccc714830f0590bf5ac65ced6bb97",
+      "what": "Pull request #4: deposit posted from the web page",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GCC5GCYWPX5ZRKA7XIBFIMFPTZMWYZEMPDOG55W7FKHSZGYDCNKL77S3",
+          "to": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
     },
     {
-      "id": "accept-post",
-      "hash": "cef4be602225207b445d6d6ea33f5257acd2e165619710f18e13dfb64e1e1e36",
-      "what": "post_bond, 10 BOND from payer",
-      "bondId": "0b65f860e17b71fcf8d524849e15f82ccb11e5a18cf3f081fc34aa53b65f507c"
+      "id": "pr4-accept",
+      "hash": "bd366c5261909f2564f8303a5a3aa24cdef65c1bfcbf615653275b63197567b5",
+      "what": "Pull request #4: accepted, deposit paid back",
+      "call": "accept",
+      "moves": [
+        {
+          "from": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
+          "to": "GCC5GCYWPX5ZRKA7XIBFIMFPTZMWYZEMPDOG55W7FKHSZGYDCNKL77S3",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
     },
     {
-      "id": "accept",
-      "hash": "39faf1ebe443b7f2de79df986ab90e1a9d325ee26fc3f8ad76121cf76e18a053",
-      "what": "accept: maintainer refunds the payer",
-      "bondId": "0b65f860e17b71fcf8d524849e15f82ccb11e5a18cf3f081fc34aa53b65f507c"
+      "id": "agent-post",
+      "hash": "43df4195444335a6e6c06ecb7f481387b92fb6c19f3f298fd73312e14e9ef7d4",
+      "what": "Issue #5: deposit posted by a Claude agent through the MCP server (evidence/agent-run.md)",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GANQYKV5GF37BF3ZMTXMVZRPHLN6Y6IIE5DTJSVDPYWXGAFHCBMDKXQD",
+          "to": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
     },
     {
-      "id": "slash-post",
-      "hash": "756bdfa955e5ad267e2a92934a60bd5a923c10b47430ad6b9a05ad7979fa29c6",
-      "what": "post_bond, 10 BOND from agent",
-      "bondId": "26c0b938fbd00e12636bf1a94695b068c24ecf87c84f7a94fb7ec434f6cb02b1"
+      "id": "agent-accept",
+      "hash": "1482380987388e5bff2ca7675aa9a88f7933999e72720857944d5cc37be8badc",
+      "what": "Issue #5: accepted, deposit paid back to the agent",
+      "call": "accept",
+      "moves": [
+        {
+          "from": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
+          "to": "GANQYKV5GF37BF3ZMTXMVZRPHLN6Y6IIE5DTJSVDPYWXGAFHCBMDKXQD",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
     },
     {
-      "id": "slash",
-      "hash": "2baea8bb49d99ff148eb963b360472030637a6092b3188a32a2d9041940cd53f",
-      "what": "slash: maintainer takes the deposit",
-      "bondId": "26c0b938fbd00e12636bf1a94695b068c24ecf87c84f7a94fb7ec434f6cb02b1"
+      "id": "spam-post",
+      "hash": "01bb985dc38413f1662cda266799be88d8f70325b7aaad8cdc59c37b7e947a03",
+      "what": "Issue #6: deposit posted with bondctl",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+          "to": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
     },
     {
-      "id": "timeout-post",
-      "hash": "a7ea39ef4ed9440114c995b98b64507723845f8e6764a10e11d57882ebaf5bbb",
-      "what": "post_bond, 10 BOND from payer, 60 second window",
-      "bondId": "6a596fd8f20e53ba93f0b82c1f127f7d4789e330d4da5834253791ec58d5321b"
+      "id": "spam-slash",
+      "hash": "641c928d548c9640f81967a39607f0965d05944f7903b148d8148f1b84fdc215",
+      "what": "Issue #6: marked as spam, deposit sent to the spam address",
+      "call": "slash",
+      "moves": [
+        {
+          "from": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
+          "to": "GBXDFDKNEH7Q3PVUQDTWV7FHJCHBAHF4UYK72JIW7XHHBE6V77X4M3LD",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
     },
     {
-      "id": "timeout-claim",
-      "hash": "af83443be14c673600da960f604ec37708a55bba71ed3efe06e8f62738afe4fc",
-      "what": "claim_timeout by a third party after the deadline: payer refunded",
-      "bondId": "6a596fd8f20e53ba93f0b82c1f127f7d4789e330d4da5834253791ec58d5321b"
+      "id": "silence-post",
+      "hash": "9a3bc41ada2dad486ccb2cae04081e9f2673ad2a04d1e07f3dafa93567c5b593",
+      "what": "Practice round on the web page: deposit posted, 60 seconds to decide",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GCC5GCYWPX5ZRKA7XIBFIMFPTZMWYZEMPDOG55W7FKHSZGYDCNKL77S3",
+          "to": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
     },
     {
-      "id": "mcp-agent-post",
-      "hash": "ac9ec20345cc29c03d1feaf93e7b2686a3cddfdb337068f2bf1f327cc3688ee1",
-      "what": "post_bond made by an AI agent through the bond-mcp server (see evidence/mcp-demo.log)",
-      "bondId": "edbd9652dc2c214891856f74a6ac2582dd7c4113b74e5138dc5609be38dad139"
-    },
-    {
-      "id": "mcp-agent-accept",
-      "hash": "d693a3bf9e9d32cbbc097703f4d1c245fa28a42a86aed689e71158ae036383de",
-      "what": "accept: maintainer refunds the agent",
-      "bondId": "edbd9652dc2c214891856f74a6ac2582dd7c4113b74e5138dc5609be38dad139"
-    },
-    {
-      "id": "action-demo-1-post",
-      "hash": "00550247edf673876be4f55a48e0a9ede89acd6f83559101298a050f7fd959d0",
-      "what": "post_bond for sandbox issue #1 (GitHub login Milliebanned)",
-      "bondId": "990ab98a14f2ca31fc3ff8a4bf54a52ec33a82577666fedf33f2c174bdc38a9a"
-    },
-    {
-      "id": "action-demo-1-accept",
-      "hash": "ab4d36f295cebf0caf59f5c958822fbf4c52b7a3c546a8d47aaac952d632e2ff",
-      "what": "accept for sandbox issue #1: label became bond:accepted",
-      "bondId": "990ab98a14f2ca31fc3ff8a4bf54a52ec33a82577666fedf33f2c174bdc38a9a"
-    },
-    {
-      "id": "action-demo-2-post",
-      "hash": "b6c7da4e0efc6ced092ea563143b07e67bfb2c4722bcccb437e5b336abc67699",
-      "what": "post_bond for sandbox issue #2 (junk submission)",
-      "bondId": "5be447d7bd99539b9ea5ece44c459002eda44aa992bdae29a679673c4a40c16a"
-    },
-    {
-      "id": "action-demo-2-slash",
-      "hash": "b2b5b82794e808d90b0621b539676cd43835f0f7afb42ec535c52b20cb3fa23f",
-      "what": "slash for sandbox issue #2: label became bond:slashed and the issue was closed",
-      "bondId": "5be447d7bd99539b9ea5ece44c459002eda44aa992bdae29a679673c4a40c16a"
-    },
-    {
-      "id": "bondctl-register",
-      "hash": "edf19317b64336d1b0606e0262939c2ac3db532dea92f45559510e5a3779e2a3",
-      "what": "bondctl register: repo milliebanned/submission-bond-registered-by-bondctl (min 5, 2 days)"
-    },
-    {
-      "id": "bondctl-update-repo",
-      "hash": "d1401ebef51d6de6dfc4927dbe97569aba836facd1f65f5f5120f49d587fcae6",
-      "what": "bondctl update-repo: minimum raised to 6"
-    },
-    {
-      "id": "bondctl-bump-repo",
-      "hash": "df08ff2cdd5ab1c88011e5fb0e8d541a9f654337f162d13fc432f2c3c2f5fee1",
-      "what": "bondctl bump --repo"
-    },
-    {
-      "id": "bondctl-bump-bond",
-      "hash": "a0a6522188b4ffbb7405d2250f5c14ce15c3f878adc2587e41c50dc59fee4833",
-      "what": "bondctl bump --bond (an accepted bond)"
+      "id": "silence-refund",
+      "hash": "5ed548b83200a46260d01cc440d0a0bc945f6748f878a8fdd0a4c61e6a8b149a",
+      "what": "Practice round: nobody decided, so the deposit was paid back",
+      "call": "claim_timeout",
+      "moves": [
+        {
+          "from": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
+          "to": "GCC5GCYWPX5ZRKA7XIBFIMFPTZMWYZEMPDOG55W7FKHSZGYDCNKL77S3",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
     }
   ],
+  "github": {
+    "pullRequest": "https://github.com/Milliebanned/submission-bond-sandbox/pull/4",
+    "issues": [
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/5",
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/6"
+    ]
+  },
   "superseded": [
     {
-      "contract": "CDLZCS3WSUE72E7SX3UEW74JMS7A5DZKKFEW3FIABK3EOHHGPDVFNJLW",
-      "why": "First build. Extended the contract instance on every call, which cost thousands of XLM of rent on testnet. Replaced; never used for a bond."
+      "contract": "CCLE24GV4Z5INZZJKHCB5LDXOQBDU7SW5PX33QQU65UERHKJD23OIOOE",
+      "why": "v0.1.0. Marking a deposit as spam paid the maintainer, which rewarded doing it. Its evidence is in the v0.1.0 tag; sandbox issues #1 and #2 used it."
     },
     {
       "contract": "CCKIS6HRY3UEN6LI7DVLXO3GKETBKKVJIYYRX4OCX5GQBK6D3TXS57DG",
-      "why": "Second build. Extended each entry by a flat 60 days, about 160 XLM per registration on testnet. Replaced; never used for a bond."
+      "why": "Early build with needlessly high storage rent. Never held a deposit."
+    },
+    {
+      "contract": "CDLZCS3WSUE72E7SX3UEW74JMS7A5DZKKFEW3FIABK3EOHHGPDVFNJLW",
+      "why": "First build with needlessly high storage rent. Never held a deposit."
     }
-  ],
-  "minimumBondBalances": {
-    "maintainer": "10.0000000"
-  },
-  "githubSandbox": {
-    "repo": "https://github.com/Milliebanned/submission-bond-sandbox",
-    "issues": [
-      "https://github.com/Milliebanned/submission-bond-sandbox/issues/1",
-      "https://github.com/Milliebanned/submission-bond-sandbox/issues/2"
-    ],
-    "note": "Issue 1: no bond -> bond:required -> bond added -> bond:posted -> accepted -> bond:accepted. Issue 2: bond:posted -> slashed -> bond:slashed and closed. Pull request 3 could not be tested live: every pull_request_target run, including a probe that only ran echo, ended in startup_failure."
-  }
+  ]
 }

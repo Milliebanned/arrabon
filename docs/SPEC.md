@@ -99,19 +99,26 @@ Only people with write access can change this file, which is what ties a GitHub 
   "repo": "owner/name",
   "maintainer": "G...",
   "token": "C...",
+  "slashTo": "G...",
   "trusted": ["login-one", "login-two"],
-  "trustedAssociations": ["OWNER", "MEMBER", "COLLABORATOR"],
-  "graceHours": 24
+  "trustedAssociations": ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"],
+  "graceHours": 24,
+  "enforceFrom": "2026-12-22T00:00:00Z",
+  "helpUrl": "https://..."
 }
 ```
 
+`slashTo`, `enforceFrom` and `helpUrl` are optional. Clients that sign never take `contract` or `rpcUrl` from this file: they
+trust one contract of their own and stop if the file names another. The full list of defaults is in the
+[Action's README](../action/README.md#config-githubsubmission-bondjson).
+
 Rules the checker applies, in order:
 1. The file's `repo` must equal the real repository (`owner/name`, case-insensitive) and must be written in lowercase. Always call the contract with the lowercase name.
-2. `get_repo(repo, maintainer)` on the contract (with the file's `maintainer`) must succeed, and its `token` must equal the file's `token`.
+2. `get_repo(repo, maintainer)` on the contract (with the file's `maintainer`) must succeed, and its `token` (and `slash_to`, if the file has `slashTo`) must equal the file's.
    If there is no such entry, the repo is **not protected**: say so, do nothing else. Another party registering the same name
    cannot interfere, because rules are keyed by (repo, maintainer).
 3. Author is exempt (no bond needed) if their login is in `trusted` (case-insensitive), or their GitHub
-   `author_association` is in `trustedAssociations`, or the author is a bot listed in `trusted`.
+   `author_association` is in `trustedAssociations`, or the item was opened before `enforceFrom`.
 4. Otherwise a valid bond is required.
 
 ## 6. What "valid bond" means to the checker
@@ -120,9 +127,11 @@ Given author login `L`, nonce `n`:
 1. `bond_id = sha256(...)` as in section 3.
 2. `get_bond(bond_id)` succeeds. If `BondNotFound` -> no bond.
 3. `bond.repo` equals the file's repo, `bond.maintainer` equals the file's maintainer.
-4. `bond.amount >= repo.min_amount` (the amount at check time is informational, `bond.amount` is what counts).
-5. The nonce is not already used by an **earlier** issue or PR in the same repo (search the repo for the marker).
-   A reused nonce means: "bond already used for another submission".
+4. The amount needs no check: the contract refused anything below the minimum when the bond was posted, and raising the
+   minimum later must not invalidate it.
+5. The same author has not used the bond on another issue or PR in the repo. The first valid use is recorded in a hidden
+   line of the bot's comment and stays linked, even if the description is edited.
+   A bond that was already settled when first seen is not credited; the item is not closed for it.
 6. Status mapping:
 
 | Bond status | Label | Meaning |

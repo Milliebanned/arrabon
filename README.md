@@ -1,192 +1,131 @@
 # Submission Bond
 
-**A refundable deposit that open-source maintainers can require from strangers who open issues and pull requests, held by a Soroban contract on Stellar. A person or an AI agent posts it, the maintainer refunds it or keeps it, and if the maintainer says nothing the deposit goes back by itself.**
+**A refundable deposit for issues and pull requests from people a project does not know yet. Whoever judges the work can never earn from rejecting it.**
 
-Stellar **testnet only**. The deposit is a test token called BOND that this project issued; it has no value and is not USDC.
-Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail). All code in this repository was written between 2026-12-22 and the submission date; `git log` shows it.
+Opening a pull request costs nothing. Reading one costs a maintainer real time, and AI tools have made the first part
+cheaper still. With Submission Bond, a stranger or their AI agent locks a small deposit in a Stellar smart contract:
 
-## Proof it runs (on-chain, public, checkable)
+* the maintainer **accepts** the work: the deposit goes back;
+* the maintainer **says nothing**: the deposit goes back;
+* the maintainer **marks it as spam**: the deposit goes to an address chosen in advance, such as a charity. The contract
+  refuses the maintainer's own address, and we take no cut.
 
-| | |
-|---|---|
-| Network | Stellar testnet |
-| Bond contract | [`CCLE24GV4Z5INZZJKHCB5LDXOQBDU7SW5PX33QQU65UERHKJD23OIOOE`](https://stellar.expert/explorer/testnet/contract/CCLE24GV4Z5INZZJKHCB5LDXOQBDU7SW5PX33QQU65UERHKJD23OIOOE) |
-| Test token (BOND, a Stellar asset contract) | [`CAWV2WTAVUXHHDIZOVSDHRZWGKVYHBMTKIJRTZKUKVA5FBARVKXYPJPK`](https://stellar.expert/explorer/testnet/contract/CAWV2WTAVUXHHDIZOVSDHRZWGKVYHBMTKIJRTZKUKVA5FBARVKXYPJPK) |
-| Wasm hash | `5ff36b64c1f8e6c2e2ae834d7af01a666bdb84a150cf1954de16390892211b79` (13,823 bytes) |
-| Live GitHub demo | [submission-bond-sandbox](https://github.com/Milliebanned/submission-bond-sandbox): [issue 1](https://github.com/Milliebanned/submission-bond-sandbox/issues/1) (bond accepted), [issue 2](https://github.com/Milliebanned/submission-bond-sandbox/issues/2) (bond slashed, issue closed) |
+![A practice round on the web page: 5 XLM is locked, then marked as spam in one round and refunded after silence in the next](docs/img/practice-round.gif)
 
-Check all of it with one command (Node 18+, no install, reads the public testnet):
+*A real round on Stellar testnet. The money is free test XLM; nothing here has value, and nothing here is audited.*
+
+## How to run it
+
+You need [Node](https://nodejs.org) 22.12 or newer. No wallet, account or key.
+
+```sh
+git clone https://github.com/Milliebanned/submission-bond && cd submission-bond
+node scripts/demo.mjs
+```
+
+Open the address it prints and press **Start a practice round**. The page makes two throwaway accounts, funds them with
+free test money, and lets you play both the contributor and the maintainer on the live contract. It takes about 15 seconds to
+set up, and every step links to its transaction.
+
+Then check our own evidence against the network (no install needed):
 
 ```sh
 node scripts/verify-evidence.mjs
 ```
 
-It looks up every transaction listed below on Horizon, fails if any is missing or unsuccessful, and checks that the slashed deposits are in the maintainer's account.
-`--offline` checks only the archived copies in `evidence/tx/`, because the public Soroban RPC forgets transactions after about 7 days (Horizon keeps more).
+## See it on real GitHub items
 
-| What happened | Transaction |
-|---|---|
-| Deploy the bond contract | [`af8ee6b29380…`](https://stellar.expert/explorer/testnet/tx/af8ee6b293801bb558e3bc0029db8424e0a5138b9df2d01b101c942fff009560) |
-| register_repo for the sandbox repo (3 day window) | [`0ff40017011f…`](https://stellar.expert/explorer/testnet/tx/0ff40017011f269334c019cf1136bdef1d8edef1991df4888f97135a4aa6b841) |
-| register_repo for the fast demo repo (60 second window) | [`e0f38f029184…`](https://stellar.expert/explorer/testnet/tx/e0f38f0291846d0f72b92dcc07b834e11682196464943996f923dcec331d43c2) |
-| post_bond, 10 BOND from payer | [`cef4be602225…`](https://stellar.expert/explorer/testnet/tx/cef4be602225207b445d6d6ea33f5257acd2e165619710f18e13dfb64e1e1e36) |
-| accept: maintainer refunds the payer | [`39faf1ebe443…`](https://stellar.expert/explorer/testnet/tx/39faf1ebe443b7f2de79df986ab90e1a9d325ee26fc3f8ad76121cf76e18a053) |
-| post_bond, 10 BOND from agent | [`756bdfa955e5…`](https://stellar.expert/explorer/testnet/tx/756bdfa955e5ad267e2a92934a60bd5a923c10b47430ad6b9a05ad7979fa29c6) |
-| slash: maintainer takes the deposit | [`2baea8bb49d9…`](https://stellar.expert/explorer/testnet/tx/2baea8bb49d99ff148eb963b360472030637a6092b3188a32a2d9041940cd53f) |
-| post_bond, 10 BOND from payer, 60 second window | [`a7ea39ef4ed9…`](https://stellar.expert/explorer/testnet/tx/a7ea39ef4ed9440114c995b98b64507723845f8e6764a10e11d57882ebaf5bbb) |
-| claim_timeout by a third party after the deadline: payer refunded | [`af83443be14c…`](https://stellar.expert/explorer/testnet/tx/af83443be14c673600da960f604ec37708a55bba71ed3efe06e8f62738afe4fc) |
-| post_bond made by an AI agent through the bond-mcp server (see evidence/mcp-demo.log) | [`ac9ec20345cc…`](https://stellar.expert/explorer/testnet/tx/ac9ec20345cc29c03d1feaf93e7b2686a3cddfdb337068f2bf1f327cc3688ee1) |
-| accept: maintainer refunds the agent | [`d693a3bf9e9d…`](https://stellar.expert/explorer/testnet/tx/d693a3bf9e9d32cbbc097703f4d1c245fa28a42a86aed689e71158ae036383de) |
-| post_bond for sandbox issue #1 (GitHub login Milliebanned) | [`00550247edf6…`](https://stellar.expert/explorer/testnet/tx/00550247edf673876be4f55a48e0a9ede89acd6f83559101298a050f7fd959d0) |
-| accept for sandbox issue #1: label became bond:accepted | [`ab4d36f295ce…`](https://stellar.expert/explorer/testnet/tx/ab4d36f295cebf0caf59f5c958822fbf4c52b7a3c546a8d47aaac952d632e2ff) |
-| post_bond for sandbox issue #2 (junk submission) | [`b6c7da4e0efc…`](https://stellar.expert/explorer/testnet/tx/b6c7da4e0efc6ced092ea563143b07e67bfb2c4722bcccb437e5b336abc67699) |
-| slash for sandbox issue #2: label became bond:slashed and the issue was closed | [`b2b5b82794e8…`](https://stellar.expert/explorer/testnet/tx/b2b5b82794e808d90b0621b539676cd43835f0f7afb42ec535c52b20cb3fa23f) |
-| bondctl register: repo milliebanned/submission-bond-registered-by-bondctl (min 5, 2 days) | [`edf19317b643…`](https://stellar.expert/explorer/testnet/tx/edf19317b64336d1b0606e0262939c2ac3db532dea92f45559510e5a3779e2a3) |
-| bondctl update-repo: minimum raised to 6 | [`d1401ebef51d…`](https://stellar.expert/explorer/testnet/tx/d1401ebef51d6de6dfc4927dbe97569aba836facd1f65f5f5120f49d587fcae6) |
-| bondctl bump --repo | [`df08ff2cdd5a…`](https://stellar.expert/explorer/testnet/tx/df08ff2cdd5ab1c88011e5fb0e8d541a9f654337f162d13fc432f2c3c2f5fee1) |
-| bondctl bump --bond (an accepted bond) | [`a0a6522188b4…`](https://stellar.expert/explorer/testnet/tx/a0a6522188b4ffbb7405d2250f5c14ce15c3f878adc2587e41c50dc59fee4833) |
+All three were opened by our own account in a [sandbox repository](https://github.com/Milliebanned/submission-bond-sandbox).
 
-Every row is a real transaction made while building this; nothing is simulated. Two earlier deployments are listed as superseded in [`deployments.json`](deployments.json) (they were never used for a bond).
-
-## The problem
-
-Sending an issue or pull request costs nothing, reading one costs a maintainer's time, and AI tools have made the first number smaller still.
-
-- curl ended its bug bounty at the end of January 2026 after floods of AI-generated reports; its founder cited a surge to eight times the usual rate in one week during 2025 ([The Register, 2026-01-21](https://www.theregister.com/2026/01/21/curl_ends_bug_bounty/)).
-- Godot's maintainers described AI-generated pull requests as draining and demoralizing ([The Register, 2026-02-18](https://www.theregister.com/2026/02/18/godot_maintainers_struggle_with_draining/)), and in July 2026 the project moved to ban most AI-written contributions and require approval from newer contributors ([The New Stack](https://thenewstack.io/godot-bans-ai-coding-agents/)).
-- GitHub added an option to limit pull requests to collaborators or turn them off ([reported by The Register](https://www.theregister.com/2026/02/18/godot_maintainers_struggle_with_draining/)). Those are blunt: they also shut out honest newcomers.
-
-A refundable deposit sits in between: an honest newcomer gets the money back, a spammer or an unsupervised agent loses it, and a maintainer who ignores the submission cannot keep it. In the sources above the pain is reported; **we did not measure how much spam a deposit removes, and there is no such number in this repo.** A text search of about 2,900 Stellar project READMEs on 2026-12-22 found no project aimed at maintainers receiving AI slop (bounty projects pay contributors, the opposite direction); that search is not reproduced in this repo.
-
-## How it works
-
-1. A maintainer registers their repo's rules on the contract: the token, the minimum deposit, and how long they have to decide.
-2. A stranger (or their AI agent) reads the rules and locks a deposit for one issue or pull request. The tool prints a line, `Bond-Nonce: <32 hex>`, to paste into the issue.
-3. The GitHub Action reads the chain, finds the bond for that author and repo, and labels the item `bond:posted`. No bond: `bond:required`, and a comment says how to post one; unbonded items are closed after a grace period.
-4. The maintainer **accepts** (deposit goes back to the submitter) or **slashes** (deposit goes to the maintainer; the Action closes the item).
-5. If the maintainer does nothing, **anyone** can call `claim_timeout` after the deadline and the deposit goes back to the submitter. After the deadline the maintainer can no longer slash, so ignoring a submission never pays.
-
-```
- submitter / AI agent                 Soroban contract                  maintainer
-        │  post_bond(id, repo, maintainer, token, amount, max_lockup)       │
-        ├────────────────────────────────►│ holds deposit (Open)            │
-        │                                 │◄───────── accept(id) ───────────┤  deposit → submitter
-        │                                 │◄───────── slash(id)  ───────────┤  deposit → maintainer
-        │◄── claim_timeout(id), anyone ───┤  only after the deadline        │  deposit → submitter
-                                          ▲
-              GitHub Action (read-only) ──┘  get_repo / get_bond → label + one comment
-```
-
-### Contract functions ([`contracts/bond/src/lib.rs`](contracts/bond/src/lib.rs), spec in [`docs/SPEC.md`](docs/SPEC.md))
-
-| Function | Who signs | Effect |
+| Item | What happened | On-chain |
 |---|---|---|
-| `register_repo(repo, maintainer, token, min_amount, timeout_secs)` | maintainer | Sets the rules for `(repo, maintainer)` |
-| `update_repo(repo, maintainer, min_amount, timeout_secs, active)` | maintainer | Changes rules for **new** bonds only; open bonds keep theirs |
-| `post_bond(bond_id, repo, maintainer, token, payer, amount, max_timeout_secs)` | payer | Locks the deposit. The payer's signature pins the token and the longest lock-up they accept |
-| `accept(bond_id)` / `slash(bond_id)` | maintainer | Refund / take the deposit; only before the deadline, only once |
-| `claim_timeout(bond_id)` | anyone | After the deadline, refund the payer |
-| `get_repo`, `get_bond`, `bump_bond`, `bump_repo` | none | Read; extend storage lifetime |
+| [Pull request #4](https://github.com/Milliebanned/submission-bond-sandbox/pull/4) | The bot asked for a deposit, it was paid on the web page, then accepted | [paid](https://stellar.expert/explorer/testnet/tx/c19613ca0127f5cd987bae8af41c74004b8ccc714830f0590bf5ac65ced6bb97), [paid back](https://stellar.expert/explorer/testnet/tx/bd366c5261909f2564f8303a5a3aa24cdef65c1bfcbf615653275b63197567b5) |
+| [Issue #5](https://github.com/Milliebanned/submission-bond-sandbox/issues/5) | A Claude agent read the rules and paid by itself ([full session](evidence/agent-run.md)), then accepted | [paid](https://stellar.expert/explorer/testnet/tx/43df4195444335a6e6c06ecb7f481387b92fb6c19f3f298fd73312e14e9ef7d4), [paid back](https://stellar.expert/explorer/testnet/tx/1482380987388e5bff2ca7675aa9a88f7933999e72720857944d5cc37be8badc) |
+| [Issue #6](https://github.com/Milliebanned/submission-bond-sandbox/issues/6) | Marked as spam: closed by the bot, money sent to the spam address | [paid](https://stellar.expert/explorer/testnet/tx/01bb985dc38413f1662cda266799be88d8f70325b7aaad8cdc59c37b7e947a03), [not paid back](https://stellar.expert/explorer/testnet/tx/641c928d548c9640f81967a39607f0965d05944f7903b148d8148f1b84fdc215) |
 
-Protections and what they cost: 42 Rust tests, including strict-authorisation tests that check who must sign. [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) lists each attack, the test that covers it, and what the contract cannot prevent.
-The bond id is `sha256("submission-bond/v1|" + lower(repo) + "|" + lower(github_login) + "|" + nonce)`, so a bond only works for the GitHub login it was made for.
+Contract: [`CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO`](https://stellar.expert/explorer/testnet/contract/CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO). Everything is listed in [`deployments.json`](deployments.json).
 
-## What is in the box
+## Who uses what
 
-| Part | Path | What it does |
+| You are | You use | What it does |
 |---|---|---|
-| Contract | [`contracts/bond/`](contracts/bond/) | The deposit logic above |
-| Client, CLI, MCP server | [`client/`](client/) | `bondctl` for people; `bond-mcp` for AI agents (tools `get_repo_rule`, `post_bond`, `check_bond`) |
-| GitHub Action | [`action/`](action/) | Read-only checker; never holds a key, never checks out PR code |
-| Evidence | [`deployments.json`](deployments.json), [`evidence/`](evidence/) | Contract ids, transaction hashes, archived transaction and GitHub JSON |
+| A contributor | [Web page](web/) or [`bondctl`](client/README.md) | Shows the project's rules and track record, locks the deposit, gives you one line to paste |
+| An AI agent | [MCP server](client/README.md#use-it-from-an-ai-agent-mcp) | Three tools, inside spending limits its owner sets outside the agent's reach |
+| A maintainer | [GitHub Action](action/README.md) | Comments, labels and closes. It reads the chain and holds no key. You decide on the web page or with `bondctl` |
 
-For an AI agent the point is that it can pay to be read without a human in the loop: `bond-mcp` reads the repo's rule, refuses to spend above a cap the operator set (`BOND_MAX_AMOUNT`), pins the maintainer and token from the operator's environment so a prompt cannot redirect it, and returns the line to put in the issue. `evidence/mcp-demo.log` is a real run of an MCP client against the live contract.
+```mermaid
+flowchart LR
+  P[Contributor or agent] -- post_bond --> C[(Contract holds the deposit)]
+  C -- accept --> P
+  C -- "claim_timeout: nobody decided" --> P
+  C -- slash --> S[Spam address, never the maintainer]
+  A[GitHub Action] -. reads .-> C
+```
 
-## What works today, and what does not
+A deposit is tied to one project and one GitHub name: its id is a hash of both plus a random number, and that number is the
+`Bond-Nonce:` line in the description. Copying someone else's line does nothing.
 
-| Item | Status |
+## Why not just...
+
+**...charge a fee?** curl's founder Daniel Stenberg rejected charging reporters in
+[2025](https://daniel.haxx.se/blog/2025/07/14/death-by-a-thousand-slops/) and
+[2026](https://daniel.haxx.se/blog/2026/01/26/the-end-of-the-curl-bug-bounty/). His objections are the right test:
+
+| His objection | Our answer |
 |---|---|
-| Contract: register, post, accept, slash, timeout, update, bump | Works. 42 tests; all of it also run on testnet (table above) |
-| `bondctl` all commands | Works on testnet |
-| `bond-mcp` (3 tools) | Works on testnet; spending cap refusal shown in `evidence/mcp-demo.log` |
-| GitHub Action on **issues** | Works. Run live in the sandbox: required → posted → accepted, and posted → slashed → closed |
-| GitHub Action on **pull requests** | Written and unit-tested only. Live PR runs in the sandbox ended in `startup_failure`, even for a probe workflow that only ran `echo`; cause not found |
-| Action: hourly schedule, exempt authors, nonce reuse search, auto-close after grace | Unit-tested only; not run live |
-| Mainnet, real USDC | Not built, not claimed |
-| Reputation, appeals, measuring spam reduction | Not built |
-| Token support | Plain Stellar asset contracts only. Fee-charging tokens are refused; freezable or clawback tokens are the payer's risk (see threat model) |
+| Charging internationally is a maintenance burden | The project handles no money. The contract does, and works the same everywhere |
+| Chargebacks, returns and complaints add work | A refund is one click for the maintainer. If they never decide, anyone can send it. There are no chargebacks |
+| It would limit who can submit, even with legitimate issues | **Still true.** People you trust are exempt, and anyone can pay for a newcomer, but a deposit is a barrier. It suits projects that are already closing their doors |
+| It is "a rather hostile way" for an open project | Partly true. It is less hostile than closing pull requests to strangers, and nobody gains by calling them spammers |
 
-Cost of testing on testnet: fees there are very high at the moment (uploading this Wasm cost about 4,000 XLM), which is why the contract extends only bond and repo entries, not the contract instance. See [`AGENTS.md`](AGENTS.md).
+**...use GitHub's own limits?** GitHub can now [cap pull requests and exempt people by account age or history](https://github.blog/changelog/2026-10-28-pull-request-limits-exempt-contributors-by-age-or-history/).
+Use that first. It turns away newcomers and new agents however good their work is; a deposit gives them a way in.
 
-## Run it yourself
+**...use what exists?** The idea of a deposit is not new, and we know of these:
 
-Needs: Rust via rustup (the repo pins 1.96.0), Node 22+, and `stellar-cli` 30.x for `stellar contract build`.
-
-```sh
-git clone https://github.com/Milliebanned/submission-bond && cd submission-bond
-
-cargo test                                           # expect: 42 passed
-(cd client && npm ci && npm test && npm run build)   # expect: 53 pass
-(cd action && npm ci && npm test)                    # expect: 123 pass
-node scripts/verify-evidence.mjs                     # expect: all checks passed
-```
-
-Read a repo's rules from the live contract (no key needed):
-
-```sh
-cd client
-node dist/cli.js status milliebanned/submission-bond-sandbox --config ../examples/sandbox-config.json
-```
-
-Post a bond yourself (needs a funded testnet account that holds BOND; the key is read from a file, never from an argument):
-
-```sh
-node dist/cli.js post --config ../examples/sandbox-config.json --login <your-github-login> --key-file ./my.key
-```
-
-Run the MCP server for an agent host (stdio):
-
-```json
-{ "mcpServers": { "submission-bond": {
-  "command": "node", "args": ["/path/to/submission-bond/client/dist/mcp.js"],
-  "env": { "BOND_SECRET_KEY": "S...", "BOND_CONTRACT": "CCLE24GV…OIOOE",
-           "BOND_MAINTAINER": "G…", "BOND_TOKEN": "C…", "BOND_MAX_AMOUNT": "15" } } } }
-```
-
-Use the Action in a repo (full file in [`action/examples/`](action/examples/)):
-
-```yaml
-- uses: Milliebanned/submission-bond/action@v0.1.0
-```
-
-with `.github/submission-bond.json` on the default branch (see [`examples/sandbox-config.json`](examples/sandbox-config.json)).
-
-## For judges: where each criterion is addressed
-
-| Criterion | Where to look |
+| Project | How it differs |
 |---|---|
-| Working product | The command block above; `node scripts/verify-evidence.mjs`; the two sandbox issues; CI badge on the repo |
-| Innovation | A refundable deposit that returns on its own if ignored, built so an AI agent can pay it; no Stellar project found aimed at maintainers receiving AI slop (see the problem section for how weak that check is) |
-| Market fit | The problem section; maintainers are the user. We have no adoption numbers |
-| Code quality | `docs/THREAT_MODEL.md` with a test per defence; the commit history; the pure decision core in `action/src/core/`; CI runs all three test suites |
+| [slop.cash](https://github.com/SlopDotCash/slopdotcash) (live on Base, Solana, Robinhood Chain) | Also refunds after silence. A lost deposit goes to the platform |
+| [PatchBond](https://github.com/PatchBond/patchbond) (NEAR testnet) | Has an AI judge and disputes, which we do not. A lost deposit goes mostly to the project, with a cut for the platform |
+| [sats-stamp](https://btcpp.dev/nairobi/hackathon/projects/9c1b4612-055f-4a40-8340-416fe4dd95d2) | A hackathon project using Bitcoin Lightning |
+| [Vouch](https://github.com/mitchellh/vouch) | People vouch for people. No money, but a newcomer must know someone |
+| [pub402](https://github.com/devodii/pub402) | Another entry in this hackathon in the same area |
 
-## Layout
+What we do differently is remove the reward for crying spam, and make each project's decisions public: every deposit is
+counted on-chain as accepted, spam or ignored, and shown to you before you pay.
 
-```
-contracts/bond/   Soroban contract and tests
-client/           library, bondctl, bond-mcp
-action/           GitHub Action (dist/index.js is the committed bundle)
-docs/             SPEC.md, THREAT_MODEL.md
-deployments.json  contract ids and every transaction hash
-evidence/         archived transaction JSON, GitHub issue JSON, MCP run log
-scripts/          verify-evidence.mjs
-examples/         sandbox repo config
-```
+**Why Stellar?** The rule only means something if we cannot change it, so it has to live in a contract nobody controls; ours has
+no admin and cannot be upgraded. Stellar makes a deposit this small practical: posting one cost at most 0.02 XLM in fees in our runs, and
+confirmed in seconds. Another chain could do this, and others have.
 
-## Roadmap
+## What is proven and what is not
 
-Mainnet with a real stablecoin; a sponsor-paid bond so a trusted party can vouch for a newcomer; maintainer key rotation; a published measurement of how many submissions a deposit deters (not done).
+| Part | Status |
+|---|---|
+| Contract: all three endings | Run live. 52 tests, each defence [tried by breaking it on purpose](docs/THREAT_MODEL.md) |
+| Web page: practice round, posting, checking | Run live in Chrome |
+| Web page: paying or deciding with the Freighter wallet | Built, **not tried with the real extension** |
+| `bondctl` and MCP server | Run live. 82 tests |
+| Action on issues and pull requests | Run live: asks, sees the payment, shows the decision, closes spam. 171 tests |
+| Action closing items that never pay, and reopening them | Tests only |
+| Pull request checks | Happen on a comment, a push or a schedule. GitHub [blocks instant ones by default](action/README.md#pull-requests) |
+| Does it reduce spam? | **Not measured.** No project outside our sandbox uses it yet |
+| Mainnet, audit, appeals | Not done |
 
-## Licence
+The main weakness: a dishonest maintainer can name a friend's address as the spam address. The contract cannot know. It does
+make the address visible before you pay, fixes it for deposits already made, and counts every such decision in public.
+[The threat model](docs/THREAT_MODEL.md) lists the rest.
 
-MIT, see [`LICENSE`](LICENSE).
+## Where to look in the code
+
+| Path | |
+|---|---|
+| [`contracts/bond/src/lib.rs`](contracts/bond/src/lib.rs) | The contract. Every payout goes through one function, `settle` |
+| [`client/src/auth-check.ts`](client/src/auth-check.ts) | Refuses to sign anything beyond the one deposit you saw |
+| [`action/src/core/decide.ts`](action/src/core/decide.ts) | What the bot does, as a pure function |
+| [`web/src/`](web/src/) | The page. No framework and no server |
+| [`docs/SPEC.md`](docs/SPEC.md) | The interface all parts share |
+
+To run every test, see [`AGENTS.md`](AGENTS.md). Built for
+[Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) by one person with AI coding
+agents, starting 22 December 2026. [MIT licence](LICENSE).

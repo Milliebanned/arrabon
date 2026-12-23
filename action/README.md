@@ -127,10 +127,9 @@ npm run check-dist  # rebuild; fails if dist/ differs from git
 
 ## Verified live
 
-On 2026-12-22 **v0.1.0** ran on issues in [a public sandbox](https://github.com/Milliebanned/submission-bond-sandbox):
-required, posted, accepted, and slashed with the issue closed (copies in [`evidence/github/`](../evidence/github/)). Its pull request runs
-failed because of the GitHub block described above. The current chain reader was also run against that deployed
-contract: rules, an accepted bond, and both "not found" errors.
+On 2026-12-22 and 23, in [a public sandbox](https://github.com/Milliebanned/submission-bond-sandbox) (copies in
+[`evidence/github/`](../evidence/github/)): a pull request and two issues went from no deposit or a posted one to accepted, or to
+marked as spam and closed. The runs were started by an issue being opened, a comment, a push, the schedule and by hand.
 
-**Not verified live:** this version of the Action on GitHub, including the scheduled pull request check, auto-close,
-reopening and the reuse check; and a contract that has `slash_to`. These are covered by tests only.
+**Not verified live, covered by tests only:** closing an item whose grace period ran out, reopening it once a deposit is
+linked, and refusing a deposit used twice.

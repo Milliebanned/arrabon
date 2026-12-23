@@ -6,33 +6,40 @@ Everything here was run on the machine that produced this repo; where something 
 ## What this repo is
 
 Submission Bond: a Soroban contract that holds a refundable deposit from the author of an issue or pull request,
-a GitHub Action that checks for it, and a client library, CLI (`bondctl`) and MCP server (`bond-mcp`) so a person
-or an AI agent can post one. Stellar **testnet only**, with a test token that has no value.
+a GitHub Action that checks for it, a web page, and a client library with a CLI (`bondctl`) and MCP server (`bond-mcp`)
+so a person or an AI agent can post one. Stellar **testnet only**, with free test XLM that has no value.
+
+**Start the demo with one command:** `node scripts/demo.mjs` (Node 22.12+). It installs, builds and serves the web page.
+Open the printed address and press "Start a practice round".
 
 | Path | What | Language |
 |---|---|---|
-| `contracts/bond/` | the contract and its 42 tests (`src/lib.rs`, `src/test.rs`) | Rust, soroban-sdk 30.1.0 |
-| `client/` | library, `bondctl`, `bond-mcp` | TypeScript, Node 22+ |
+| `contracts/bond/` | the contract and its 52 tests (`src/lib.rs`, `src/test.rs`) | Rust, soroban-sdk 30.1.0 |
+| `client/` | library, `bondctl`, `bond-mcp` | TypeScript, Node 22.12+ |
+| `web/` | the web page; bundles `client/src/browser.ts` | TypeScript, no framework |
 | `action/` | GitHub Action; `dist/index.js` is the committed bundle the runner executes | TypeScript |
-| `docs/SPEC.md` | the interface all three parts share (function table, errors, bond id, config file) | |
+| `docs/SPEC.md` | the interface all parts share (function table, errors, bond id, config file) | |
 | `docs/THREAT_MODEL.md` | what is enforced, what is not | |
-| `deployments.json`, `evidence/` | contract id, test token, transaction hashes, archived transaction JSON | |
-| `scripts/verify-evidence.mjs` | checks the recorded transactions against the live testnet | Node 18+ |
+| `deployments.json`, `evidence/` | contract id, transaction hashes, archived transactions, a real agent session, GitHub records | |
+| `scripts/verify-evidence.mjs` | checks each recorded transaction's function, payments and success, and the live Wasm hash | Node 18+ |
 
 ## Commands (run from the repo root unless noted)
 
 ```sh
 # contract: needs rustup; rust-toolchain.toml pins 1.96.0 and installs it on first use
-cargo test                                   # 42 tests
+cargo test                                   # 52 tests
 cargo clippy --all-targets -- -D warnings
 cargo fmt --all -- --check
-stellar contract build                       # optional; needs stellar-cli 30.x. Wasm ~13.8 KB
+stellar contract build                       # optional; needs stellar-cli 30.x. Wasm 16.8 KB
 
 # client
-cd client && npm ci && npm run typecheck && npm test && npm run build     # 53 tests
+cd client && npm ci && npm run typecheck && npm test && npm run build     # 82 tests
 
 # action
-cd action && npm ci && npm run lint && npm test && npm run check-dist     # 123 tests; dist must match source
+cd action && npm ci && npm run lint && npm test && npm run check-dist     # 171 tests; dist must match source
+
+# web page (needs client/ installed first)
+cd web && npm ci && npm run typecheck && npm test && npm run build        # 8 tests
 
 # on-chain evidence
 node scripts/verify-evidence.mjs             # needs network; --offline checks the archived copies only
@@ -41,22 +48,24 @@ node scripts/verify-evidence.mjs             # needs network; --offline checks t
 ## Rules for changing this repo
 
 1. **Nothing is mocked in shipped code.** Test doubles live under `client/test/` and `action/test/doubles/` and are not
-   shipped. If you add a stub, label it in the README's "What works" table.
+   shipped. If you add a stub, label it in the README's "What is proven" table.
 2. **The interface lives in `docs/SPEC.md`.** If you change a function signature, error code or the bond id, change the
    contract, tests, client, action and SPEC in the same commit. The bond id test vector in SPEC must keep passing in
    Rust (`bond_id`) and in TypeScript.
 3. **The Action must stay read-only.** `npm run lint` in `action/` fails if shipped code mentions keys or signing. Keep it.
 4. **Rebuild the bundle.** After changing `action/src`, run `npm run build` in `action/` and commit `dist/index.js`.
-5. **Never write a secret key into the repo.** Keys come from `BOND_SECRET_KEY` or `--key-file`. `*.key` is git-ignored.
+5. **Never write a secret key into the repo.** Keys come from `bondctl setup`, `--key-file`, `BOND_KEY_FILE` or `BOND_SECRET_KEY`. `*.key` is git-ignored.
 6. **Do not invent on-chain evidence.** Anything in README or `deployments.json` must be a real transaction that
    `scripts/verify-evidence.mjs` can find. Superseded deployments are listed as superseded, not removed.
 7. Keep the contract's rent behaviour: the contract extends bond and repo entries only, never the contract instance
-   (measured at thousands of XLM per call on testnet). See `docs/THREAT_MODEL.md`, item 7.
+   (that would make every caller pay for it). See `docs/THREAT_MODEL.md`, item 7.
 
 ## Environment facts that cost time
 
 - soroban-sdk 30 needs rustc 1.91 or newer; the toolchain file pins 1.96.0.
 - Public Soroban RPC keeps transactions and events for about 7 days. Horizon keeps more, and `evidence/tx/` holds copies.
-- Testnet Friendbot funds an address once (10,000 XLM). Testnet resource fees are very high right now: uploading this
-  Wasm cost about 4,000 XLM, so deploy from a fresh Friendbot account.
+- Testnet Friendbot funds an address once (10,000 XLM). Storage prices on testnet
+  change with load: uploading the Wasm cost about 4,000 XLM early on 22 December 2026 and about 5 XLM that evening.
+- The contract id is written in one place in the client, `client/src/constants.ts`. After a redeploy change it there, in
+  `examples/sandbox-config.json`, `deployments.json` and the README.
 - stellar-cli prints a harmless `dotenv_parent_resolution` warning.

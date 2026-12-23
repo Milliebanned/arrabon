@@ -1,0 +1,64 @@
+{
+ "transaction": {
+  "id": "641c928d548c9640f81967a39607f0965d05944f7903b148d8148f1b84fdc215",
+  "paging_token": "27478526450073600",
+  "successful": true,
+  "hash": "641c928d548c9640f81967a39607f0965d05944f7903b148d8148f1b84fdc215",
+  "ledger": 6397843,
+  "created_at": "2026-12-23T08:01:13Z",
+  "source_account": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
+  "source_account_sequence": "27435477992734741",
+  "fee_account": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
+  "fee_charged": "11452",
+  "max_fee": "116462",
+  "operation_count": 1,
+  "envelope_xdr": "AAAAAgAAAAA1FoMlLrc/68suVFGYpz0ENQH+ibyHM6baB3Iwe0NO8gABxu4AYXhsAAAAFQAAAAEAAAAAAAAAAAAAAABrK4A9AAAAAAAAAAEAAAAAAAAAGAAAAAAAAAAB3lcc82LS/PyFuEOmYd3nW7uNnSYt/0S3i3FbcielbdoAAAAFc2xhc2gAAAAAAAABAAAADQAAACDG8c0zsojz48J1GZgwekYsSlvwofHWdEIYNe4pJmWLzAAAAAEAAAAAAAAAAAAAAAHeVxzzYtL8/IW4Q6Zh3edbu42dJi3/RLeLcVtyJ6Vt2gAAAAVzbGFzaAAAAAAAAAEAAAANAAAAIMbxzTOyiPPjwnUZmDB6RixKW/Ch8dZ0Qhg17ikmZYvMAAAAAAAAAAEAAAAAAAAAAwAAAAYAAAAB15KLcsJwPM/q9+uf9O9NUEpVqLl5/JtFDqLIQrTRzmEAAAAUAAAAAQAAAAYAAAAB3lcc82LS/PyFuEOmYd3nW7uNnSYt/0S3i3FbcielbdoAAAAUAAAAAQAAAAdUz+sEGCyEaXELZMJvLSEN/1oQlGhI4vhCA/IrboJ7pwAAAAQAAAAAAAAAAG4yjU0h/w2+tIDnavynSI4QHLymFf0lFv3OcJPV/+/GAAAABgAAAAHXkotywnA8z+r365/0701QSlWouXn8m0UOoshCtNHOYQAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAd5XHPNi0vz8hbhDpmHd51u7jZ0mLf9Et4txW3InpW3aAAAAAQAAAAYAAAAB3lcc82LS/PyFuEOmYd3nW7uNnSYt/0S3i3FbcielbdoAAAAQAAAAAQAAAAIAAAAPAAAABEJvbmQAAAANAAAAIMbxzTOyiPPjwnUZmDB6RixKW/Ch8dZ0Qhg17ikmZYvMAAAAAQAAAAYAAAAB3lcc82LS/PyFuEOmYd3nW7uNnSYt/0S3i3FbcielbdoAAAAQAAAAAQAAAAMAAAAPAAAABFN0YXQAAAAOAAAAJG1pbGxpZWJhbm5lZC9zdWJtaXNzaW9uLWJvbmQtc2FuZGJveAAAABIAAAAAAAAAADUWgyUutz/ryy5UUZinPQQ1Af6JvIczptoHcjB7Q07yAAAAAQAPn28AAACQAAAEwAAAAAAAAEBOAAAAAXtDTvIAAABAiFHbuM4bulOggfCuJy5M6ZdTv5lNZRbbAVoVk0jxXURAk7EZOnL8mxVJlqxNNXygirB3wcTUaL7qkl+zyy4eCw==",
+  "result_xdr": "AAAAAAAALLwAAAAAAAAAAQAAAAAAAAAYAAAAAAcP8qqFWq7M5BkNGp+F3HMk9KCLLPoy/cK1WX6jOFNoAAAAAA==",
+  "memo_type": "none",
+  "signatures": [
+   "iFHbuM4bulOggfCuJy5M6ZdTv5lNZRbbAVoVk0jxXURAk7EZOnL8mxVJlqxNNXygirB3wcTUaL7qkl+zyy4eCw=="
+  ],
+  "preconditions": {
+   "timebounds": {
+    "min_time": "0",
+    "max_time": "1798012989"
+   }
+  }
+ },
+ "operation": {
+  "id": "27478526450073601",
+  "paging_token": "27478526450073601",
+  "transaction_successful": true,
+  "source_account": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
+  "type": "invoke_host_function",
+  "type_i": 24,
+  "created_at": "2026-12-23T08:01:13Z",
+  "transaction_hash": "641c928d548c9640f81967a39607f0965d05944f7903b148d8148f1b84fdc215",
+  "function": "HostFunctionTypeHostFunctionTypeInvokeContract",
+  "parameters": [
+   {
+    "value": "AAAAEgAAAAHeVxzzYtL8/IW4Q6Zh3edbu42dJi3/RLeLcVtyJ6Vt2g==",
+    "type": "Address"
+   },
+   {
+    "value": "AAAADwAAAAVzbGFzaAAAAA==",
+    "type": "Sym"
+   },
+   {
+    "value": "AAAADQAAACDG8c0zsojz48J1GZgwekYsSlvwofHWdEIYNe4pJmWLzA==",
+    "type": "Bytes"
+   }
+  ],
+  "address": "",
+  "salt": "",
+  "asset_balance_changes": [
+   {
+    "asset_type": "native",
+    "type": "transfer",
+    "from": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
+    "to": "GBXDFDKNEH7Q3PVUQDTWV7FHJCHBAHF4UYK72JIW7XHHBE6V77X4M3LD",
+    "amount": "5.0000000"
+   }
+  ]
+ }
+}
