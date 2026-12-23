@@ -43,6 +43,22 @@
 
 @media (hover: hover) { .btn:hover { translate: 0 -3px; box-shadow: 0 .8rem 1.4rem -.7rem #0009; } }
 
+.who-for { display: flex; width: fit-content; margin: 0 auto 1.6rem; padding: .25rem; border: 1px solid #ffffff40; border-radius: 99px; background: #ffffff14; }
+.who-for legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.who-for label { position: relative; }
+.who-for input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.who-for span { position: relative; display: flex; align-items: center; justify-content: center; gap: .5rem; width: 7.75rem; min-height: 2.5rem; font-weight: 500; font-size: 1rem; transition: color .35s; }
+.who-for svg { width: 1rem; fill: currentColor; transition: transform .6s cubic-bezier(.2, .8, .2, 1); }
+.who-for label:first-of-type::before { content: ""; position: absolute; inset: 0; border-radius: 99px; background: var(--sand); transition: transform .5s cubic-bezier(.3, 1.25, .4, 1); }
+.who-for:has(#who-agent:checked) label:first-of-type::before { transform: translateX(100%); }
+.who-for input:checked + span { color: #062a75; }
+.who-for #who-agent:checked + span svg { transform: rotate(180deg) scale(1.15); }
+.who-for #who-human:checked + span svg { transform: translateY(-1px) scale(1.12); }
+.who-for input:focus-visible + span { outline: 3px solid #fff; outline-offset: 2px; border-radius: 99px; }
+.lead { display: grid; } .lead p { grid-area: 1 / 1; transition: opacity .45s, translate .6s cubic-bezier(.2, .8, .2, 1), visibility .45s; }
+.hero:not(:has(#who-agent:checked)) p.as-agent, .hero:has(#who-agent:checked) p.as-human { opacity: 0; visibility: hidden; translate: 0 .7rem; }
+.hero:not(:has(#who-agent:checked)) .btn.as-agent, .hero:has(#who-agent:checked) .btn.as-human { display: none; }
+
 /* Coming into view. The class is only set by a script that also takes these away again. */
 .anim .wait { opacity: 0; translate: 0 2.5rem; }
 .anim footer .wait { translate: 0 .5rem; }
@@ -126,4 +142,4 @@
 
 @media (max-width: 62rem) { .rail { display: none; } .rail + .grid { margin-top: 3.5rem; } .four li { --s: 0s !important; } .grid > li > .deep { max-height: 20rem; } .step { max-width: 13rem; } }
 @media (max-width: 40rem) { .pays div { grid-template-columns: minmax(0, 1fr) 6rem; } .pays dt { grid-column: 1 / -1; } .end { min-height: 38rem; } }
-@media (prefers-reduced-motion: reduce) { .btn, .says p, .out span { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .btn, .says p, .out span, .lead p, .who-for *, .who-for label::before { transition: none; } }

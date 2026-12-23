@@ -2,17 +2,20 @@
 
 [![The Arrabon website: spam protection for Stellar's open source projects](docs/img/landing.png)](https://milliebanned.github.io/arrabon/)
 
-**Arrabon protects Stellar's open source projects from spam pull requests. Someone new locks a small deposit in a Stellar smart contract before their work is reviewed. Accepted work gets it back. Spam doesn't.**
+**Arrabon protects Stellar's open source projects from spam pull requests. A newcomer, human or AI agent, locks a small deposit in a Stellar smart contract before their work is reviewed. Accepted work gets it back. Spam doesn't.**
 
 ## Who it is for
 
 Maintainers of open source projects on Stellar, and the people and AI agents who send them work.
 
-* **A lot of work arrives at once.** [Stellar Wave](https://www.drips.network/wave/stellar) pays people to fix issues in Stellar
-  projects. In its first ten days, almost 600 people had [over 3,000 pull requests merged](https://www.drips.network/blog/posts/wave-2-changelog).
-  Its organisers have since added limits "to curb spam".
-* **Reviewers are short of time.** [Stellar's contributing rules](https://github.com/stellar/.github/blob/HEAD/CONTRIBUTING.md)
-  say "Maintainer and reviewer time is limited", and that unsolicited pull requests "will be closed without an explanation and reported as spam".
+Stellar's own teams have described the problem:
+
+* **JavaScript library:** outside pull requests have gone up, and they are ["taking up a significant amount of reviewer time that could be spent on higher priority issues"](https://github.com/stellar/js-stellar-sdk/pull/1728).
+* **Wallet:** ["Reviewer time is the scarcest resource this project has"](https://github.com/stellar/freighter/blob/HEAD/CONTRIBUTING.md).
+  AI makes it easy to produce large amounts of code, and "Human review capacity does not scale with it."
+* **All Stellar repositories:** unsolicited pull requests ["will be closed without an explanation and reported as spam"](https://github.com/stellar/.github/blob/HEAD/CONTRIBUTING.md).
+* **Stellar Wave**, which pays people to fix issues in Stellar projects, had [over 3,000 pull requests merged](https://www.drips.network/blog/posts/wave-2-changelog) in its first
+  ten days. Its organisers then added limits "to curb spam".
 
 Arrabon gives a project another choice: let newcomers in, with a deposit. It runs on GitHub, where Stellar's code lives, so
 any other GitHub project can use it too.

@@ -66,7 +66,7 @@ canvas { display: block; touch-action: pan-y; }
 .four li::before { content: counter(s); font: 300 3.5rem/1 "Fraunces", Georgia, serif; margin-bottom: 2.5rem; }
 .grid a { font-weight: 600; margin-top: 1rem; align-self: flex-start; }
 .three li p { flex: 1; }
-.runs a + a { margin-top: .4rem; }
+.grid a + a { margin-top: .4rem; }
 .tilt { border: 0; gap: 1rem; }
 .tilt > li, .tilt > li:first-child { border: 1px solid var(--line); border-radius: 6px; background: var(--card, var(--pale)); transform: perspective(60rem) rotateX(var(--y, 0deg)) rotateY(var(--x, 0deg)); transform-style: preserve-3d; transition: transform .25s ease-out, box-shadow .25s; }
 .tilt > li > *, .tilt > li::before { transition: transform .25s ease-out; }
@@ -100,7 +100,7 @@ footer a { margin-right: 1.5rem; }
   .ground { margin-top: -1.5rem; }
   .top .line { display: none; }
   .cta { gap: .5rem; }
-  .cta .btn { min-height: 3.1rem; padding-inline: .9rem; font-size: 1rem; }
+  .cta .btn { min-height: 3.1rem; padding-inline: .7rem; font-size: .9375rem; }
   .four { grid-template-columns: minmax(0, 1fr); }
   .four li { border-left: 0; }
   .four li + li { border-top: 1px solid var(--line); }

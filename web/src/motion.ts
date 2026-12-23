@@ -41,7 +41,7 @@ export function startMotion(root: HTMLElement): void {
   word.replaceChildren(...letters);
   word.classList.add("away");
 
-  const parts = all("header, .lead, .hero .cta, .strip li, main .sub, .vault, .flow, .grid > li, .pays > div, .network, main .hint, .more, .end .cta, footer > p:not(.word)");
+  const parts = all("header, .who-for, .lead, .hero .cta, .strip li, main .sub, .vault, .flow, .grid > li, .pays > div, .network, main .hint, .more, .end .cta, footer > p:not(.word)");
   for (const el of parts) {
     const among = [...el.parentElement!.children].filter((x) => x.tagName === el.tagName).indexOf(el);
     const hero = el.closest(".hero");
