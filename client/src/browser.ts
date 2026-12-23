@@ -12,6 +12,7 @@ export * from "./repofile.js";
 export * from "./github.js";
 export * from "./signer.js";
 export * from "./auth-check.js";
+export * from "./funding.js";
 export { resolveConfig, type ClientConfig, type ConfigInput, type Env } from "./config.js";
 export type { NativeAccount, Review, Transport, WriteOptions, WriteOutcome } from "./transport.js";
 export { StellarTransport, type TransportTiming } from "./chain.js";

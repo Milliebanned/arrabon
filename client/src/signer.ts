@@ -62,3 +62,8 @@ export function signerFromSecret(secret: string): Signer {
   }
   return new KeypairSigner(Keypair.fromSecret(s));
 }
+
+/** A new random secret key. The caller decides where it is kept. */
+export function newSecret(): string {
+  return Keypair.random().secret();
+}

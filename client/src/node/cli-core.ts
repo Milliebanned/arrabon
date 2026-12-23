@@ -15,7 +15,7 @@ import type { RepoConfigFile, TxResult } from "../types.js";
 import { VERSION } from "../version.js";
 import { loadRepoConfigFile } from "./config-file.js";
 import { defaultKeyFile, loadOrCreateKeyFile, loadSigner } from "./keys.js";
-import { ensureFunded } from "./setup.js";
+import { ensureFunded } from "../funding.js";
 
 export const EXIT = { OK: 0, FAILURE: 1, USAGE: 2, NEGATIVE: 3 } as const;
 

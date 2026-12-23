@@ -1,8 +1,8 @@
-import type { BondClient } from "../client.js";
-import { TESTNET } from "../constants.js";
-import { RpcError } from "../errors.js";
-import type { FetchLike } from "../github.js";
-import type { NativeAccount } from "../transport.js";
+import type { BondClient } from "./client.js";
+import { TESTNET } from "./constants.js";
+import { RpcError } from "./errors.js";
+import type { FetchLike } from "./github.js";
+import type { NativeAccount } from "./transport.js";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -25,5 +25,5 @@ export async function ensureFunded(client: BondClient, address: string, opts: { 
     if (problem && i >= 3) break;
     await sleep(opts.retryMs ?? 1500);
   }
-  throw new RpcError(`${problem || "Friendbot answered, but the account has not appeared yet"}. Run "bondctl setup" again in a minute; the same key will be used.`);
+  throw new RpcError(`${problem || "Friendbot answered, but the account has not appeared yet"}. Try again in a minute; the same key will be used.`);
 }
