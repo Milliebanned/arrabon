@@ -57,7 +57,7 @@
     {
       "id": "issue8-post",
       "hash": "a2434a166f5cec2d4976e29165734a7de3c09ca2e7906032070b5361bf6f0008",
-      "what": "Issue #8: deposit posted with arrabon after the bot had closed the unpaid issue",
+      "what": "Issue #8: deposit posted with bondctl after the bot had closed the unpaid issue",
       "call": "post_bond",
       "moves": [
         {
@@ -123,13 +123,130 @@
           "asset_type": "native"
         }
       ]
+    },
+    {
+      "id": "issue10-post",
+      "hash": "03e674d6c7d21dc1cf75fbd4ea21a4340540c4778ce23cca4e6371fcac58fc50",
+      "what": "Issue #10: the usual 5 XLM",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "issue10-accept",
+      "hash": "97e6c40e94f7fe35d70eb832ef04b14556d60dd9bc8e2525f6d1f7bd4b5410a0",
+      "what": "Issue #10: accepted, paid back",
+      "call": "accept",
+      "moves": [
+        {
+          "from": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "to": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "issue11-post",
+      "hash": "fd243e611be5a9133b165ef01491b7f4f17e29063e6ed5829d6e16139f47029c",
+      "what": "Issue #11: 5 XLM while the bot asked for 10; it counted only once #10 was accepted",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "issue11-accept",
+      "hash": "970558550257de1059fc01da93f572659df1d45c078e4a8ea00727f44c2e93b4",
+      "what": "Issue #11: accepted, paid back",
+      "call": "accept",
+      "moves": [
+        {
+          "from": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "to": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "issue14-post",
+      "hash": "75964499f9e6d025263bcd2d4ae564bca536bd268d37c5ce97db027804c31296",
+      "what": "Issue #14: a raised deposit, 20 XLM",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "amount": "20.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "issue14-accept",
+      "hash": "557ef3dab1e30ef14cef34bdf4c3360bc84531ce00bdc40ba2d78708072c6bcb",
+      "what": "Issue #14: accepted, all 20 XLM paid back",
+      "call": "accept",
+      "moves": [
+        {
+          "from": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "to": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+          "amount": "20.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "page-post",
+      "hash": "d5191ae5db29cc010bde04e1ca14aadce1f104b364a96ff2e26b5e95c322830f",
+      "what": "Deposit for the sandbox posted from the web page's form, never linked to an item",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GCC5GCYWPX5ZRKA7XIBFIMFPTZMWYZEMPDOG55W7FKHSZGYDCNKL77S3",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "page-post-accept",
+      "hash": "77e357a0459e6e6ed5050079bd61a104d839498f3f82240572fce6a9fce33ced",
+      "what": "The same deposit, paid back",
+      "call": "accept",
+      "moves": [
+        {
+          "from": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "to": "GCC5GCYWPX5ZRKA7XIBFIMFPTZMWYZEMPDOG55W7FKHSZGYDCNKL77S3",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
     }
   ],
   "github": {
     "pullRequest": "https://github.com/Milliebanned/submission-bond-sandbox/pull/7",
     "issues": [
       "https://github.com/Milliebanned/submission-bond-sandbox/issues/8",
-      "https://github.com/Milliebanned/submission-bond-sandbox/issues/9"
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/9",
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/10",
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/11",
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/12",
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/13",
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/14"
     ]
   },
   "superseded": [
