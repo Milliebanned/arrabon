@@ -23,8 +23,8 @@ for (const dir of ["client", "web"]) {
 console.log("Building the page...");
 npm("web", "run", "build");
 
-const FILES = ["index.html", "landing.css", "landing.js", "app/index.html", "main.js", "style.css", "icon.svg"];
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
+const FILES = ["index.html", "fonts.css", "sans.woff2", "serif.woff2", "hero.webp", "landing.css", "landing.js", "app/index.html", "main.js", "style.css", "icon.svg"];
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2" };
 const server = createServer((req, res) => {
   const name = new URL(req.url, "http://localhost").pathname.slice(1).replace(/^$|\/$/, "$&index.html");
   if (name === "app") return res.writeHead(301, { location: "/app/" }).end();
@@ -36,5 +36,5 @@ server.on("error", (e) => {
   if (e.code !== "EADDRINUSE" || process.env.PORT) throw e;
   server.listen(0, "127.0.0.1"); // the usual port is taken: any free one will do
 });
-server.on("listening", () => console.log(`\nOpen http://localhost:${server.address().port} and press "Launch app", then "Start a practice round".\nPress Ctrl+C to stop.`));
+server.on("listening", () => console.log(`\nOpen http://localhost:${server.address().port} and press "Launch app", then "Lock a test deposit".\nPress Ctrl+C to stop.`));
 server.listen(wanted, "127.0.0.1");

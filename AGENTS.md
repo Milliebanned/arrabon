@@ -10,7 +10,7 @@ a GitHub Action that checks for it, a web page, and a client library with a CLI 
 so a person or an AI agent can post one. Stellar **testnet only**, with free test XLM that has no value.
 
 **Start the demo with one command:** `node scripts/demo.mjs` (Node 22.12+). It installs, builds and serves the web page.
-Open the printed address and press "Launch app", then "Start a practice round".
+Open the printed address and press "Launch app", then "Lock a test deposit".
 
 | Path | What | Language |
 |---|---|---|

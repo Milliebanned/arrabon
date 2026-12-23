@@ -3,17 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://soroban-testnet.stellar.org https://friendbot.stellar.org https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://soroban-testnet.stellar.org https://friendbot.stellar.org https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="A refundable deposit for issues and pull requests from people a project does not know yet. Runs on Stellar testnet.">
 <title>Arrabon app</title>
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="../style.css">
 <script type="module" src="../main.js"></script>
 </head>
 <body>
 <header>
-  <a class="brand" href="../"><img src="../icon.svg" alt="" width="24" height="24">Arrabon</a>
+  <a class="brand" href="../"><svg viewBox="3 4 26 24" aria-hidden="true"><path d="M12 4h8l9 24h-7.5L16 12.5 10.5 28H3z"/><circle cx="16" cy="24" r="3"/></svg>Arrabon</a>
   <nav>
     <a href="#try">Practice</a>
     <a href="#post">Post a deposit</a>
@@ -23,17 +24,18 @@
 
 <main id="main">
   <section id="try">
-    <h1>Play both sides</h1>
+    <h1>Try a deposit <em>from both sides</em></h1>
+    <p class="lead">First you lock <span id="play-amount">5 XLM</span> as the contributor. Then you decide what happens to it as the maintainer.</p>
     <div class="play">
-      <p>You lock <span id="play-amount">5 XLM</span>, then you decide as the maintainer. Real transactions on the Stellar test network, with free test money. No wallet needed.</p>
+      <p>Runs on Stellar testnet with free test money. You don't need a wallet.</p>
       <div id="play-track" class="track" data-at="you" aria-hidden="true">
         <div><b>Contributor</b><span>pays the deposit</span></div>
         <div><b>Contract</b><span>holds it</span></div>
-        <div><b>Locked for good</b><span>if marked as spam: nobody gets it</span></div>
+        <div><b>Locked for good</b><span>if marked as spam</span></div>
         <i class="coin">5</i>
       </div>
-      <p id="play-stage" class="play-stage" role="status">Nobody can earn from calling it spam: not the maintainer, not us.</p>
-      <div id="play-actions" class="row"><button type="button" id="play-start" class="primary">Start a practice round</button></div>
+      <p id="play-stage" class="play-stage" role="status">Press the button to lock your first deposit.</p>
+      <div id="play-actions" class="row"><button type="button" id="play-start" class="primary">Lock a test deposit</button></div>
       <ol id="play-log" class="log"></ol>
     </div>
   </section>
@@ -44,7 +46,7 @@
     <form id="post-form">
       <label for="post-repo">Project on GitHub</label>
       <div class="row"><input id="post-repo" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="owner/name"><button type="submit">Show its rules</button></div>
-      <label for="post-login">GitHub name of whoever opens the submission</label>
+      <label for="post-login">GitHub name of the person sending the work</label>
       <input id="post-login" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="octocat">
     </form>
     <div id="post-rules" aria-live="polite"></div>
@@ -64,7 +66,7 @@
 </main>
 
 <footer>
-  <p>Test network only, not audited: the money has no value. This page has no server and no tracking. Test accounts it makes are stored in this browser only. <a id="contract-link" href="#">The contract on Stellar testnet</a></p>
+  <p>Runs on Stellar testnet with test money. No tracking. Test accounts it makes are stored in this browser only. <a id="contract-link" href="#">The contract on Stellar testnet</a></p>
 </footer>
 <noscript><p class="error">This page needs JavaScript to talk to the Stellar network.</p></noscript>
 </body>
