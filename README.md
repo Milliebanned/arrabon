@@ -42,6 +42,7 @@ All three were opened by our own account in a [sandbox repository](https://githu
 | [Pull request #7](https://github.com/Milliebanned/submission-bond-sandbox/pull/7) | The bot asked for a deposit about 20 seconds after it was opened. A Claude agent read the rules and paid by itself ([full session](evidence/agent-run.md)). Then it was accepted | [paid](https://stellar.expert/explorer/testnet/tx/33cf4a196f335bede588522a5af044b3a13c382e406d70d99875c114f6ab5344), [paid back](https://stellar.expert/explorer/testnet/tx/383fed82ecf1492b4de139d5ebef5f826ac671ae5f9e705d765f3594419ee90e) |
 | [Issue #8](https://github.com/Milliebanned/submission-bond-sandbox/issues/8) | Nobody paid in time, so the bot closed it. A late deposit reopened it. Then it was marked as spam and closed | [paid](https://stellar.expert/explorer/testnet/tx/a2434a166f5cec2d4976e29165734a7de3c09ca2e7906032070b5361bf6f0008), [locked for good](https://stellar.expert/explorer/testnet/tx/0b232a46cdfac316f1e44b7e5d20dcc7c54d8e0f340458915c56d36d40abad5e) |
 | [Issue #9](https://github.com/Milliebanned/submission-bond-sandbox/issues/9) | Tried to reuse the deposit of #8. The bot refused it, and closed the issue when no new deposit came | none |
+| [Issues #10](https://github.com/Milliebanned/submission-bond-sandbox/issues/10), [#11](https://github.com/Milliebanned/submission-bond-sandbox/issues/11), [#12](https://github.com/Milliebanned/submission-bond-sandbox/issues/12) | The same person opens several. The second is asked for 10 XLM instead of 5, and falls back to 5 once the first is accepted | see [`evidence/github`](evidence/github/) |
 
 For #8 and #9 we cut the time to pay from 24 hours to 3 minutes and started the bot's check by hand, to show the closing
 without a day's wait. Issues and pull requests #1 to #6 used earlier contracts.
@@ -118,6 +119,8 @@ confirmed in seconds. Another chain could do this, and others have.
 | Web page: paying or deciding with the Freighter wallet | Built, **not tried with the real extension** |
 | `bondctl` and MCP server | Run live. 84 tests |
 | Action on issues and pull requests | Run live: asks, sees the payment, shows the decision, closes unpaid items and spam, reopens on a late deposit, refuses a reused one. 196 tests |
+| Growing deposit, Vouch list | Run live |
+| Newcomers with merged work elsewhere pay nothing | The search runs live; nobody who passes it has used our sandbox yet, so that result is covered by tests only |
 | Instant pull request checks | Run live. They need [one extra file and one repository setting](action/README.md#pull-requests), because GitHub blocks them by default |
 | Who would be asked? | [We looked back at 750 pull requests](study/README.md) in five well-known projects. The rules would have asked on 16% of them. 23 of those 122 were merged, so some good newcomers would still pay. About half of new authors' pull requests had no merge or close after 14 days, so we suggest giving the maintainer 14 days or more |
 | Does it reduce spam? | **Not measured.** No project outside our sandbox uses it yet |
