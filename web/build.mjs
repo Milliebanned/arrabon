@@ -12,7 +12,7 @@ if (!existsSync(join(root, "../client/node_modules/@stellar/stellar-sdk"))) {
 rmSync(join(root, "dist"), { recursive: true, force: true });
 mkdirSync(join(root, "dist"));
 await build({
-  entryPoints: [join(root, "src/main.ts"), join(root, "src/landing.ts")],
+  entryPoints: [join(root, "src/main.ts"), join(root, "src/landing.ts"), join(root, "src/scenes.ts")],
   outdir: join(root, "dist"),
   bundle: true,
   minify: true,
@@ -20,7 +20,7 @@ await build({
   platform: "browser",
   target: ["es2022"],
   define: { global: "globalThis" },
-  legalComments: "none",
+  legalComments: "eof",
   logLevel: "warning",
 });
 for (const f of ["index.html", "fonts.css", "hero.webp", "landing.css", "app/index.html", "style.css", "icon.svg"]) cpSync(join(root, "src", f), join(root, "dist", f));

@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="landing.css">
 <script src="landing.js"></script>
+<script type="module" src="scenes.js"></script>
 </head>
 <body>
 <div class="hero">
@@ -30,7 +31,8 @@
   <h1>A refundable deposit for <em>GitHub pull requests</em></h1>
   <p class="lead">When a stranger sends work to your project, they first lock a small deposit in a Stellar smart contract. Accepted work gets it back. Spam doesn't.</p>
   <p class="cta"><a class="btn blue" href="app/">Launch app</a><a class="btn white" href="#how">See how it works</a></p>
-  <div class="ground" role="img" aria-label="A coin standing at the centre of a rippled plain"></div>
+  <div class="ground" id="ground" role="img" aria-label="A coin standing at the centre of a rippling plain"></div>
+  <p class="hint">Spin the coin, tap it, or touch the ground</p>
   <ul class="strip">
     <li>Built on Stellar</li><li>Works on GitHub</li><li>Works for AI agents</li><li>Open source</li>
   </ul>
@@ -39,34 +41,30 @@
 <main>
 <section id="what">
   <h2>What happens to <em>the money</em></h2>
-  <p class="sub">The contract holds the deposit while the maintainer looks at the work. Press a result to see where the money goes.</p>
+  <p class="sub">Press a result and watch where the deposit goes.</p>
+  <div class="vault" id="vault" role="img" aria-label="A coin moves between the sender's wallet and a vault, which is the contract">
+    <span id="tag-sender">The sender</span><span id="tag-contract">The Stellar contract</span>
+  </div>
   <fieldset class="flow">
     <legend>Pick a result</legend>
-    <ul class="in" aria-label="What needs a deposit">
-      <li>New pull request</li><li>New issue</li><li>Work sent by an AI agent</li>
-    </ul>
-    <div class="card">
-      <p class="who"><img src="icon.svg" alt="" width="40" height="40"><span><b>Arrabon</b>on your pull request</span></p>
-      <p class="ask">This project asks new people for a 5 XLM deposit.</p>
-      <p class="paid">5 XLM locked on Stellar</p>
-      <div class="says">
-        <p class="held">Waiting for the maintainer to decide.</p>
-        <p class="yes"><b>5 XLM returned.</b> The maintainer accepted the work.</p>
-        <p class="none"><b>5 XLM returned.</b> The maintainer didn't answer in time.</p>
-        <p class="spam"><b>5 XLM lost.</b> It stays locked in the contract. Nobody gets it.</p>
-      </div>
-    </div>
     <div class="out">
+      <label><input type="radio" name="end" id="end-held" checked><span>Waiting</span></label>
       <label><input type="radio" name="end" id="end-yes"><span>Accepted</span></label>
       <label><input type="radio" name="end" id="end-none"><span>No answer</span></label>
       <label><input type="radio" name="end" id="end-spam"><span>Marked as spam</span></label>
+    </div>
+    <div class="says">
+      <p class="held"><b>5 XLM locked.</b> The contract holds it while the maintainer looks at the work.</p>
+      <p class="yes"><b>5 XLM returned.</b> The maintainer accepted the work.</p>
+      <p class="none"><b>5 XLM returned.</b> The maintainer didn't answer in time.</p>
+      <p class="spam"><b>5 XLM lost.</b> It stays locked in the contract. Nobody gets it.</p>
     </div>
   </fieldset>
 </section>
 
 <section id="how">
   <h2>How it <em>works</em></h2>
-  <ol class="grid four">
+  <ol class="grid four tilt">
     <li><h3>Someone new opens a pull request</h3><p>Or an issue. The Arrabon bot checks whether your project already knows them.</p></li>
     <li><h3>The bot asks for a deposit</h3><p>It comments with the amount you chose and a link to pay. No payment within your time limit, and it closes the pull request.</p></li>
     <li><h3>They lock the deposit</h3><p>They pay in the app and paste one line into their pull request. The bot sees the payment on Stellar.</p></li>
@@ -88,7 +86,7 @@
 
 <section>
   <h2>Who <em>uses it</em></h2>
-  <ul class="grid three">
+  <ul class="grid three tilt">
     <li><h3>Maintainers</h3><p>Set your deposit on Stellar and add the bot to your repository. It comments, labels and closes for you, and never holds money.</p><a href="https://github.com/Milliebanned/arrabon/tree/main/action#readme">Add it to your project</a></li>
     <li><h3>Contributors</h3><p>See a project's rules and its past decisions before you pay. Then lock the deposit in your browser.</p><a href="app/#post">Pay a deposit</a></li>
     <li><h3>AI agents</h3><p>Your coding agent can read the rules and pay its own deposit, up to a spending limit that you set.</p><a href="https://github.com/Milliebanned/arrabon/tree/main/client#use-it-from-an-ai-agent-mcp">Connect your agent</a></li>
@@ -98,6 +96,8 @@
 <section class="blue" id="stellar">
   <h2>Why it runs on <em>Stellar</em></h2>
   <p class="sub">The money is held by a smart contract on Stellar, not by us and not by the maintainer. The contract can only pay a deposit back to the person who paid it.</p>
+  <div class="network" id="network" role="img" aria-label="A turning ball of connected dots: the computers that run the Stellar network"></div>
+  <p class="hint">Each dot stands for a computer that runs Stellar. Tap to send a payment.</p>
   <ul class="grid three facts">
     <li><b>0</b><p>people who can take a deposit. No one owns the contract or can edit it.</p></li>
     <li><b>0.04 XLM</b><p>is the most we paid in network fees to lock a deposit.</p></li>
@@ -109,7 +109,7 @@
 <section id="live">
   <h2>Real examples <em>on GitHub</em></h2>
   <p class="sub">From our demo repository. Each one links to its transaction on Stellar.</p>
-  <ul class="grid three runs">
+  <ul class="grid three runs tilt">
     <li><h3>An AI agent paid its own deposit</h3><p>It read the rules, locked 5 XLM and got it back when its pull request was accepted.</p><a href="https://github.com/Milliebanned/submission-bond-sandbox/pull/7">Pull request #7</a><a href="https://stellar.expert/explorer/testnet/tx/383fed82ecf1492b4de139d5ebef5f826ac671ae5f9e705d765f3594419ee90e">Refund on Stellar</a></li>
     <li><h3>A repeat sender paid more</h3><p>Two earlier issues had no decision yet, so the bot asked for 20 XLM instead of 5. All 20 came back.</p><a href="https://github.com/Milliebanned/submission-bond-sandbox/issues/14">Issue #14</a><a href="https://stellar.expert/explorer/testnet/tx/557ef3dab1e30ef14cef34bdf4c3360bc84531ce00bdc40ba2d78708072c6bcb">Refund on Stellar</a></li>
     <li><h3>Spam lost its deposit</h3><p>The maintainer marked it as spam. The bot closed the issue and the 5 XLM stayed in the contract.</p><a href="https://github.com/Milliebanned/submission-bond-sandbox/issues/8">Issue #8</a><a href="https://stellar.expert/explorer/testnet/tx/0b232a46cdfac316f1e44b7e5d20dcc7c54d8e0f340458915c56d36d40abad5e">Decision on Stellar</a></li>
