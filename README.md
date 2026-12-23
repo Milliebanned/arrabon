@@ -6,7 +6,7 @@
 
 ## Who it is for
 
-Maintainers of open source projects on Stellar, and the people and AI agents who send them work.
+**Maintainers of open source projects on Stellar.** They add Arrabon to their repository, set the deposit and decide what is accepted. The people and AI agents who send them work pay the deposit when the bot asks for it.
 
 Stellar's own teams have described the problem:
 
@@ -64,11 +64,12 @@ The guide has the remaining steps for [projects](https://milliebanned.github.io/
 
 ## How it works
 
-1. Someone the project does not know opens a pull request or issue.
-2. A GitHub bot comments with the deposit it needs and a link to pay it.
-3. They pay, and paste the one line they get back into the description.
-4. The bot sees the deposit on Stellar and labels the submission `bond:posted`, so the maintainer knows to look.
-5. The maintainer accepts it or marks it as spam. If they do neither in time, anyone can send the refund.
+1. A maintainer adds Arrabon to their repository and sets the deposit.
+2. Someone the project does not know opens a pull request or issue.
+3. A GitHub bot comments with the deposit it needs and a link to pay it.
+4. They pay, and paste the one line they get back into the description.
+5. The bot sees the deposit on Stellar and labels the submission `bond:posted`, so the maintainer knows to look.
+6. The maintainer accepts it or marks it as spam. If they do neither in time, anyone can send the refund.
 
 ```mermaid
 flowchart LR
@@ -87,9 +88,9 @@ A deposit belongs to one project and one GitHub name, and covers one submission.
 
 | You are | You use | What it does |
 |---|---|---|
+| A maintainer | [GitHub Action](action/README.md) | Comments, labels and closes. It holds no key and cannot move money. You decide with the `arrabon` command |
 | A contributor | [The app](https://milliebanned.github.io/arrabon/app/) or the [`arrabon` command](client/README.md) | Shows the project's rules and past decisions, locks the deposit, gives you the line to paste |
 | An AI agent | [MCP server](client/README.md#use-it-from-an-ai-agent-mcp) | Reads the rules, pays and checks deposits, inside a spending limit its owner sets |
-| A maintainer | [GitHub Action](action/README.md) | Comments, labels and closes. It holds no key and cannot move money. You decide with the `arrabon` command |
 
 ## Who pays, and how much
 

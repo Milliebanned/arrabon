@@ -20,12 +20,12 @@
 
 <div class="intro">
   <h1>How to use <em>Arrabon</em></h1>
-  <p>Arrabon protects open source projects from spam. Newcomers lock a small deposit on Stellar before their work is reviewed. Accepted work gets it back. Spam doesn't.</p>
+  <p>Arrabon protects open source projects from spam. The project's owner turns it on. Newcomers then lock a small deposit on Stellar before their work is reviewed. Accepted work gets it back. Spam doesn't.</p>
   <h2 class="ask">What do you want to do?</h2>
   <ul class="paths">
-    <li><a href="#contributor"><b>Send work to a project</b><span>A project asked you for a deposit. Nothing to install.</span></a></li>
-    <li><a href="#agent"><b>Use it with my AI agent</b><span>Let your coding agent read the rules and pay its own deposit.</span></a></li>
-    <li><a href="#project"><b>Protect my project</b><span>Add the Arrabon bot to your GitHub repository.</span></a></li>
+    <li><a href="#project"><b>Protect my project</b><span>You own or run a project. Add the Arrabon bot and set the deposit.</span></a></li>
+    <li><a href="#contributor"><b>Send work to a project</b><span>A project that uses Arrabon asked you for a deposit. Nothing to install.</span></a></li>
+    <li><a href="#agent"><b>Use it with my AI agent</b><span>Let your agent pay the deposit when a project asks for one.</span></a></li>
   </ul>
 </div>
 
@@ -33,12 +33,12 @@
 <nav aria-label="Guide">
   <a href="#basics">How it works</a>
   <a href="#try">Try it first</a>
-  <a href="#contributor">Send work to a project</a>
-  <a href="#agent">Use an AI agent</a>
   <a href="#project">Protect your project</a>
   <a href="#allow" class="sub">Allow the check</a>
   <a href="#decide" class="sub">Accept or mark spam</a>
   <a href="#change" class="sub">Change the deposit</a>
+  <a href="#contributor">Send work to a project</a>
+  <a href="#agent">Use an AI agent</a>
   <a href="#amounts">Who pays, and how much</a>
   <a href="#install">Install the command</a>
   <a href="#help">If something goes wrong</a>
@@ -49,10 +49,11 @@
 <section id="basics">
   <h2>How it works</h2>
   <ol class="steps">
+    <li><p>A project's owner adds the Arrabon bot to their GitHub repository and sets the deposit.</p></li>
     <li><p>Someone the project doesn't know opens a pull request or an issue on GitHub.</p></li>
     <li><p>The Arrabon bot comments with the deposit it needs and a link to pay.</p></li>
     <li><p>They pay, and a smart contract on Stellar holds the money.</p></li>
-    <li><p>The project's maintainer decides.</p></li>
+    <li><p>The project's maintainer reviews the work and decides.</p></li>
   </ol>
   <table>
     <thead><tr><th>The maintainer</th><th>The deposit</th></tr></thead>
@@ -73,53 +74,6 @@
     <li><p>Now play the maintainer: accept the work, mark it as spam, or wait 60 seconds.</p></li>
     <li><p>Watch where the deposit goes. Each step links to the real transaction on Stellar.</p></li>
   </ol>
-</section>
-
-<section id="contributor">
-  <h2>Send work to a project</h2>
-  <p>You do this in your browser. There is nothing to install.</p>
-  <ol class="steps">
-    <li><h3>Open your pull request or issue as usual</h3><p>If the project already knows you, nothing else happens. If not, the bot comments on it and asks for a deposit.</p></li>
-    <li><h3>Follow the link in the bot's comment</h3><p>Press <b>Post the deposit in your browser</b>. The project and your GitHub name are already filled in. The page shows the amount, the time limit and how this project has treated earlier deposits.</p></li>
-    <li><h3>Lock the deposit</h3><p>Keep <b>A free test account kept in this browser</b> selected and press <b>Lock</b>. To use your own Stellar wallet, choose <b>Varial</b> and set it to Test Net.</p><p class="note">If the project asks for USDC, the page gives you an address and a link to Circle's free faucet. Choose <b>Stellar Testnet</b> there, paste the address, then come back and press <b>Lock</b> again.</p></li>
-    <li><h3>Paste the line you get</h3><p>It looks like this:</p><pre><code>Bond-Nonce: 00112233445566778899aabbccddeeff</code></pre><p>Edit the <b>description</b> of your pull request or issue, not a comment. Put the line on its own and save.</p></li>
-    <li><h3>Tell the bot to look</h3><p>On a pull request, leave any comment and the bot checks it right away. The label changes to <code>bond:posted</code>. Now the maintainer knows to look.</p></li>
-  </ol>
-  <h3>Getting your money back</h3>
-  <p>When the maintainer accepts your work, the deposit returns by itself. If the time runs out with no answer, open <a href="../app/#check">Check a deposit</a>, paste the deposit id from the bot's comment and press <b>Send the refund</b>.</p>
-</section>
-
-<section id="agent">
-  <h2>Use an AI agent</h2>
-  <p>Your agent gets its own test account and a spending limit. It can then read a project's rules, pay a deposit and check on it.</p>
-
-  <h3>The easy way: let your agent install it</h3>
-  <p>Paste this into Claude Code, or any coding agent that can run commands on your computer:</p>
-  <pre><code>Set up Arrabon for me. Clone https://github.com/Milliebanned/arrabon, then run "npm ci" and "npm run build" in its client folder. Then run "node dist/cli.js agent --max-amount 10" there. Add the MCP server it prints to your settings, and tell me when to restart you.</code></pre>
-
-  <h3>The manual way</h3>
-  <ol class="steps">
-    <li><p><a href="#install">Install the <code>arrabon</code> command</a>.</p></li>
-    <li><p>Give your agent an account and a limit. Here it can lock at most 10 XLM in one deposit:</p><pre><code>arrabon agent --max-amount 10</code></pre></li>
-    <li><p>The command prints what to do next, with your own file paths already filled in:</p>
-      <ul><li><b>Claude Code:</b> copy the line that starts with <code>claude mcp add</code> and run it.</li><li><b>Other AI tools:</b> copy the block it prints into the tool's MCP settings.</li></ul></li>
-    <li><p>Restart your AI tool.</p></li>
-  </ol>
-
-  <h3>What to say to your agent</h3>
-  <p>To check that it works:</p>
-  <pre><code>Does milliebanned/submission-bond-sandbox ask for an Arrabon deposit?</code></pre>
-  <p>To pay for your own pull request:</p>
-  <pre><code>Read the Arrabon rules for <i data-v="repo">owner/name</i> and show me the terms. If I say yes, post the deposit for my GitHub name, then add the line you get to my pull request's description.</code></pre>
-
-  <h3>What your agent can't do</h3>
-  <ul>
-    <li>Lock more than your limit in one deposit.</li>
-    <li>Lock more than five times that limit in total.</li>
-    <li>Have more than three deposits waiting at once.</li>
-    <li>Change any of these limits itself.</li>
-  </ul>
-  <p class="note">Check your agent's work before it is sent. <a href="https://github.com/stellar/.github/blob/HEAD/CONTRIBUTING.md">Stellar's own rules</a> ask for a human to review AI contributions first. <a href="https://github.com/Milliebanned/arrabon/tree/main/client#use-it-from-an-ai-agent-mcp">All agent settings</a></p>
 </section>
 
 <section id="project">
@@ -170,6 +124,53 @@ JSON</code></pre></details>
 
   <h3>Let people in without a deposit</h3>
   <p>Add GitHub names to <code>trusted</code> in <code>.github/arrabon.json</code>. For a longer list, use a <a href="https://github.com/mitchellh/vouch">Vouch</a> file. <a href="https://github.com/Milliebanned/arrabon/tree/main/action#config-githubarrabonjson">All project settings</a></p>
+</section>
+
+<section id="contributor">
+  <h2>Send work to a project</h2>
+  <p>You do this in your browser. There is nothing to install.</p>
+  <ol class="steps">
+    <li><h3>Open your pull request or issue as usual</h3><p>If the project already knows you, nothing else happens. If not, the bot comments on it and asks for a deposit.</p></li>
+    <li><h3>Follow the link in the bot's comment</h3><p>Press <b>Post the deposit in your browser</b>. The project and your GitHub name are already filled in. The page shows the amount, the time limit and how this project has treated earlier deposits.</p></li>
+    <li><h3>Lock the deposit</h3><p>Keep <b>A free test account kept in this browser</b> selected and press <b>Lock</b>. To use your own Stellar wallet, choose <b>Varial</b> and set it to Test Net.</p><p class="note">If the project asks for USDC, the page gives you an address and a link to Circle's free faucet. Choose <b>Stellar Testnet</b> there, paste the address, then come back and press <b>Lock</b> again.</p></li>
+    <li><h3>Paste the line you get</h3><p>It looks like this:</p><pre><code>Bond-Nonce: 00112233445566778899aabbccddeeff</code></pre><p>Edit the <b>description</b> of your pull request or issue, not a comment. Put the line on its own and save.</p></li>
+    <li><h3>Tell the bot to look</h3><p>On a pull request, leave any comment and the bot checks it right away. The label changes to <code>bond:posted</code>. Now the maintainer knows to look.</p></li>
+  </ol>
+  <h3>Getting your money back</h3>
+  <p>When the maintainer accepts your work, the deposit returns by itself. If the time runs out with no answer, open <a href="../app/#check">Check a deposit</a>, paste the deposit id from the bot's comment and press <b>Send the refund</b>.</p>
+</section>
+
+<section id="agent">
+  <h2>Use an AI agent</h2>
+  <p>Your agent gets its own test account and a spending limit. It can then read a project's rules, pay a deposit and check on it.</p>
+
+  <h3>The easy way: let your agent install it</h3>
+  <p>Paste this into Claude Code, or any coding agent that can run commands on your computer:</p>
+  <pre><code>Set up Arrabon for me. Clone https://github.com/Milliebanned/arrabon, then run "npm ci" and "npm run build" in its client folder. Then run "node dist/cli.js agent --max-amount 10" there. Add the MCP server it prints to your settings, and tell me when to restart you.</code></pre>
+
+  <h3>The manual way</h3>
+  <ol class="steps">
+    <li><p><a href="#install">Install the <code>arrabon</code> command</a>.</p></li>
+    <li><p>Give your agent an account and a limit. Here it can lock at most 10 XLM in one deposit:</p><pre><code>arrabon agent --max-amount 10</code></pre></li>
+    <li><p>The command prints what to do next, with your own file paths already filled in:</p>
+      <ul><li><b>Claude Code:</b> copy the line that starts with <code>claude mcp add</code> and run it.</li><li><b>Other AI tools:</b> copy the block it prints into the tool's MCP settings.</li></ul></li>
+    <li><p>Restart your AI tool.</p></li>
+  </ol>
+
+  <h3>What to say to your agent</h3>
+  <p>To check that it works:</p>
+  <pre><code>Does milliebanned/submission-bond-sandbox ask for an Arrabon deposit?</code></pre>
+  <p>To pay for your own pull request:</p>
+  <pre><code>Read the Arrabon rules for <i data-v="repo">owner/name</i> and show me the terms. If I say yes, post the deposit for my GitHub name, then add the line you get to my pull request's description.</code></pre>
+
+  <h3>What your agent can't do</h3>
+  <ul>
+    <li>Lock more than your limit in one deposit.</li>
+    <li>Lock more than five times that limit in total.</li>
+    <li>Have more than three deposits waiting at once.</li>
+    <li>Change any of these limits itself.</li>
+  </ul>
+  <p class="note">Check your agent's work before it is sent. <a href="https://github.com/stellar/.github/blob/HEAD/CONTRIBUTING.md">Stellar's own rules</a> ask for a human to review AI contributions first. <a href="https://github.com/Milliebanned/arrabon/tree/main/client#use-it-from-an-ai-agent-mcp">All agent settings</a></p>
 </section>
 
 <section id="amounts">
