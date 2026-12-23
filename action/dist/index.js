@@ -80827,10 +80827,16 @@ function problem(c) {
       return "";
   }
 }
+function helpLink(helpUrl, params, section) {
+  const u = new URL(helpUrl);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  if (!u.hash) u.hash = section;
+  return u.href;
+}
 function howTo(c) {
   const { config: config2, submission } = c;
   const lines = ["**How to post it**", ""];
-  if (config2.helpUrl) lines.push(`Start here: <${config2.helpUrl}>`, "", "Or use the command line (Node 22+, git):");
+  if (config2.helpUrl) lines.push(`**[Post the deposit in your browser](${helpLink(config2.helpUrl, { repo: config2.repo, login: submission.author.login, item: String(submission.number) }, "post")})**`, "", "Or use the command line (Node 22+, git):");
   else lines.push("With the command line (Node 22+, git):");
   const funding = config2.token === TESTNET_XLM ? "It also gets free testnet XLM from Stellar's faucet (Friendbot), which covers the deposit and fees." : `It also gets free testnet XLM for fees. You need the deposit token as well: \`${config2.token}\`. If you cannot get that token, say so in a comment here and a maintainer can decide.`;
   lines.push(
@@ -80843,7 +80849,7 @@ function howTo(c) {
     "",
     `\`setup\` creates a new Stellar **testnet** key on your computer. ${funding} Never paste a secret key on GitHub.`,
     "",
-    `You get one line back, \`Bond-Nonce: ...\`. Edit the **description** of this ${kindOf(c)} (not a comment) and add it on a line of its own.`
+    `You get one line back, \`Bond-Nonce: ...\`. Edit the **description** of this ${kindOf(c)} (not a comment) and add it on a line of its own.${submission.kind === "pull_request" ? " Then leave any comment here to have it checked right away." : ""}`
   );
   return lines.join("\n");
 }
@@ -80891,7 +80897,9 @@ The deposit in the description (\`${c.bondId}\`) was already refunded when this 
     case "posted":
       return `### Bond posted
 
-The deposit (\`${c.bondId}\`, ${c.bond ? amountOf(c.bond.amount, c.bond.token) : "?"}) is locked for this submission. ${c.bond ? decisionWindow(c.bond, c.now) : ""}${closedNote(c)}`;
+The deposit (\`${c.bondId}\`, ${c.bond ? amountOf(c.bond.amount, c.bond.token) : "?"}) is locked for this submission. ${c.bond ? decisionWindow(c.bond, c.now) : ""}${closedNote(c)}${c.config.helpUrl && c.bondId ? `
+
+Maintainers: [accept it or mark it as spam](${helpLink(c.config.helpUrl, { bond: c.bondId }, "check")}).` : ""}`;
     case "accepted":
       return `### Bond accepted
 
@@ -81752,7 +81760,7 @@ async function processItem(deps, cache, number, listed) {
 }
 
 // src/run.ts
-var SWEEP_EVENTS = /* @__PURE__ */ new Set(["schedule", "workflow_dispatch"]);
+var SWEEP_EVENTS = /* @__PURE__ */ new Set(["schedule", "workflow_dispatch", "push"]);
 var PR_EVENTS = /* @__PURE__ */ new Set(["pull_request_target", "pull_request"]);
 var UNCHECKED = /* @__PURE__ */ new Set(["rpc_error", "reuse_check_error"]);
 function numberInput(name) {
@@ -81776,8 +81784,9 @@ async function run(overrides = {}) {
   const maxItems = Math.max(1, Math.floor(numberInput("max-items") ?? 100));
   const { eventName: event, payload } = context2;
   const sweep = SWEEP_EVENTS.has(event);
+  const commented = event === "issue_comment" ? payload.issue?.number : void 0;
   const number = event === "issues" ? payload.issue?.number : PR_EVENTS.has(event) ? payload.pull_request?.number : void 0;
-  if (!sweep && number === void 0) {
+  if (!sweep && number === void 0 && commented === void 0) {
     warning(`Event "${event}" is not handled by submission-bond, or carried no issue or pull request; nothing to do.`);
     return;
   }
@@ -81831,7 +81840,16 @@ async function run(overrides = {}) {
       repoProblem = "unprotected";
       warning(`The on-chain rules for ${cfg.repo} are missing or differ from ${configPath} (maintainer, token or slashTo); it is not protected. Nothing was changed.`);
     } else {
-      const plan = planSweep(await gh.listOpen(), await gh.listClosedToRefresh(now()), { config: cfg, now: now(), max: maxItems });
+      let open2;
+      let closed = [];
+      if (commented === void 0) {
+        [open2, closed] = [await gh.listOpen(), await gh.listClosedToRefresh(now())];
+      } else {
+        const item = await gh.getSubmission(commented);
+        open2 = item.state === "open" ? [item] : [];
+        if (item.state === "closed" && item.labels.some(isBondLabel)) closed = [item];
+      }
+      const plan = planSweep(open2, closed, { config: cfg, now: now(), max: maxItems });
       work = plan.items.map((listed) => ({ number: listed.number, listed }));
       if (plan.skippedOld > 0) {
         info(

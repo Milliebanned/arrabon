@@ -446,7 +446,7 @@ test('routing: PR events, manual runs, unhandled events, dry run', async () => {
   assert.equal(pr.outputs.status, 'required');
   assert.equal((await w.fire('workflow_dispatch')).outputs.processed, '1');
   w.api.requests = [];
-  for (const [e, p] of [['push', {}], ['issue_comment', { issue: { number: 1 } }], ['issues', {}]] as const) await w.fire(e, p);
+  for (const [e, p] of [['watch', {}], ['issue_comment', {}], ['issues', {}]] as const) await w.fire(e, p);
   assert.deepEqual(w.api.requests, []);
 });
 test('routing: missing, invalid and foreign config; bad input', async () => {
@@ -471,4 +471,39 @@ test('routing: one failing item does not stop the others, and the job fails', as
   const r = await w.sweep();
   assert.equal(r.failed, true);
   assert.deepEqual(w.labels(2), ['bond:required']);
+});
+
+// ---- events that make up for GitHub's slow schedule -------------------------------------------------
+test('a comment checks that one pull request', async () => {
+  const w = world();
+  w.api.add({ number: 1, pr: true, body: line() });
+  w.api.add({ number: 2, body: 'x' });
+  w.chain.bonds.set(id('octocat'), bondInfo());
+  const r = await w.fire('issue_comment', { issue: { number: 1 } });
+  assert.deepEqual([w.labels(1), w.labels(2), r.outputs.processed], [['bond:posted'], [], '1']);
+});
+test('a comment on an old or closed issue that was never checked changes nothing', async () => {
+  const w = world();
+  w.api.add({ number: 1, body: 'x', createdAt: w.ago(24 * 30) });
+  w.api.add({ number: 2, body: 'x', state: 'closed' });
+  for (const number of [1, 2]) await w.fire('issue_comment', { issue: { number } });
+  assert.deepEqual([w.labels(1), w.labels(2), w.api.botComments(1), w.api.botComments(2)], [[], [], [], []]);
+});
+test('a comment on an item closed for lack of a bond reopens it once the bond is there', async () => {
+  const w = world();
+  w.api.add({ number: 1, body: 'x' });
+  await w.issue(1);
+  w.advance(25);
+  await w.sweep();
+  assert.equal(w.state(1), 'closed');
+  w.api.items.get(1)!.body = line();
+  w.chain.bonds.set(id('octocat'), bondInfo());
+  await w.fire('issue_comment', { issue: { number: 1 } });
+  assert.deepEqual([w.state(1), w.labels(1)], ['open', ['bond:posted']]);
+});
+test('a push checks everything', async () => {
+  const w = world();
+  w.api.add({ number: 1, body: 'x' });
+  await w.fire('push', { ref: 'refs/heads/main' });
+  assert.deepEqual(w.labels(1), ['bond:required']);
 });

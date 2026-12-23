@@ -15,13 +15,16 @@ Set `dry-run: 'true'` first to read the planned actions in the log. `dist/` is c
 
 ### Pull requests
 
-New and edited pull requests are picked up by the schedule, every 15 minutes in the example. No special permission is
-needed. GitHub can delay scheduled runs, and stops them in public repositories after 60 days without activity.
+New and edited issues are checked at once. Pull requests are checked by any comment on them (a person's, or another
+app's), by every push to the default branch, and by the schedule. No special permission is needed.
+
+**Do not count on the schedule alone.** The example asks for every 15 minutes, but GitHub gives no guarantee: in our
+sandbox it ran twice in the first 12 hours. It also stops in public repositories after 60 days without activity.
 
 For instant checks, add the `pull_request_target` trigger. Since 2 December 2026 GitHub
 [blocks that event in public repositories by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target):
 runs end in `startup_failure` with no jobs. An admin can allow it under Settings > Actions > Policies. The policy is an
-allowlist, so limit it to this workflow file and list `issues`, `schedule`, `workflow_dispatch` and `pull_request_target`.
+allowlist, so limit it to this workflow file and list `issues`, `issue_comment`, `push`, `schedule`, `workflow_dispatch` and `pull_request_target`.
 The plain `pull_request` event is no substitute: for forks its token is read-only.
 
 ## What it does
@@ -82,7 +85,7 @@ Read from the default branch, so only people who can push there can change it.
 | `graceHours` | no | hours between notice and closing, default `24` |
 | `trusted` | no | logins that need no bond, default `dependabot[bot]`, `renovate[bot]`, `github-actions[bot]` |
 | `trustedAssociations` | no | default `OWNER`, `MEMBER`, `COLLABORATOR`, `CONTRIBUTOR` (anyone with a merged commit) |
-| `helpUrl` | no | https page that helps submitters post a bond; linked first in the comment |
+| `helpUrl` | no | address of the Submission Bond web page. The comment links to it with the repo, login and number (or bond id) filled in |
 | `rpcUrl`, `network` | no | default `https://soroban-testnet.stellar.org`, `testnet` (the only one supported) |
 
 Setting `trusted` or `trustedAssociations` replaces the default list. Inputs and outputs are described in

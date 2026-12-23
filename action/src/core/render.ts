@@ -69,10 +69,18 @@ function problem(c: RenderContext): string {
   }
 }
 
+/** The configured help page, told which deposit this is about. All of these values are already public in the comment. */
+function helpLink(helpUrl: string, params: Record<string, string>, section: string): string {
+  const u = new URL(helpUrl);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  if (!u.hash) u.hash = section;
+  return u.href;
+}
+
 function howTo(c: RenderContext): string {
   const { config, submission } = c;
   const lines = ['**How to post it**', ''];
-  if (config.helpUrl) lines.push(`Start here: <${config.helpUrl}>`, '', 'Or use the command line (Node 22+, git):');
+  if (config.helpUrl) lines.push(`**[Post the deposit in your browser](${helpLink(config.helpUrl, { repo: config.repo, login: submission.author.login, item: String(submission.number) }, 'post')})**`, '', 'Or use the command line (Node 22+, git):');
   else lines.push('With the command line (Node 22+, git):');
   const funding =
     config.token === TESTNET_XLM
@@ -88,7 +96,7 @@ function howTo(c: RenderContext): string {
     '',
     `\`setup\` creates a new Stellar **testnet** key on your computer. ${funding} Never paste a secret key on GitHub.`,
     '',
-    `You get one line back, \`Bond-Nonce: ...\`. Edit the **description** of this ${kindOf(c)} (not a comment) and add it on a line of its own.`,
+    `You get one line back, \`Bond-Nonce: ...\`. Edit the **description** of this ${kindOf(c)} (not a comment) and add it on a line of its own.${submission.kind === 'pull_request' ? ' Then leave any comment here to have it checked right away.' : ''}`,
   );
   return lines.join('\n');
 }
@@ -146,7 +154,9 @@ function text(c: RenderContext): string | null {
       }
       return requiredBody(c);
     case 'posted':
-      return `### Bond posted\n\nThe deposit (\`${c.bondId}\`, ${c.bond ? amountOf(c.bond.amount, c.bond.token) : '?'}) is locked for this submission. ${c.bond ? decisionWindow(c.bond, c.now) : ''}${closedNote(c)}`;
+      return `### Bond posted\n\nThe deposit (\`${c.bondId}\`, ${c.bond ? amountOf(c.bond.amount, c.bond.token) : '?'}) is locked for this submission. ${c.bond ? decisionWindow(c.bond, c.now) : ''}${closedNote(c)}${
+        c.config.helpUrl && c.bondId ? `\n\nMaintainers: [accept it or mark it as spam](${helpLink(c.config.helpUrl, { bond: c.bondId }, 'check')}).` : ''
+      }`;
     case 'accepted':
       return `### Bond accepted\n\nA maintainer accepted this submission and the deposit (\`${c.bondId}\`) was refunded.${closedNote(c)}`;
     case 'slashed':

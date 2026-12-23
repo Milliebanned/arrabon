@@ -47,7 +47,19 @@ test('H6 the first comment gives a stranger everything needed', () => {
 
 test('H6 helpUrl comes before the command line when configured', () => {
   const b = bodyOf({ ...unbonded, config: okConfig({ helpUrl: 'https://help.example/bond' }) });
-  assert.ok(b.indexOf('<https://help.example/bond>') > 0 && b.indexOf('<https://help.example/bond>') < b.indexOf('git clone'));
+  const at = b.indexOf(`(https://help.example/bond?repo=acme%2Fwidgets&login=Octocat&item=${unbonded.submission.number}#post)`);
+  assert.ok(at > 0 && at < b.indexOf('git clone'));
+});
+
+test('a posted bond links the maintainer to the help page, only when one is configured', () => {
+  const posted = { bondLookup: { kind: 'ok' as const, value: bondInfo() } };
+  assert.match(bodyOf({ ...posted, config: okConfig({ helpUrl: 'https://help.example/bond' }) }), /Maintainers: \[accept it or mark it as spam\]\(https:\/\/help\.example\/bond\?bond=[0-9a-f]{64}#check\)/);
+  assert.doesNotMatch(bodyOf(posted), /Maintainers:/);
+});
+
+test('only pull requests are told that a comment triggers the check', () => {
+  assert.doesNotMatch(bodyOf(unbonded), /leave any comment/);
+  assert.match(bodyOf({ ...unbonded, submission: submission({ body: 'x', kind: 'pull_request' }) }), /leave any comment here/);
 });
 
 test('H6 native XLM is named and its free source given', () => {

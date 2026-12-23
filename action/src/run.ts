@@ -2,6 +2,7 @@ import * as core from '@actions/core';
 import * as github from '@actions/github';
 import { parseConfig } from './core/config';
 import { rulesMatch } from './core/decide';
+import { isBondLabel } from './core/labels';
 import { DEFAULT_LOOKBACK_DAYS, planSweep } from './core/sweep';
 import type { ConfigResult, Status, Submission } from './core/types';
 import { SorobanChainReader } from './io/chain';
@@ -9,7 +10,7 @@ import { DEFAULT_BOT_LOGIN, OctokitGitHub } from './io/github';
 import type { ChainReader } from './io/ports';
 import { RepoLookupCache, processItem, type ItemResult, type RunDeps } from './io/process';
 
-const SWEEP_EVENTS = new Set(['schedule', 'workflow_dispatch']);
+const SWEEP_EVENTS = new Set(['schedule', 'workflow_dispatch', 'push']);
 const PR_EVENTS = new Set(['pull_request_target', 'pull_request']);
 const UNCHECKED = new Set<Status>(['rpc_error', 'reuse_check_error']);
 
@@ -44,8 +45,10 @@ export async function run(overrides: RunOverrides = {}): Promise<void> {
 
   const { eventName: event, payload } = github.context;
   const sweep = SWEEP_EVENTS.has(event);
+  // GitHub also sends issue_comment for comments on pull requests.
+  const commented = event === 'issue_comment' ? payload.issue?.number : undefined;
   const number = event === 'issues' ? payload.issue?.number : PR_EVENTS.has(event) ? payload.pull_request?.number : undefined;
-  if (!sweep && number === undefined) {
+  if (!sweep && number === undefined && commented === undefined) {
     core.warning(`Event "${event}" is not handled by submission-bond, or carried no issue or pull request; nothing to do.`);
     return;
   }
@@ -107,7 +110,17 @@ export async function run(overrides: RunOverrides = {}): Promise<void> {
       repoProblem = 'unprotected';
       core.warning(`The on-chain rules for ${cfg.repo} are missing or differ from ${configPath} (maintainer, token or slashTo); it is not protected. Nothing was changed.`);
     } else {
-      const plan = planSweep(await gh.listOpen(), await gh.listClosedToRefresh(now()), { config: cfg, now: now(), max: maxItems });
+      let open: Submission[];
+      let closed: Submission[] = [];
+      if (commented === undefined) {
+        [open, closed] = [await gh.listOpen(), await gh.listClosedToRefresh(now())];
+      } else {
+        // The same choice as a full sweep, for one item: a comment on an old, never-checked issue must not start asking for a deposit.
+        const item = await gh.getSubmission(commented);
+        open = item.state === 'open' ? [item] : [];
+        if (item.state === 'closed' && item.labels.some(isBondLabel)) closed = [item];
+      }
+      const plan = planSweep(open, closed, { config: cfg, now: now(), max: maxItems });
       work = plan.items.map((listed) => ({ number: listed.number, listed }));
       if (plan.skippedOld > 0) {
         core.info(
