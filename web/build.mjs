@@ -23,7 +23,7 @@ await build({
   legalComments: "eof",
   logLevel: "warning",
 });
-for (const f of ["index.html", "fonts.css", "hero.webp", "landing.css", "app/index.html", "style.css", "icon.svg"]) cpSync(join(root, "src", f), join(root, "dist", f));
+for (const f of ["index.html", "fonts.css", "hero.webp", "landing.css", "motion.css", "app/index.html", "style.css", "icon.svg"]) cpSync(join(root, "src", f), join(root, "dist", f));
 const fonts = join(root, "node_modules/@fontsource-variable");
 cpSync(join(fonts, "instrument-sans/files/instrument-sans-latin-wght-normal.woff2"), join(root, "dist/sans.woff2"));
 cpSync(join(fonts, "fraunces/files/fraunces-latin-opsz-normal.woff2"), join(root, "dist/serif.woff2"));

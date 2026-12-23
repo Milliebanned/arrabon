@@ -23,7 +23,7 @@ for (const dir of ["client", "web"]) {
 console.log("Building the page...");
 npm("web", "run", "build");
 
-const FILES = ["index.html", "fonts.css", "sans.woff2", "serif.woff2", "hero.webp", "landing.css", "landing.js", "scenes.js", "app/index.html", "main.js", "style.css", "icon.svg"];
+const FILES = ["index.html", "fonts.css", "sans.woff2", "serif.woff2", "hero.webp", "landing.css", "motion.css", "landing.js", "scenes.js", "app/index.html", "main.js", "style.css", "icon.svg"];
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2" };
 const server = createServer((req, res) => {
   const name = new URL(req.url, "http://localhost").pathname.slice(1).replace(/^$|\/$/, "$&index.html");

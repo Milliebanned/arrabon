@@ -42,6 +42,7 @@ export function stage(host: HTMLElement, fov: number): Stage {
   new ResizeObserver(fit).observe(host);
   let last = 0;
   const frame = (ms: number) => {
+    if (document.documentElement.classList.contains("halt")) return void (last = 0);
     const now = ms / 1000;
     const dt = Math.min(0.05, last ? now - last : 0.016);
     last = now;

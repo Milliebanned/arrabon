@@ -10,10 +10,12 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="landing.css">
+<link rel="stylesheet" href="motion.css">
 <script src="landing.js"></script>
 <script type="module" src="scenes.js"></script>
 </head>
 <body>
+<svg class="sprite" width="0" height="0" aria-hidden="true"><symbol id="coin" viewBox="0 0 32 32"><circle class="c-n" cx="16" cy="16" r="16"/><circle class="c-r" cx="16" cy="16" r="13.4"/><path class="c-s" d="M13.6 8.6h4.8l5.4 14.4h-4.5L16 13.7 12.7 23H8.2z"/><circle class="c-s" cx="16" cy="20.6" r="1.8"/></symbol></svg>
 <div class="hero">
   <header>
     <a class="brand" href="./"><svg viewBox="3 4 26 24" aria-hidden="true"><path d="M12 4h8l9 24h-7.5L16 12.5 10.5 28H3z"/><circle cx="16" cy="24" r="3"/></svg>Arrabon</a>
@@ -43,10 +45,10 @@
 <section id="why">
   <h2>The problem <em>on Stellar</em></h2>
   <p class="sub">Stellar's code is open, and anyone can send a change. Sending one is free. Checking one takes a maintainer's time.</p>
-  <ul class="grid three tilt">
-    <li><h3>A lot of work arrives at once</h3><p>Stellar Wave pays people to fix issues in Stellar projects. In its first ten days, almost 600 people had over 3,000 pull requests merged.</p><a href="https://www.drips.network/blog/posts/wave-2-changelog">Stellar Wave numbers</a></li>
-    <li><h3>Reviewers are short of time</h3><p>Stellar's own contributing rules say: "Maintainer and reviewer time is limited."</p><a href="https://github.com/stellar/.github/blob/HEAD/CONTRIBUTING.md">Stellar's contributing rules</a></li>
-    <li><h3>So strangers get turned away</h3><p>Those rules close unsolicited pull requests and report them as spam. Arrabon gives a project another choice: let newcomers in, with a deposit.</p><a href="#how">See how it works</a></li>
+  <ul class="grid three tilt" data-play>
+    <li><svg class="fig deep pile" viewBox="0 0 320 170" aria-hidden="true"><g class="fall k0"><rect class="paper" x="28" y="138" width="150" height="19" rx="4"/><circle class="ink" cx="40" cy="147.5" r="4.5"/><path class="rule" d="M52 147.5h110"/></g><g class="fall k1"><rect class="paper" x="34" y="115" width="150" height="19" rx="4"/><circle class="ink" cx="46" cy="124.5" r="4.5"/><path class="rule" d="M58 124.5h110"/></g><g class="fall k2"><rect class="paper" x="24" y="92" width="150" height="19" rx="4"/><circle class="ink" cx="36" cy="101.5" r="4.5"/><path class="rule" d="M48 101.5h110"/></g><g class="fall k3"><rect class="paper" x="31" y="69" width="150" height="19" rx="4"/><circle class="ink" cx="43" cy="78.5" r="4.5"/><path class="rule" d="M55 78.5h110"/></g><g class="fall k4"><rect class="paper" x="22" y="46" width="150" height="19" rx="4"/><circle class="ink" cx="34" cy="55.5" r="4.5"/><path class="rule" d="M46 55.5h110"/></g><g class="fall k5"><rect class="paper" x="30" y="23" width="150" height="19" rx="4"/><circle class="ink" cx="42" cy="32.5" r="4.5"/><path class="rule" d="M54 32.5h110"/></g><text class="num count" data-to="3000" data-after="+" x="246" y="92">3,000+</text><text class="cap" x="246" y="114">merged</text></svg><h3>A lot of work arrives at once</h3><p>Stellar Wave pays people to fix issues in Stellar projects. In its first ten days, almost 600 people had over 3,000 pull requests merged.</p><a href="https://www.drips.network/blog/posts/wave-2-changelog">Stellar Wave numbers</a></li>
+    <li><svg class="fig deep clock" viewBox="0 0 320 170" aria-hidden="true"><rect class="tick k0" x="155.0" y="14.0" width="10" height="10" rx="2.5"/><rect class="tick k1" x="172.1" y="16.2" width="10" height="10" rx="2.5"/><rect class="tick k2" x="188.0" y="22.8" width="10" height="10" rx="2.5"/><rect class="tick k3" x="201.7" y="33.3" width="10" height="10" rx="2.5"/><rect class="tick k4" x="212.2" y="47.0" width="10" height="10" rx="2.5"/><rect class="tick k5" x="218.8" y="62.9" width="10" height="10" rx="2.5"/><rect class="tick k6" x="221.0" y="80.0" width="10" height="10" rx="2.5"/><rect class="tick k7" x="218.8" y="97.1" width="10" height="10" rx="2.5"/><rect class="tick k8" x="212.2" y="113.0" width="10" height="10" rx="2.5"/><rect class="tick k9" x="201.7" y="126.7" width="10" height="10" rx="2.5"/><rect class="tick k10" x="188.0" y="137.2" width="10" height="10" rx="2.5"/><rect class="tick k11" x="172.1" y="143.8" width="10" height="10" rx="2.5"/><rect class="tick k12" x="155.0" y="146.0" width="10" height="10" rx="2.5"/><rect class="tick k13" x="137.9" y="143.8" width="10" height="10" rx="2.5"/><rect class="tick k14" x="122.0" y="137.2" width="10" height="10" rx="2.5"/><rect class="tick k15" x="108.3" y="126.7" width="10" height="10" rx="2.5"/><rect class="tick k16" x="97.8" y="113.0" width="10" height="10" rx="2.5"/><rect class="tick k17" x="91.2" y="97.1" width="10" height="10" rx="2.5"/><rect class="tick k18" x="89.0" y="80.0" width="10" height="10" rx="2.5"/><rect class="tick k19" x="91.2" y="62.9" width="10" height="10" rx="2.5"/><rect class="tick k20" x="97.8" y="47.0" width="10" height="10" rx="2.5"/><rect class="tick k21" x="108.3" y="33.3" width="10" height="10" rx="2.5"/><rect class="tick k22" x="122.0" y="22.8" width="10" height="10" rx="2.5"/><rect class="tick k23" x="137.9" y="16.2" width="10" height="10" rx="2.5"/><circle class="ring" cx="160" cy="85" r="42"/><path class="hand" d="M160 85V53"/><path class="hour" d="M160 85l17 10"/><circle class="paper" cx="160" cy="85" r="4"/></svg><h3>Reviewers are short of time</h3><p>Stellar's own contributing rules say: "Maintainer and reviewer time is limited."</p><a href="https://github.com/stellar/.github/blob/HEAD/CONTRIBUTING.md">Stellar's contributing rules</a></li>
+    <li><svg class="fig deep gate" viewBox="0 0 320 170" aria-hidden="true"><clipPath id="gap"><path d="M166 58h40v77h-40z"/></clipPath><path class="ground-line" d="M24 136h272"/><path class="frame" d="M163 136V54h46v82"/><g clip-path="url(#gap)"><path class="door" d="M172 60v74M181 60v74M191 60v74M200 60v74"/></g><rect class="paper box" x="160" y="34" width="52" height="22" rx="4"/><path class="ink-line" d="M176 45h20"/><g class="who"><circle class="paper" cx="70" cy="98" r="10"/><path class="paper" d="M54 135c0-15 7-22 16-22s16 7 16 22z"/></g><g class="fee"><use href="#coin" x="128" y="62" width="24" height="24"/></g></svg><h3>So strangers get turned away</h3><p>Those rules close unsolicited pull requests and report them as spam. Arrabon gives a project another choice: let newcomers in, with a deposit.</p><a href="#how">See how it works</a></li>
   </ul>
 </section>
 
@@ -75,32 +77,33 @@
 
 <section id="how">
   <h2>How it <em>works</em></h2>
+  <div data-play><div class="rail" aria-hidden="true"><svg viewBox="0 0 32 32"><use href="#coin"/></svg></div>
   <ol class="grid four tilt">
-    <li><h3>Someone new opens a pull request</h3><p>Or an issue. The Arrabon bot checks whether your project already knows them.</p></li>
-    <li><h3>The bot asks for a deposit</h3><p>It comments with the amount you chose and a link to pay. No payment within your time limit, and it closes the pull request.</p></li>
-    <li><h3>They lock the deposit</h3><p>They pay in the app and paste one line into their pull request. The bot sees the payment on Stellar.</p></li>
-    <li><h3>You decide</h3><p>Accept the work, or mark it as spam. If you don't answer in time, anyone can send the deposit back.</p></li>
-  </ol>
+    <li><svg class="fig step branch" viewBox="0 0 240 120" aria-hidden="true"><path class="line" d="M8 92h224"/><path class="line draw" pathLength="1" d="M62 92c34 0 30-54 64-54h40"/><circle class="node" cx="30" cy="92" r="7"/><circle class="node" cx="62" cy="92" r="7"/><circle class="node" cx="206" cy="92" r="7"/><circle class="node full pop" cx="176" cy="38" r="11"/><path class="tick-line draw late" pathLength="1" d="M171 38h10M176 33v10"/></svg><h3>Someone new opens a pull request</h3><p>Or an issue. The Arrabon bot checks whether your project already knows them.</p></li>
+    <li><svg class="fig step ask" viewBox="0 0 240 120" aria-hidden="true"><path class="line bubble" d="M44 14h152a8 8 0 0 1 8 8v58a8 8 0 0 1-8 8H92l-20 18V88H44a8 8 0 0 1-8-8V22a8 8 0 0 1 8-8z"/><g class="dots"><circle cx="102" cy="51" r="5"/><circle cx="120" cy="51" r="5"/><circle cx="138" cy="51" r="5"/></g><g class="said"><use href="#coin" x="56" y="31" width="40" height="40"/><text class="num sm" x="108" y="61">5 XLM</text></g></svg><h3>The bot asks for a deposit</h3><p>It comments with the amount you chose and a link to pay. No payment within your time limit, and it closes the pull request.</p></li>
+    <li><svg class="fig step lock" viewBox="0 0 240 120" aria-hidden="true"><path class="line shackle" d="M97 56V40a23 23 0 0 1 46 0v16"/><rect class="node full" x="78" y="54" width="84" height="58" rx="8"/><g class="in"><use href="#coin" x="101" y="64" width="38" height="38"/></g></svg><h3>They lock the deposit</h3><p>They pay in the app and paste one line into their pull request. The bot sees the payment on Stellar.</p></li>
+    <li><svg class="fig step pick" viewBox="0 0 240 120" aria-hidden="true"><circle class="line" cx="66" cy="60" r="33"/><path class="line faint" d="M52 61l10 10 19-21M163 49l22 22M185 49l-22 22"/><circle class="node full yes" cx="66" cy="60" r="33"/><path class="mark-line m-yes" d="M52 61l10 10 19-21"/><circle class="line" cx="174" cy="60" r="33"/><circle class="node full no" cx="174" cy="60" r="33"/><path class="mark-line m-no" d="M163 49l22 22M185 49l-22 22"/></svg><h3>You decide</h3><p>Accept the work, or mark it as spam. If you don't answer in time, anyone can send the deposit back.</p></li>
+  </ol></div>
 </section>
 
 <section id="pays">
   <h2>Who <em>pays</em></h2>
   <p class="sub">People you trust never see the bot. You set the deposit for everyone else.</p>
-  <dl class="pays">
-    <div><dt>Your team and past contributors</dt><dd>Nothing</dd></div>
-    <div><dt>People you've vouched for in a <a href="https://github.com/mitchellh/vouch">Vouch</a> list</dt><dd>Nothing</dd></div>
-    <div><dt>Newcomers with three merged pull requests in other established projects</dt><dd>Nothing</dd></div>
-    <div><dt>Everyone else</dt><dd>Your deposit, such as 5 XLM or 5 USDC</dd></div>
-    <div><dt>Someone whose earlier work is still undecided</dt><dd>Double each time, up to 16 times</dd></div>
+  <dl class="pays" data-play>
+    <div><dt>Your team and past contributors</dt><dd>Nothing</dd><svg class="fig tag" viewBox="0 0 120 60" aria-hidden="true"><circle class="line" cx="96" cy="30" r="15"/><path class="line draw" pathLength="1" d="M89 31l5 5 10-11"/></svg></div>
+    <div><dt>People you've vouched for in a <a href="https://github.com/mitchellh/vouch">Vouch</a> list</dt><dd>Nothing</dd><svg class="fig tag" viewBox="0 0 120 60" aria-hidden="true"><circle class="line" cx="96" cy="30" r="15"/><path class="line draw" pathLength="1" d="M89 31l5 5 10-11"/></svg></div>
+    <div><dt>Newcomers with three merged pull requests in other established projects</dt><dd>Nothing</dd><svg class="fig tag" viewBox="0 0 120 60" aria-hidden="true"><circle class="line" cx="96" cy="30" r="15"/><path class="line draw" pathLength="1" d="M89 31l5 5 10-11"/></svg></div>
+    <div><dt>Everyone else</dt><dd>Your deposit, such as 5 XLM or 5 USDC</dd><svg class="fig tag" viewBox="0 0 120 60" aria-hidden="true"><g class="drop"><use href="#coin" x="79" y="13" width="34" height="34"/></g></svg></div>
+    <div><dt>Someone whose earlier work is still undecided</dt><dd>Double each time, up to 16 times</dd><svg class="fig tag" viewBox="0 0 120 60" aria-hidden="true"><rect class="chip k0" x="4" y="53.0" width="19" height="2.4" rx="1.2"/><rect class="chip k3" x="28" y="53.0" width="19" height="2.4" rx="1.2"/><rect class="chip k3" x="28" y="49.8" width="19" height="2.4" rx="1.2"/><rect class="chip k6" x="52" y="53.0" width="19" height="2.4" rx="1.2"/><rect class="chip k6" x="52" y="49.8" width="19" height="2.4" rx="1.2"/><rect class="chip k7" x="52" y="46.6" width="19" height="2.4" rx="1.2"/><rect class="chip k7" x="52" y="43.4" width="19" height="2.4" rx="1.2"/><rect class="chip k9" x="76" y="53.0" width="19" height="2.4" rx="1.2"/><rect class="chip k9" x="76" y="49.8" width="19" height="2.4" rx="1.2"/><rect class="chip k10" x="76" y="46.6" width="19" height="2.4" rx="1.2"/><rect class="chip k10" x="76" y="43.4" width="19" height="2.4" rx="1.2"/><rect class="chip k11" x="76" y="40.2" width="19" height="2.4" rx="1.2"/><rect class="chip k11" x="76" y="37.0" width="19" height="2.4" rx="1.2"/><rect class="chip k12" x="76" y="33.8" width="19" height="2.4" rx="1.2"/><rect class="chip k12" x="76" y="30.6" width="19" height="2.4" rx="1.2"/><rect class="chip k12" x="100" y="53.0" width="19" height="2.4" rx="1.2"/><rect class="chip k12" x="100" y="49.8" width="19" height="2.4" rx="1.2"/><rect class="chip k13" x="100" y="46.6" width="19" height="2.4" rx="1.2"/><rect class="chip k13" x="100" y="43.4" width="19" height="2.4" rx="1.2"/><rect class="chip k14" x="100" y="40.2" width="19" height="2.4" rx="1.2"/><rect class="chip k14" x="100" y="37.0" width="19" height="2.4" rx="1.2"/><rect class="chip k15" x="100" y="33.8" width="19" height="2.4" rx="1.2"/><rect class="chip k15" x="100" y="30.6" width="19" height="2.4" rx="1.2"/><rect class="chip k16" x="100" y="27.4" width="19" height="2.4" rx="1.2"/><rect class="chip k16" x="100" y="24.2" width="19" height="2.4" rx="1.2"/><rect class="chip k17" x="100" y="21.0" width="19" height="2.4" rx="1.2"/><rect class="chip k17" x="100" y="17.8" width="19" height="2.4" rx="1.2"/><rect class="chip k18" x="100" y="14.6" width="19" height="2.4" rx="1.2"/><rect class="chip k18" x="100" y="11.4" width="19" height="2.4" rx="1.2"/><rect class="chip k19" x="100" y="8.2" width="19" height="2.4" rx="1.2"/><rect class="chip k19" x="100" y="5.0" width="19" height="2.4" rx="1.2"/></svg></div>
   </dl>
 </section>
 
 <section>
   <h2>Who <em>uses it</em></h2>
-  <ul class="grid three tilt">
-    <li><h3>Stellar project maintainers</h3><p>Set your deposit in XLM or USDC and add the bot to your GitHub repository. It comments, labels and closes for you, and never holds money.</p><a href="https://github.com/Milliebanned/arrabon/tree/main/action#readme">Add it to your project</a></li>
-    <li><h3>Contributors</h3><p>See a project's rules and its past decisions before you pay. Then lock the deposit in your browser.</p><a href="app/#post">Pay a deposit</a></li>
-    <li><h3>AI agents</h3><p>Your coding agent can read the rules and pay its own deposit, up to a spending limit that you set.</p><a href="https://github.com/Milliebanned/arrabon/tree/main/client#use-it-from-an-ai-agent-mcp">Connect your agent</a></li>
+  <ul class="grid three tilt" data-play>
+    <li><svg class="fig deep labels" viewBox="0 0 320 170" aria-hidden="true"><g class="a"><rect class="paper" x="36" y="24" width="248" height="32" rx="5"/><circle class="ink" cx="54" cy="40" r="7"/><path class="rule" d="M72 40h84"/><g class="chip-l"><rect x="190" y="30" width="82" height="20" rx="10"/><text x="231" y="44.3">Paid</text></g></g><g class="b"><rect class="paper" x="36" y="69" width="248" height="32" rx="5"/><circle class="ink" cx="54" cy="85" r="7"/><path class="rule" d="M72 85h84"/><g class="chip-l"><rect x="190" y="75" width="82" height="20" rx="10"/><text x="231" y="89.3">Accepted</text></g></g><g class="c"><rect class="paper" x="36" y="114" width="248" height="32" rx="5"/><circle class="ink" cx="54" cy="130" r="7"/><path class="rule" d="M72 130h84"/><path class="strike" pathLength="1" d="M72 130h84"/><g class="chip-l"><rect x="190" y="120" width="82" height="20" rx="10"/><text x="231" y="134.3">Spam</text></g></g></svg><h3>Stellar project maintainers</h3><p>Set your deposit in XLM or USDC and add the bot to your GitHub repository. It comments, labels and closes for you, and never holds money.</p><a href="https://github.com/Milliebanned/arrabon/tree/main/action#readme">Add it to your project</a></li>
+    <li><svg class="fig deep window" viewBox="0 0 320 170" aria-hidden="true"><rect class="paper" x="50" y="20" width="220" height="132" rx="7"/><path class="rule" d="M50 42h220"/><circle class="ink" cx="64" cy="31" r="3"/><circle class="ink" cx="75" cy="31" r="3"/><circle class="ink" cx="86" cy="31" r="3"/><text class="tiny" x="68" y="60">Past decisions</text><path class="bar-bg" d="M70 72h180M70 86h180"/><path class="bar b1" pathLength="1" d="M70 72h150"/><path class="bar b2" pathLength="1" d="M70 86h48"/><g class="press"><rect class="ink" x="68" y="104" width="118" height="32" rx="4"/><text class="btn-t" x="127" y="125">Lock 5 XLM</text></g><g class="pop"><use href="#coin" x="208" y="102" width="36" height="36"/></g></svg><h3>Contributors</h3><p>See a project's rules and its past decisions before you pay. Then lock the deposit in your browser.</p><a href="app/#post">Pay a deposit</a></li>
+    <li><svg class="fig deep gauge" viewBox="0 0 320 170" aria-hidden="true"><path class="arc-bg" d="M80 132A80 80 0 0 1 240 132"/><path class="arc" pathLength="100" d="M80 132A80 80 0 0 1 240 132"/><path class="stop" d="M227 83l22-16"/><text class="cap" x="262" y="58">Limit</text><path class="needle" d="M160 132H98"/><circle class="paper" cx="160" cy="132" r="8"/><g class="pop k0"><use href="#coin" x="24" y="120" width="24" height="24"/></g><g class="pop k1"><use href="#coin" x="24" y="91" width="24" height="24"/></g><g class="pop k2"><use href="#coin" x="24" y="62" width="24" height="24"/></g></svg><h3>AI agents</h3><p>Your coding agent can read the rules and pay its own deposit, up to a spending limit that you set.</p><a href="https://github.com/Milliebanned/arrabon/tree/main/client#use-it-from-an-ai-agent-mcp">Connect your agent</a></li>
   </ul>
 </section>
 
@@ -109,10 +112,10 @@
   <p class="sub">The money is held by a smart contract on Stellar, not by us and not by the maintainer. The contract can only pay a deposit back to the person who paid it.</p>
   <div class="network" id="network" role="img" aria-label="A turning ball of connected dots: the computers that run the Stellar network"></div>
   <p class="hint">Each dot stands for a computer that runs Stellar. Tap to send a payment.</p>
-  <ul class="grid three facts">
-    <li><b>0</b><p>people who can take a deposit. No one owns the contract or can edit it.</p></li>
-    <li><b>0.04 XLM</b><p>is the most we paid in network fees to lock a deposit.</p></li>
-    <li><b>1</b><p>signature pays one deposit and nothing else.</p></li>
+  <ul class="grid three facts" data-play>
+    <li><b class="count" data-from="9" data-to="0">0</b><p>people who can take a deposit. No one owns the contract or can edit it.</p></li>
+    <li><b class="count" data-to="0.04" data-after=" XLM">0.04 XLM</b><p>is the most we paid in network fees to lock a deposit.</p></li>
+    <li><b class="count" data-from="9" data-to="1">1</b><p>signature pays one deposit and nothing else.</p></li>
   </ul>
   <p class="more"><a href="https://stellar.expert/explorer/testnet/contract/CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F">See the live contract on Stellar testnet</a></p>
 </section>
@@ -120,14 +123,18 @@
 <section id="live">
   <h2>Real examples <em>on GitHub</em></h2>
   <p class="sub">From our demo repository. Each one links to its transaction on Stellar.</p>
-  <ul class="grid three runs tilt">
-    <li><h3>An AI agent paid its own deposit</h3><p>It read the rules, locked 5 XLM and got it back when its pull request was accepted.</p><a href="https://github.com/Milliebanned/submission-bond-sandbox/pull/7">Pull request #7</a><a href="https://stellar.expert/explorer/testnet/tx/383fed82ecf1492b4de139d5ebef5f826ac671ae5f9e705d765f3594419ee90e">Refund on Stellar</a></li>
-    <li><h3>A repeat sender paid more</h3><p>Two earlier issues had no decision yet, so the bot asked for 20 XLM instead of 5. All 20 came back.</p><a href="https://github.com/Milliebanned/submission-bond-sandbox/issues/14">Issue #14</a><a href="https://stellar.expert/explorer/testnet/tx/557ef3dab1e30ef14cef34bdf4c3360bc84531ce00bdc40ba2d78708072c6bcb">Refund on Stellar</a></li>
-    <li><h3>Spam lost its deposit</h3><p>The maintainer marked it as spam. The bot closed the issue and the 5 XLM stayed in the contract.</p><a href="https://github.com/Milliebanned/submission-bond-sandbox/issues/8">Issue #8</a><a href="https://stellar.expert/explorer/testnet/tx/0b232a46cdfac316f1e44b7e5d20dcc7c54d8e0f340458915c56d36d40abad5e">Decision on Stellar</a></li>
+  <ul class="grid three runs tilt" data-play>
+    <li><svg class="fig track back" viewBox="0 0 280 84" aria-hidden="true"><path class="dash" d="M44 34h176"/><circle class="line" cx="26" cy="34" r="17"/><rect class="node full safe" x="222" y="10" width="48" height="48" rx="8"/><circle class="hole" cx="246" cy="34" r="16"/><g class="go k0"><use href="#coin" x="13" y="21" width="26" height="26"/></g><text class="tiny" x="26" y="76">Sender</text><text class="tiny" x="246" y="76">Contract</text></svg><h3>An AI agent paid its own deposit</h3><p>It read the rules, locked 5 XLM and got it back when its pull request was accepted.</p><a href="https://github.com/Milliebanned/submission-bond-sandbox/pull/7">Pull request #7</a><a href="https://stellar.expert/explorer/testnet/tx/383fed82ecf1492b4de139d5ebef5f826ac671ae5f9e705d765f3594419ee90e">Refund on Stellar</a></li>
+    <li><svg class="fig track back" viewBox="0 0 280 84" aria-hidden="true"><path class="dash" d="M44 34h176"/><circle class="line" cx="26" cy="34" r="17"/><rect class="node full safe" x="222" y="10" width="48" height="48" rx="8"/><circle class="hole" cx="246" cy="34" r="16"/><g class="go k0"><use href="#coin" x="13" y="21" width="26" height="26"/></g>
+<g class="go k1"><use href="#coin" x="13" y="21" width="26" height="26"/></g>
+<g class="go k2"><use href="#coin" x="13" y="21" width="26" height="26"/></g>
+<g class="go k3"><use href="#coin" x="13" y="21" width="26" height="26"/></g><text class="tiny" x="26" y="76">Sender</text><text class="tiny" x="246" y="76">Contract</text></svg><h3>A repeat sender paid more</h3><p>Two earlier issues had no decision yet, so the bot asked for 20 XLM instead of 5. All 20 came back.</p><a href="https://github.com/Milliebanned/submission-bond-sandbox/issues/14">Issue #14</a><a href="https://stellar.expert/explorer/testnet/tx/557ef3dab1e30ef14cef34bdf4c3360bc84531ce00bdc40ba2d78708072c6bcb">Refund on Stellar</a></li>
+    <li><svg class="fig track kept" viewBox="0 0 280 84" aria-hidden="true"><path class="dash" d="M44 34h176"/><circle class="line" cx="26" cy="34" r="17"/><rect class="node full safe" x="222" y="10" width="48" height="48" rx="8"/><circle class="hole" cx="246" cy="34" r="16"/><g class="go k0"><use href="#coin" x="13" y="21" width="26" height="26"/></g><text class="tiny" x="26" y="76">Sender</text><text class="tiny" x="246" y="76">Contract</text></svg><h3>Spam lost its deposit</h3><p>The maintainer marked it as spam. The bot closed the issue and the 5 XLM stayed in the contract.</p><a href="https://github.com/Milliebanned/submission-bond-sandbox/issues/8">Issue #8</a><a href="https://stellar.expert/explorer/testnet/tx/0b232a46cdfac316f1e44b7e5d20dcc7c54d8e0f340458915c56d36d40abad5e">Decision on Stellar</a></li>
   </ul>
 </section>
 
 <section class="blue end">
+  <div class="orbit" id="orbit" aria-hidden="true"></div>
   <h2>Try it <em>yourself</em></h2>
   <p class="sub">Lock a deposit, then decide what happens to it. It takes about a minute, uses free test money and needs no wallet.</p>
   <p class="cta"><a class="btn sand" href="app/">Launch app</a></p>
@@ -135,8 +142,9 @@
 </main>
 
 <footer>
+  <p class="word" aria-hidden="true">Arrabon</p>
   <p>Arrabon is the old Greek word for a deposit.</p>
-  <p><a href="https://github.com/Milliebanned/arrabon">GitHub</a><a href="https://github.com/Milliebanned/arrabon/tree/main/action#readme">Setup guide</a><a href="app/">App</a></p>
+  <p><a href="https://github.com/Milliebanned/arrabon">GitHub</a><a href="https://github.com/Milliebanned/arrabon/tree/main/action#readme">Setup guide</a><a href="app/">App</a><button type="button" id="still" hidden>Pause motion</button></p>
 </footer>
 </body>
 </html>

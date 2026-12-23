@@ -154,7 +154,10 @@ export function hero(host: HTMLElement): void {
     },
   });
 
+  let idle = 0;
   s.onFrame((dt, now) => {
+    idle = held || height > 0 ? 0 : idle + dt;
+    if (idle > 7) toss();
     if (!calm) uniforms.uTime.value += dt;
     if (height > 0 || speed > 0) {
       speed -= 26 * dt;
