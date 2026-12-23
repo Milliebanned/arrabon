@@ -48,6 +48,14 @@ export function rulesMatch(config: RepoConfigFile, repo: RepoInfo): boolean {
   return repo.token === config.token;
 }
 
+/**
+ * A deposit posted long before its submission would run out before a maintainer could call the submission spam. So at least
+ * half of the decision time must be left when the deposit is first seen here.
+ */
+export function leavesTimeToDecide(bond: BondInfo, now: Date): boolean {
+  return (Number(bond.deadline) - now.getTime() / 1000) * 2 >= Number(bond.deadline - bond.createdAt);
+}
+
 function noop(verdict: Verdict): Decision {
   return { verdict, actions: [] };
 }
@@ -129,6 +137,8 @@ export function decide(input: DecideInput): Decision {
     }
   }
   if (exempt) {
+    // A closed item is history: its record of what happened stays as it is.
+    if (submission.state === 'closed') return noop({ status: 'exempt', reason: exempt, notes: [`No bond required (${exempt}); already closed, left as it is.`] });
     return {
       verdict: { status: 'exempt', reason: exempt, notes: [`No bond required (${exempt}).`] },
       actions: [
@@ -163,7 +173,7 @@ export function decide(input: DecideInput): Decision {
 
     const since = previous.since ?? now.toISOString();
     const deadline = new Date(new Date(since).getTime() + effectiveGraceHours(input) * 3_600_000);
-    // Close only if an earlier run gave notice, never twice, and never when a maintainer may have just accepted the bond.
+    // Close only if an earlier run gave notice, never twice, and never when a maintainer has just accepted the bond.
     const canClose = reason !== 'already_settled' && !previous.closed;
     const closeNow = canClose && previous.since !== null && submission.state === 'open' && now >= deadline;
     const ctx: RenderContext = {
@@ -219,8 +229,10 @@ export function decide(input: DecideInput): Decision {
     if (input.priorUse.length > 0) {
       return required('nonce_reused', `Bond already used by ${input.priorUse.map((n) => `#${n}`).join(', ')}.`);
     }
-    if (bond.status === 'Accepted' || bond.status === 'TimedOut') {
-      return required('already_settled', `Bond ${bondId} was already ${bond.status} when first seen here.`);
+    if (bond.status === 'Accepted') return required('already_settled', `Bond ${bondId} was already accepted when first seen here.`);
+    if (bond.status === 'TimedOut') return required('already_refunded', `Bond ${bondId} was already refunded for lack of an answer when first seen here.`);
+    if (bond.status === 'Open' && !leavesTimeToDecide(bond, now)) {
+      return required('too_old', `Bond ${bondId} has less than half of its decision time left.`);
     }
     if (bond.status === 'Open' && need > repoInfo.minAmount && bond.amount < need) {
       return required('amount_too_low', `Bond ${bondId} holds ${bond.amount}, but ${need} is needed.`);

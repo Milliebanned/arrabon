@@ -190,7 +190,7 @@ test('6.6 Accepted / Open / TimedOut never close', () => {
 });
 test('6.6 Open bond past its decision window says anyone can claim_timeout', () => {
   const past = BigInt(Math.floor(NOW.getTime() / 1000) - 10);
-  const d = decide(input({ bondLookup: { kind: 'ok', value: bondInfo({ deadline: past }) } }));
+  const d = decide(input({ existingComment: linked, bondLookup: { kind: 'ok', value: bondInfo({ deadline: past }) } }));
   assert.equal(d.verdict.status, 'posted');
   assert.match(commentBody(d)!, /claim_timeout/);
 });

@@ -66,6 +66,10 @@ function problem(c: RenderContext): string {
       return 'The deposit in the description was made to a different maintainer address than the one this repository uses now.';
     case 'nonce_reused':
       return `The deposit in the description already belongs to ${(c.priorUse ?? []).map((n) => `#${n}`).join(', ')}. One deposit covers one submission, so this one needs its own.`;
+    case 'already_refunded':
+      return 'The deposit in the description was already paid back because nobody answered in time, so it no longer covers anything. Post a new one and replace the line.';
+    case 'too_old':
+      return 'The deposit in the description was posted too long ago: less than half of its decision time is left, which is not enough for a maintainer to look at this. Post a new one and replace the line. The old one comes back to you when its time ends.';
     case 'amount_too_low':
       return `The deposit in the description is ${c.bond ? amountOf(c.bond.amount, c.config.token) : 'too small'}, and this submission needs ${amountOf(c.amount ?? 0n, c.config.token)}. Post one of that size and replace the line. The smaller one comes back to you when its decision time ends.`;
     default:

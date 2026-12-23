@@ -140,7 +140,10 @@ export class OctokitGitHub implements GitHubPort {
   async countUndecidedBefore(submission: Submission, enforceFrom?: string): Promise<number | null> {
     try {
       const login = submission.author.login.toLowerCase();
-      return (await this.list({ state: 'open', creator: submission.author.login })).filter(
+      const creator = submission.author.login;
+      const since = new Date(Date.parse(submission.createdAt) - RECENT_DAYS * 86_400_000).toISOString();
+      const items = [...(await this.list({ state: 'open', creator })), ...(await this.list({ state: 'closed', creator, since }))];
+      return items.filter(
         (s) => s.number < submission.number && s.author.login.toLowerCase() === login && isUndecided(s, submission, enforceFrom),
       ).length;
     } catch {

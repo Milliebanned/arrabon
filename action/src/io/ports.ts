@@ -27,7 +27,7 @@ export interface GitHubPort {
   findPriorUse(use: BondUse): Promise<number[] | null>;
   /** Pull requests this person has merged in public repositories they do not own, with at least this many stars. Counts the latest 100. */
   countMergedElsewhere(login: string, minStars: number): Promise<number | null>;
-  /** The same author's earlier open items that wait for a deposit or a decision. `null` when GitHub could not be asked. */
+  /** The same author's earlier items that wait for a deposit or a decision, open or closed in the last week. `null` when GitHub could not be asked. */
   countUndecidedBefore(submission: Submission, enforceFrom?: string): Promise<number | null>;
   /** Every open issue and PR, oldest first. */
   listOpen(): Promise<Submission[]>;

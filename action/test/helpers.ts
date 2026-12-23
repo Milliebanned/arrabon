@@ -66,6 +66,12 @@ export function bondInfo(over: Partial<BondInfo> = {}): BondInfo {
   };
 }
 
+/** Times of a one-day bond posted `h` hours after NOW. */
+export function postedAt(h: number): Pick<BondInfo, 'createdAt' | 'deadline'> {
+  const createdAt = BigInt(Math.floor(NOW.getTime() / 1000) + h * 3600);
+  return { createdAt, deadline: createdAt + 86_400n };
+}
+
 export function submission(over: Partial<Submission> = {}): Submission {
   return {
     kind: 'issue',

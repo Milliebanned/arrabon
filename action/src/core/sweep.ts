@@ -7,13 +7,14 @@ export const DEFAULT_LOOKBACK_DAYS = 7;
 const ROTATE_MS = 5 * 60_000; // the shortest schedule GitHub allows
 
 /**
- * Does this earlier item of the same author still wait? Yes if we labelled it so. A bulk poster's items can arrive before
+ * Does this earlier item of the same author still wait? Yes if we labelled it so, even if it was closed in the last week:
+ * otherwise closing each one, opening the next and reopening them all later would dodge the growing deposit. A bulk poster's items can arrive before
  * the first label is set, so an unlabelled one counts too when it was opened less than a day before `than`.
  */
 export function isUndecided(s: Submission, than: Pick<Submission, 'createdAt'>, enforceFrom?: string): boolean {
-  if (s.state !== 'open') return false;
   const labels = s.labels.filter(isBondLabel).map((l) => l.toLowerCase());
   if (labels.length > 0) return labels.includes('bond:required') || labels.includes('bond:posted');
+  if (s.state !== 'open') return false;
   const created = Date.parse(s.createdAt);
   return Date.parse(than.createdAt) - created < 86_400_000 && !(enforceFrom && created < Date.parse(enforceFrom));
 }

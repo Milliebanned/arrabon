@@ -93,7 +93,8 @@ test('what counts as waiting', () => {
   const than = { createdAt: at(0) };
   const s = (over: object) => isUndecided(submission({ createdAt: at(100), ...over }), than);
   assert.deepEqual(['bond:required', 'bond:posted', 'bond:accepted', 'bond:expired', 'bond:slashed'].map((l) => s({ labels: [l] })), [true, true, false, false, false]);
-  assert.equal(s({ labels: ['bond:posted'], state: 'closed' }), false);
+  assert.equal(s({ labels: ['bond:posted'], state: 'closed' }), true, 'closing it does not end the wait');
+  assert.equal(s({ labels: [], state: 'closed', createdAt: at(1) }), false);
   assert.equal(s({ labels: [] }), false, 'an old item nobody was asked about');
   assert.equal(s({ labels: [], createdAt: at(1) }), true, 'a burst arrives before the first label');
   assert.equal(isUndecided(submission({ labels: [], createdAt: at(1) }), than, at(0.5)), false);

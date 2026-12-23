@@ -12,7 +12,7 @@ import { deriveBondId } from '../src/core/bondId';
 import { run } from '../src/run';
 import { TestDoubleChain } from './doubles/test-double-chain';
 import { BOT, TestDoubleGitHubApi } from './doubles/test-double-github-api';
-import { CONTRACT, MAINTAINER, NONCE, NOW, REPO, TOKEN, bondInfo, repoInfo } from './helpers';
+import { CONTRACT, MAINTAINER, NONCE, NOW, REPO, TOKEN, bondInfo, postedAt, repoInfo } from './helpers';
 
 const HOUR = 3_600_000;
 const id = (login: string, nonce = NONCE) => deriveBondId(REPO, login, nonce);
@@ -314,7 +314,7 @@ test('M8 posting the bond after a grace close reopens the item, also for a PR se
   assert.equal(w.state(1), 'closed');
   pr.body = line();
   pr.updatedAt = w.ago(0);
-  w.chain.bonds.set(id('octocat'), bondInfo());
+  w.chain.bonds.set(id('octocat'), bondInfo(postedAt(25)));
   await w.sweep();
   assert.deepEqual([w.state(1), w.labels(1)], ['open', ['bond:posted']]);
   assert.doesNotMatch(w.api.botComments(1)[0]!, /closed/);
@@ -329,7 +329,7 @@ test('M8 an item a maintainer closed is not reopened, and a failed reopen still 
     if (mode === 'maintainer') i.closedBy = 'maint';
     else w.api.failWhen = (m, p) => (m === 'PATCH' && p === '/issues/1' ? 422 : null);
     i.body = line();
-    w.chain.bonds.set(id('octocat'), bondInfo());
+    w.chain.bonds.set(id('octocat'), bondInfo(postedAt(25)));
     const r = await w.issue(1);
     assert.deepEqual([w.state(1), w.labels(1), r.failed], ['closed', ['bond:posted'], false], mode);
     assert.match(w.api.botComments(1)[0]!, /a maintainer can reopen it/);
@@ -382,7 +382,7 @@ test('race: a bond added while the run decides to close is seen before closing',
   const i = w.api.add({ number: 1 });
   await w.issue(1);
   w.advance(25);
-  w.chain.bonds.set(id('octocat'), bondInfo());
+  w.chain.bonds.set(id('octocat'), bondInfo(postedAt(25)));
   let reads = 0;
   w.api.before = (m, p) => { if (m === 'GET' && p === '/issues/1/comments' && ++reads === 1) i.body = line(); };
   await w.issue(1);
@@ -495,7 +495,7 @@ test('a comment on an item closed for lack of a bond reopens it once the bond is
   await w.sweep();
   assert.equal(w.state(1), 'closed');
   w.api.items.get(1)!.body = line();
-  w.chain.bonds.set(id('octocat'), bondInfo());
+  w.chain.bonds.set(id('octocat'), bondInfo(postedAt(25)));
   await w.fire('issue_comment', { issue: { number: 1 } });
   assert.deepEqual([w.state(1), w.labels(1)], ['open', ['bond:posted']]);
 });
@@ -564,4 +564,76 @@ test('people: the vouch file is read from the default branch; a missing one only
   const r = await w.issue(1);
   assert.match(r.log, /nobody counts as vouched/);
   assert.deepEqual(w.labels(1), ['bond:required']);
+});
+
+// ---- ways round the deposit, found by an outside review ------------------------------------------------------------
+test('dodge: a deposit aged before use is refused, and the item closes like any unpaid one', async () => {
+  for (const age of [13, 23.9, 30]) {
+    const w = world();
+    w.api.add({ number: 1, body: line() });
+    w.chain.bonds.set(id('octocat'), bondInfo(postedAt(-age)));
+    const r = await w.issue(1);
+    assert.deepEqual([r.outputs.status, w.labels(1)], ['required', ['bond:required']], String(age));
+    assert.match(w.api.botComments(1)[0]!, /less than half of its decision time/);
+    w.advance(25);
+    await w.sweep();
+    assert.equal(w.state(1), 'closed');
+  }
+});
+test('dodge: holding the line back until the deposit is nearly over does not help', async () => {
+  const w = world();
+  const i = w.api.add({ number: 1 });
+  w.chain.bonds.set(id('octocat'), bondInfo(postedAt(0)));
+  await w.issue(1);
+  w.advance(23);
+  i.body = line();
+  await w.issue(1);
+  assert.deepEqual(w.labels(1), ['bond:required']);
+});
+test('a deposit paid a little before or after opening counts, and once linked its age no longer matters', async () => {
+  for (const h of [-11, 0]) {
+    const w = world();
+    w.api.add({ number: 1, body: line() });
+    w.chain.bonds.set(id('octocat'), bondInfo(postedAt(h)));
+    await w.issue(1);
+    w.advance(12.5);
+    await w.issue(1);
+    assert.deepEqual(w.labels(1), ['bond:posted']);
+  }
+});
+test('dodge: a deposit that was already refunded does not stop the item from closing', async () => {
+  const w = world();
+  w.api.add({ number: 1, body: line() });
+  w.chain.bonds.set(id('octocat'), bondInfo({ status: 'TimedOut' }));
+  await w.issue(1);
+  assert.match(w.api.botComments(1)[0]!, /already paid back because nobody answered/);
+  w.advance(25);
+  await w.sweep();
+  assert.equal(w.state(1), 'closed');
+});
+test('dodge: closing each item before opening the next, then reopening all, still costs more each time', async () => {
+  const w = world();
+  for (let n = 1; n <= 6; n++) {
+    const i = w.api.add({ number: n, pr: true });
+    await w.issue(n);
+    Object.assign(i, { state: 'closed', closedBy: 'octocat' });
+  }
+  for (const i of w.api.items.values()) i.state = 'open';
+  await w.sweep();
+  const amounts = Array.from({ length: 6 }, (_, i) => /deposit of \*\*(\d+) testnet/.exec(w.api.botComments(i + 1)[0]!)![1]);
+  assert.deepEqual(amounts, ['1', '2', '4', '8', '16', '16']);
+});
+test('a closed item keeps its record when its author becomes exempt later', async () => {
+  const w = world();
+  const i = w.api.add({ number: 1 });
+  await w.issue(1);
+  w.advance(25);
+  await w.sweep();
+  const before = w.api.botComments(1)[0];
+  i.association = 'MEMBER';
+  await w.issue(1);
+  assert.equal(w.api.botComments(1)[0], before);
+  i.state = 'open';
+  await w.issue(1);
+  assert.match(w.api.botComments(1)[0]!, /No bond needed/);
 });

@@ -141,7 +141,9 @@ export type RequiredReason =
   | 'wrong_maintainer'
   | 'nonce_reused'
   | 'already_settled'
-  | 'amount_too_low';
+  | 'amount_too_low'
+  | 'already_refunded'
+  | 'too_old';
 
 export type ExemptReason = 'exempt_login' | 'exempt_association' | 'exempt_before_start' | 'exempt_vouched' | 'exempt_track_record';
 

@@ -121,8 +121,8 @@ Rules the checker applies, in order:
    `author_association` is in `trustedAssociations`, or the item was opened before `enforceFrom`,
    or the `vouchFile` vouches for them, or they have enough merged pull requests elsewhere (`trustMergedElsewhere`; not for
    someone the `vouchFile` denounces).
-4. Otherwise a valid bond is required. The amount is the contract's minimum, times `repeatMultiplier` for each earlier open
-   submission of the same author that waits for a deposit or a decision, at most 16 times. The notice records the amount;
+4. Otherwise a valid bond is required. The amount is the contract's minimum, times `repeatMultiplier` for each earlier
+   submission of the same author that waits for a deposit or a decision (open, or closed in the last week), at most 16 times. The notice records the amount;
    after that it can only go down.
 
 ## 6. What "valid bond" means to the checker
@@ -135,7 +135,8 @@ Given author login `L`, nonce `n`:
    invalidate it. The Action checks the amount only when section 5, rule 4 asked for more than the minimum.
 5. The same author has not used the bond on another issue or PR in the repo. The first valid use is recorded in a hidden
    line of the bot's comment and stays linked, even if the description is edited.
-   A bond that was already settled when first seen is not credited; the item is not closed for it.
+   When a bond is first seen it must be open with at least half of its decision time left. One that is too old, or was already
+   refunded for lack of an answer, does not count. One that was already accepted is not credited either, but the item is not closed for it.
 6. Status mapping:
 
 | Bond status | Label | Meaning |

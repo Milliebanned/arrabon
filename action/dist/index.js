@@ -80851,6 +80851,10 @@ function problem(c) {
       return "The deposit in the description was made to a different maintainer address than the one this repository uses now.";
     case "nonce_reused":
       return `The deposit in the description already belongs to ${(c.priorUse ?? []).map((n) => `#${n}`).join(", ")}. One deposit covers one submission, so this one needs its own.`;
+    case "already_refunded":
+      return "The deposit in the description was already paid back because nobody answered in time, so it no longer covers anything. Post a new one and replace the line.";
+    case "too_old":
+      return "The deposit in the description was posted too long ago: less than half of its decision time is left, which is not enough for a maintainer to look at this. Post a new one and replace the line. The old one comes back to you when its time ends.";
     case "amount_too_low":
       return `The deposit in the description is ${c.bond ? amountOf(c.bond.amount, c.config.token) : "too small"}, and this submission needs ${amountOf(c.amount ?? 0n, c.config.token)}. Post one of that size and replace the line. The smaller one comes back to you when its decision time ends.`;
     default:
@@ -80979,6 +80983,9 @@ function bondFits(config2, bond) {
 function rulesMatch(config2, repo) {
   return repo.token === config2.token;
 }
+function leavesTimeToDecide(bond, now) {
+  return (Number(bond.deadline) - now.getTime() / 1e3) * 2 >= Number(bond.deadline - bond.createdAt);
+}
 function noop3(verdict) {
   return { verdict, actions: [] };
 }
@@ -81041,6 +81048,7 @@ function decide(input) {
     }
   }
   if (exempt) {
+    if (submission.state === "closed") return noop3({ status: "exempt", reason: exempt, notes: [`No bond required (${exempt}); already closed, left as it is.`] });
     return {
       verdict: { status: "exempt", reason: exempt, notes: [`No bond required (${exempt}).`] },
       actions: [
@@ -81115,8 +81123,10 @@ function decide(input) {
     if (input.priorUse.length > 0) {
       return required("nonce_reused", `Bond already used by ${input.priorUse.map((n) => `#${n}`).join(", ")}.`);
     }
-    if (bond.status === "Accepted" || bond.status === "TimedOut") {
-      return required("already_settled", `Bond ${bondId} was already ${bond.status} when first seen here.`);
+    if (bond.status === "Accepted") return required("already_settled", `Bond ${bondId} was already accepted when first seen here.`);
+    if (bond.status === "TimedOut") return required("already_refunded", `Bond ${bondId} was already refunded for lack of an answer when first seen here.`);
+    if (bond.status === "Open" && !leavesTimeToDecide(bond, now)) {
+      return required("too_old", `Bond ${bondId} has less than half of its decision time left.`);
     }
     if (bond.status === "Open" && need > repoInfo.minAmount && bond.amount < need) {
       return required("amount_too_low", `Bond ${bondId} holds ${bond.amount}, but ${need} is needed.`);
@@ -81144,9 +81154,9 @@ function decide(input) {
 var DEFAULT_LOOKBACK_DAYS = 7;
 var ROTATE_MS = 5 * 6e4;
 function isUndecided(s, than, enforceFrom) {
-  if (s.state !== "open") return false;
   const labels = s.labels.filter(isBondLabel).map((l) => l.toLowerCase());
   if (labels.length > 0) return labels.includes("bond:required") || labels.includes("bond:posted");
+  if (s.state !== "open") return false;
   const created = Date.parse(s.createdAt);
   return Date.parse(than.createdAt) - created < 864e5 && !(enforceFrom && created < Date.parse(enforceFrom));
 }
@@ -81648,7 +81658,10 @@ var OctokitGitHub = class {
   async countUndecidedBefore(submission, enforceFrom) {
     try {
       const login = submission.author.login.toLowerCase();
-      return (await this.list({ state: "open", creator: submission.author.login })).filter(
+      const creator = submission.author.login;
+      const since = new Date(Date.parse(submission.createdAt) - RECENT_DAYS * 864e5).toISOString();
+      const items = [...await this.list({ state: "open", creator }), ...await this.list({ state: "closed", creator, since })];
+      return items.filter(
         (s) => s.number < submission.number && s.author.login.toLowerCase() === login && isUndecided(s, submission, enforceFrom)
       ).length;
     } catch {
