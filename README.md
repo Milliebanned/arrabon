@@ -16,6 +16,8 @@ cheaper still. With Arrabon, a stranger or their AI agent locks a small deposit 
 
 *A real round on Stellar testnet. The money is free test XLM; nothing here has value, and nothing here is audited.*
 
+**[Try it in your browser](https://milliebanned.github.io/arrabon/)**: play both sides on Stellar's test network, nothing to install.
+
 ## How to run it
 
 You need [Node](https://nodejs.org) 22.12 or newer. No wallet, account or key.
