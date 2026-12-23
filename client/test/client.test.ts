@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inspect } from "node:util";
 import { Keypair } from "@stellar/stellar-sdk";
+import { formatDuration, parseDuration } from "../src/amount.js";
 import * as browser from "../src/browser.js";
 import { ConfigError, OFFICIAL_CONTRACT_ID, decodeBond, fetchRepoConfigFile, loadOrCreateKeyFile, loadRepoPolicy, loadSigner, parseRepoConfigFile, repoConfigUrl, resolveConfig, signerFromSecret } from "../src/index.js";
 import { BOND_CONTRACT, CLASSIC_TOKEN, RpcServerDouble, githubDouble } from "./rpc-server-double.js";
@@ -132,4 +133,8 @@ test("package facts agree: node version matches the SDK, version is in sync", ()
   const sdk = JSON.parse(readFileSync(join(root, "node_modules/@stellar/stellar-sdk/package.json"), "utf8")) as { engines: { node: string } };
   assert.equal(pkg.engines.node, sdk.engines.node);
   assert.match(readFileSync(join(root, "src/version.ts"), "utf8"), new RegExp(`"${pkg.version}"`));
+});
+
+test("time limits are shown in the largest unit that fits exactly", () => {
+  assert.deepEqual(["14d", "1d", "90m", "24h", "1h", "61s"].map((t) => formatDuration(parseDuration(t))), ["14 days", "1 day", "90 minutes", "1 day", "1 hour", "61 seconds"]);
 });

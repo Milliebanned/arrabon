@@ -44,6 +44,13 @@ export function enforceCap(amount: bigint, cap: bigint): void {
   }
 }
 
+/** `1209600` -> `14 days`: the largest unit that divides it evenly. */
+export function formatDuration(secs: bigint): string {
+  for (const [size, name] of [[86_400n, "day"], [3_600n, "hour"], [60n, "minute"]] as const)
+    if (secs >= size && secs % size === 0n) return `${secs / size} ${name}${secs === size ? "" : "s"}`;
+  return `${secs} seconds`;
+}
+
 /** Parse a duration such as "86400", "90s", "30m", "24h" or "7d" into seconds. */
 export function parseDuration(text: string): bigint {
   const m = /^(\d+)([smhd]?)$/.exec(text.trim());

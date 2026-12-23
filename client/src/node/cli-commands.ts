@@ -1,4 +1,4 @@
-import { formatAmount, parseAmount, parseDuration, resolveCap } from "../amount.js";
+import { formatAmount, formatDuration, parseAmount, parseDuration, resolveCap } from "../amount.js";
 import { SLASH_NOTICE, TESTNET } from "../constants.js";
 import { ConfigError, ContractError, ValidationError, toBondError } from "../errors.js";
 import { canonicalRepo, validateBondId, validateLogin, validateNonce } from "../id.js";
@@ -54,6 +54,7 @@ const init: Command = async (session) => {
       "Next:",
       '  1. git add .github && git commit -m "Add Arrabon" && git push',
       `  2. Allow the pull request check on GitHub: ${GUIDE_URL}#allow`,
+      `  3. When deposits arrive, merge the pull request or add the label "accepted" or "spam". Then run: arrabon settle --repo ${repo}`,
     ],
     { repo, maintainer: s.publicKey, token, minAmount: rules.minAmount, timeoutSecs: rules.timeoutSecs, alreadyRegistered: already, files, keyFile: path, ...(tx ?? {}) },
   );
@@ -150,7 +151,7 @@ const status: Command = async (session) => {
     [
       `repo:        ${t.repo}`,
       `minimum:     ${describeAmount(r.minAmount, r.token, c.passphrase)}`,
-      `window:      ${r.timeoutSecs} seconds`,
+      `time limit:  ${formatDuration(BigInt(r.timeoutSecs))}`,
       `maintainer:  ${r.maintainer}`,
       `token:       ${r.token}`,
       `active:      ${r.active}`,
@@ -184,7 +185,7 @@ const post: Command = async (session) => {
           `repo:        ${p.repo}`,
           `deposit:     ${describeAmount(p.amount, p.token, c.passphrase)}`,
           `max fee:     ${fee(p.maxFeeStroops)}`,
-          `locked for:  up to ${p.windowSecs} seconds (you accept at most ${p.maxTimeoutSecs})`,
+          `locked for:  up to ${formatDuration(BigInt(p.windowSecs))} (you accept at most ${formatDuration(BigInt(p.maxTimeoutSecs))})`,
           `maintainer:  ${p.maintainer}`,
           `if slashed:  ${SLASH_NOTICE}`,
           `payer:       ${p.payer}`,

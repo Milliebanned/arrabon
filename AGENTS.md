@@ -45,7 +45,7 @@ python3 scripts/break-the-contract.py        # about 3 minutes: breaks the contr
 stellar contract build                       # optional; needs stellar-cli 30.x. Wasm 16.1 KB
 
 # client
-cd client && npm ci && npm run typecheck && npm test && npm run build     # 94 tests
+cd client && npm ci && npm run typecheck && npm test && npm run build     # 95 tests
 
 # action
 cd action && npm ci && npm run lint && npm test && npm run check-dist     # 208 tests; dist must match source
