@@ -63,7 +63,8 @@ export function network(host: HTMLElement): void {
     if (!calm) {
       ball.rotation.y += (0.12 + spin) * dt;
       spin *= Math.exp(-dt * 2);
-      if ((wait -= dt) < 0) {
+      wait -= dt;
+      if (wait < 0) {
         wait = 4.2;
         pay(at[Math.floor(Math.random() * NODES)]!);
       }

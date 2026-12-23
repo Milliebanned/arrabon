@@ -26,8 +26,10 @@ export class TestDoubleGitHubApi {
   comments: ApiComment[] = [];
   files = new Map<string, string>();
   requests: string[] = [];
-  /** Stars of the repositories where each login has merged pull requests. */
-  mergedElsewhere = new Map<string, number[]>();
+  /** Each login's merged pull requests: the stars of the project, or its name, stars and who merged. */
+  mergedElsewhere = new Map<string, Array<number | { project: string; stars: number; by?: string }>>();
+  /** What GitHub reports as left of the hourly allowance, before this request. */
+  requestsLeft: number | null = null;
   searches: string[] = [];
   /** Return a status to make a request fail. */
   failWhen: (method: string, path: string) => number | null = () => null;
@@ -75,8 +77,10 @@ export class TestDoubleGitHubApi {
     this.requests.push(`${method} ${path}`);
     this.before(method, path);
     const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+    if (this.requestsLeft !== null) this.requestsLeft--;
+    const quota: Record<string, string> = this.requestsLeft === null ? {} : { 'x-ratelimit-remaining': String(this.requestsLeft), 'x-ratelimit-resource': 'core' };
     const reply = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
-      new Response(status === 204 ? null : JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...headers } });
+      new Response(status === 204 ? null : JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...quota, ...headers } });
     const fail = this.failWhen(method, path);
     if (fail) return reply({ message: 'made to fail' }, fail);
     const page = (rows: unknown[]) => {
@@ -91,7 +95,10 @@ export class TestDoubleGitHubApi {
       const query = String((body.variables as { q: string }).q);
       this.searches.push(query);
       const login = / author:(\S+)/.exec(query)![1]!.toLowerCase();
-      return reply({ data: { search: { nodes: (this.mergedElsewhere.get(login) ?? []).map((stargazerCount) => ({ repository: { stargazerCount } })) } } });
+      return reply({ data: { search: { nodes: (this.mergedElsewhere.get(login) ?? []).map((m, i) => {
+        const { project, stars, by } = typeof m === 'number' ? { project: `project/${i}`, stars: m, by: undefined } : m;
+        return { mergedBy: { login: by ?? 'a-maintainer' }, repository: { nameWithOwner: project, stargazerCount: stars } };
+      }) } } });
     }
     if (method === 'GET' && path === '') return reply({ default_branch: 'main' });
     if (method === 'GET' && path.startsWith('/contents/')) {
@@ -118,6 +125,11 @@ export class TestDoubleGitHubApi {
     if (m && method === 'PATCH') {
       this.comments.find((c) => c.id === Number(m![1]))!.body = String(body.body);
       return reply({});
+    }
+    if (m && method === 'DELETE') {
+      const known = this.comments.some((c) => c.id === Number(m![1]));
+      this.comments = this.comments.filter((c) => c.id !== Number(m![1]));
+      return known ? reply(null, 204) : reply({ message: 'Not Found' }, 404);
     }
     m = /^\/issues\/(\d+)(\/comments|\/labels(?:\/(.+))?)?$/.exec(path);
     const item = m && this.items.get(Number(m[1]));

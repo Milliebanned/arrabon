@@ -19,7 +19,7 @@ export function parseMarker(body: string | null | undefined): MarkerResult {
   // Normalise line endings so `$` anchors behave the same for CRLF bodies.
   const text = (body ?? '').replace(/\r\n?/g, '\n');
   const ok = VALID.exec(text);
-  if (ok && ok[1]) return { kind: 'found', nonce: ok[1].toLowerCase() };
+  if (ok?.[1]) return { kind: 'found', nonce: ok[1].toLowerCase() };
   return ANY_LABEL.test(text) ? { kind: 'malformed' } : { kind: 'none' };
 }
 

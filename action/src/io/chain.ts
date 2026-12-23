@@ -20,7 +20,7 @@ export type SimOutcome =
 export function interpretSimulation(sim: rpc.Api.SimulateTransactionResponse): SimOutcome {
   if (rpc.Api.isSimulationError(sim)) {
     const m = CONTRACT_ERROR.exec(sim.error);
-    if (m && m[1]) return { kind: 'contract_error', code: Number(m[1]) };
+    if (m?.[1]) return { kind: 'contract_error', code: Number(m[1]) };
     return { kind: 'error', message: `simulation failed: ${sim.error.split('\n')[0]}` };
   }
   if (rpc.Api.isSimulationRestore(sim)) {

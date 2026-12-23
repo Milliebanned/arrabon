@@ -8,6 +8,7 @@ import { loadRepoPolicy, type FetchLike, type RepoPolicy } from "../github.js";
 import { canonicalRepo, validateLogin, validateNonce } from "../id.js";
 import { serializeBond, serializeRepo } from "../serialize.js";
 import type { Signer } from "../signer.js";
+import type { RepoConfigFile } from "../types.js";
 import { describeAmount } from "../tokens.js";
 import { DuplicateBondError, type AgentLedger } from "./agent-ledger.js";
 import { loadAgentPolicy, type AgentPolicy } from "./agent-policy.js";
@@ -39,6 +40,17 @@ export interface AgentToolDeps {
   fetch?: FetchLike | undefined;
 }
 
+// The file is written by strangers and an agent reads this reply, so only text that is a GitHub login gets through.
+const LOGIN_RE = /^[a-z\d](?:[a-z\d-]{0,38})(?:\[bot\])?$/i;
+const ASSOCIATION_RE = /^(OWNER|MEMBER|COLLABORATOR|CONTRIBUTOR|FIRST_TIME_CONTRIBUTOR|FIRST_TIMER|MANNEQUIN|NONE)$/i;
+const MAX_LOGINS = 50;
+
+function whoPaysNothing(file: RepoConfigFile) {
+  const logins = file.trusted.map((t) => t.trim()).filter((t) => LOGIN_RE.test(t));
+  const left_out = file.trusted.length - Math.min(logins.length, MAX_LOGINS);
+  return { logins: logins.slice(0, MAX_LOGINS), ...(left_out > 0 ? { left_out } : {}), github_associations: file.trustedAssociations.filter((a) => ASSOCIATION_RE.test(a)) };
+}
+
 function failure(err: unknown): ToolReply {
   const e = toBondError(err);
   // Only ever hand back a marker line that may have a bond behind it: an agent would paste any other one too.
@@ -66,8 +78,7 @@ export async function getRepoRule(deps: AgentToolDeps, args: { repo: string }): 
       record,
       if_slashed: SLASH_NOTICE,
       who_pays_nothing: {
-        logins: file.trusted,
-        github_associations: file.trustedAssociations,
+        ...whoPaysNothing(file),
         also: "The project may exempt people with merged work elsewhere or on its vouch list. Its bot decides. If the person may be exempt, open the submission first and post a deposit only if the bot asks: an exempt person's deposit is locked for nothing until the window ends.",
       },
       note: "record counts how this maintainer settled earlier bonds for this repo; many slashes mean a higher risk of losing the deposit. The deposit is refunded if the maintainer accepts, or if nobody decides before the window (timeoutSecs) ends. The counts can be inflated by a maintainer who deposits to themselves, and a new maintainer address starts at zero. Testnet tokens have no value.",

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nativeToScVal, rpc, xdr } from '@stellar/stellar-sdk';
+import { nativeToScVal, type rpc, xdr } from '@stellar/stellar-sdk';
 import { decodeBond, decodeRepo, decodeStatus } from '../src/core/decode';
 import { interpretSimulation, toResult } from '../src/io/chain';
 import { MAINTAINER, PAYER, TOKEN } from './helpers';

@@ -57,7 +57,7 @@
     {
       "id": "issue8-post",
       "hash": "a2434a166f5cec2d4976e29165734a7de3c09ca2e7906032070b5361bf6f0008",
-      "what": "Issue #8: deposit posted with bondctl after the bot had closed the unpaid issue",
+      "what": "Issue #8: deposit posted from the command line after the bot had closed the unpaid issue",
       "call": "post_bond",
       "moves": [
         {

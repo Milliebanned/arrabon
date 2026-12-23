@@ -14,11 +14,13 @@ export interface TransportTiming {
   pollIntervalMs: number;
   /** Re-send the same signed transaction this often until it is seen (safe: it is one transaction). */
   resendIntervalMs: number;
+  /** How long to wait for one answer from the server. */
+  requestTimeoutMs: number;
   /** After the time limit, how long to wait for the server to confirm that it passed. */
   graceMs: number;
 }
 
-const DEFAULT_TIMING: TransportTiming = { txTimeoutSecs: 120, pollIntervalMs: 1500, resendIntervalMs: 10_000, graceMs: 30_000 };
+const DEFAULT_TIMING: TransportTiming = { txTimeoutSecs: 120, pollIntervalMs: 1500, resendIntervalMs: 10_000, requestTimeoutMs: 20_000, graceMs: 30_000 };
 const HALF_XLM = 5_000_000n;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -56,6 +58,19 @@ export class StellarTransport implements Transport {
     this.#server = new rpc.Server(cfg.rpcUrl, { allowHttp: cfg.rpcUrl.startsWith("http://") });
   }
 
+  /** A server that accepts a request and never answers must not leave anybody waiting without a word. */
+  async #answer<T>(request: Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`the Stellar server did not answer within ${this.#timing.requestTimeoutMs / 1000} seconds`)), this.#timing.requestTimeoutMs);
+    });
+    try {
+      return await Promise.race([request, limit]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   get contractId(): string {
     return this.#cfg.contractId;
   }
@@ -66,7 +81,7 @@ export class StellarTransport implements Transport {
   async #simulate(tx: Transaction, called: string): Promise<rpc.Api.SimulateTransactionSuccessResponse> {
     let sim: rpc.Api.SimulateTransactionResponse;
     try {
-      sim = await this.#server.simulateTransaction(tx);
+      sim = await this.#answer(this.#server.simulateTransaction(tx));
     } catch (e) {
       throw new RpcError(`RPC request failed: ${text(e)}`, { cause: e });
     }
@@ -91,7 +106,7 @@ export class StellarTransport implements Transport {
 
   async nativeAccount(address: string): Promise<NativeAccount | null> {
     try {
-      const a = await this.#server.getAccountEntry(address);
+      const a = await this.#answer(this.#server.getAccountEntry(address));
       return { balance: a.balance, reserve: BigInt(2 + a.numSubEntries) * HALF_XLM };
     } catch (e) {
       if (/not found/i.test(text(e))) return null;
@@ -103,7 +118,7 @@ export class StellarTransport implements Transport {
     const contract = opts.contract ?? this.#cfg.contractId;
     let account: Account;
     try {
-      account = await this.#server.getAccount(signer.publicKey);
+      account = await this.#answer(this.#server.getAccount(signer.publicKey));
     } catch (e) {
       if (/not found/i.test(text(e))) throw new FundsError("AccountNotFound", `Account ${signer.publicKey} does not exist on testnet yet. Fund it with Friendbot ("arrabon setup" does this).`);
       throw new RpcError(`Cannot load account ${signer.publicKey}: ${text(e)}`, { cause: e });
@@ -165,7 +180,7 @@ export class StellarTransport implements Transport {
       lastSend = Date.now();
       let sent: rpc.Api.SendTransactionResponse;
       try {
-        sent = await this.#server.sendTransaction(tx);
+        sent = await this.#answer(this.#server.sendTransaction(tx));
       } catch (e) {
         mayBeQueued = true; // it may have arrived before the connection broke
         lastError = text(e);
@@ -182,7 +197,7 @@ export class StellarTransport implements Transport {
     await send();
     for (;;) {
       try {
-        const r = await this.#server.getTransaction(hash);
+        const r = await this.#answer(this.#server.getTransaction(hash));
         if (r.status === rpc.Api.GetTransactionStatus.SUCCESS) return r.ledger;
         if (r.status === rpc.Api.GetTransactionStatus.FAILED) {
           throw new TransactionError("FAILED", `The transaction was included but failed (${r.resultXdr?.result.type ?? "unknown reason"}); only the fee was charged.`, hash);

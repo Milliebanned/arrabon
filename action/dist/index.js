@@ -80570,6 +80570,200 @@ function getOctokit(token, options, ...additionalPlugins) {
   return new GitHubWithPlugins(getOctokitOptions(token, options));
 }
 
+// node_modules/@stellar/stellar-sdk/lib/esm/rpc/index.js
+var rpc_exports = {};
+__export(rpc_exports, {
+  Api: () => Api,
+  BasicSleepStrategy: () => BasicSleepStrategy,
+  Durability: () => Durability,
+  LinearSleepStrategy: () => LinearSleepStrategy,
+  Server: () => RpcServer,
+  assembleTransaction: () => assembleTransaction,
+  inspectChargedFees: () => inspectChargedFees,
+  inspectDiagnosticEvents: () => inspectDiagnosticEvents,
+  parseRawEvents: () => parseRawEvents,
+  parseRawQueryEvents: () => parseRawQueryEvents,
+  parseRawSimulation: () => parseRawSimulation
+});
+init_api();
+init_server();
+init_parsers();
+init_transaction3();
+
+// node_modules/@stellar/stellar-sdk/lib/esm/rpc/fees.js
+init_numbers();
+function inspectChargedFees(tx) {
+  if (!tx.envelopeXdr || !tx.resultXdr || !tx.resultMetaXdr) {
+    throw new Error(
+      "inspectChargedFees needs a landed transaction: a getTransaction response with status SUCCESS or FAILED"
+    );
+  }
+  const declared = declaredFees(tx.envelopeXdr);
+  const total = tx.resultXdr.feeCharged;
+  const bid = declared.max - (declared.resource ?? 0n);
+  let inclusion = null;
+  let split = null;
+  let refunded = null;
+  if (declared.resource === null) {
+    inclusion = total;
+  } else {
+    split = resourceSplit(tx.resultMetaXdr, declared.resource);
+    const events3 = feeEvents(tx.resultMetaXdr, total);
+    if (events3 !== null) {
+      inclusion = within(events3.charged - declared.resource, bid);
+      refunded = events3.refunded;
+    } else if (split !== null) {
+      const consumed = consumedResourceFee(split);
+      inclusion = within(total - consumed, bid);
+      refunded = inclusion === null ? null : declared.resource - consumed;
+    }
+  }
+  return {
+    declared: {
+      max: declared.max.toString(),
+      resource: declared.resource === null ? null : declared.resource.toString(),
+      inclusion: bid.toString()
+    },
+    charged: {
+      total: total.toString(),
+      inclusion: inclusion === null ? null : inclusion.toString(),
+      resource: split === null ? null : {
+        total: consumedResourceFee(split).toString(),
+        nonRefundable: split.totalNonRefundableResourceFeeCharged.toString(),
+        refundable: split.totalRefundableResourceFeeCharged.toString(),
+        rent: split.rentFeeCharged.toString()
+      }
+    },
+    refunded: refunded === null ? null : refunded.toString()
+  };
+}
+function within(value, max) {
+  return value >= 0n && value <= max ? value : null;
+}
+function consumedResourceFee(split) {
+  return split.totalNonRefundableResourceFeeCharged + split.totalRefundableResourceFeeCharged;
+}
+function declaredFees(envelope) {
+  switch (envelope.type) {
+    case "envelopeTypeTxV0":
+      return { max: BigInt(envelope.v0.tx.fee), resource: null };
+    case "envelopeTypeTx":
+      return {
+        max: BigInt(envelope.v1.tx.fee),
+        resource: resourceFee(envelope.v1.tx.ext)
+      };
+    case "envelopeTypeTxFeeBump":
+      return {
+        max: envelope.feeBump.tx.fee,
+        resource: resourceFee(envelope.feeBump.tx.innerTx.v1.tx.ext)
+      };
+  }
+}
+function resourceFee(ext) {
+  return ext.type === "sorobanData" ? ext.sorobanData.resourceFee : null;
+}
+function resourceSplit(meta, declaredResource) {
+  let sorobanMeta;
+  if (meta.type === "v3") {
+    sorobanMeta = meta.v3.sorobanMeta;
+  } else if (meta.type === "v4") {
+    sorobanMeta = meta.v4.sorobanMeta;
+  }
+  if (sorobanMeta?.ext.type !== "v1") {
+    return null;
+  }
+  const split = sorobanMeta.ext.v1;
+  const fits = split.totalNonRefundableResourceFeeCharged >= 0n && split.rentFeeCharged >= 0n && split.rentFeeCharged <= split.totalRefundableResourceFeeCharged && consumedResourceFee(split) <= declaredResource;
+  return fits ? split : null;
+}
+function feeEvents(meta, feeCharged) {
+  if (meta.type !== "v4" || meta.v4.events.length === 0) {
+    return null;
+  }
+  let charged = 0n;
+  let refunded = 0n;
+  for (const { stage, event } of meta.v4.events) {
+    const { topics, data } = event.body.v0;
+    const [name] = topics;
+    if (name?.type !== "scvSymbol" || name.value !== "fee" || data.type !== "scvI128") {
+      return null;
+    }
+    const amount = scValToBigInt(data);
+    if (stage.name === "transactionEventStageBeforeAllTxs") {
+      charged += amount;
+    } else {
+      refunded -= amount;
+    }
+  }
+  return charged - refunded === feeCharged && refunded >= 0n ? { charged, refunded } : null;
+}
+
+// node_modules/@stellar/stellar-sdk/lib/esm/base/events.js
+init_strkey();
+init_scval();
+function extractEvent(event) {
+  const contractId = event.contractId;
+  const body = event.body.value;
+  return {
+    ...contractId !== null && contractId !== void 0 && {
+      contractId: StrKey.encodeContract(contractId.toBytes())
+    },
+    type: event.type.name,
+    topics: body.topics.map((t) => scValToNative(t)),
+    data: scValToNative(body.data)
+  };
+}
+function humanizeEvents(events3) {
+  return events3.map((e) => {
+    if ("inSuccessfulContractCall" in e) {
+      return extractEvent(e.event);
+    }
+    return extractEvent(e);
+  });
+}
+
+// node_modules/@stellar/stellar-sdk/lib/esm/rpc/diagnostics.js
+function inspectDiagnosticEvents(response) {
+  const events3 = diagnosticEventsOf(response);
+  return humanizeEvents(events3).map((event, i) => ({
+    ...event,
+    inSuccessfulContractCall: events3[i].inSuccessfulContractCall
+  }));
+}
+function diagnosticEventsOf(response) {
+  if ("diagnosticEvents" in response) {
+    return response.diagnosticEvents ?? [];
+  }
+  if ("diagnosticEventsXdr" in response && response.diagnosticEventsXdr?.length) {
+    return response.diagnosticEventsXdr;
+  }
+  if ("events" in response && Array.isArray(response.events)) {
+    return response.events;
+  }
+  if ("resultMetaXdr" in response) {
+    return diagnosticEventsOfMeta(response.resultMetaXdr);
+  }
+  return [];
+}
+function diagnosticEventsOfMeta(meta) {
+  switch (meta.type) {
+    case "v4":
+      return meta.value.diagnosticEvents;
+    case "v3":
+      return meta.value.sorobanMeta?.diagnosticEvents ?? [];
+    default:
+      return [];
+  }
+}
+
+// node_modules/@stellar/stellar-sdk/lib/esm/index.js
+init_xdr();
+init_transaction_builder();
+init_account();
+init_strkey();
+init_contract();
+init_scval();
+
 // src/core/config.ts
 var DEFAULT_RPC_URL = "https://soroban-testnet.stellar.org";
 var DEFAULT_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"];
@@ -80592,8 +80786,6 @@ var KNOWN_ASSOCIATIONS = /* @__PURE__ */ new Set([
 var REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 var ISO_DATE_RE = /^\d{4}-\d\d-\d\d(T\d\d:\d\d(:\d\d(\.\d+)?)?Z)?$/;
 var CANONICAL_REPO_RE = /^[a-z0-9_.-]+\/[a-z0-9_.-]+$/;
-var CONTRACT_RE = /^C[A-Z2-7]{55}$/;
-var ACCOUNT_RE = /^G[A-Z2-7]{55}$/;
 function isLocalhost(url) {
   return url.hostname === "localhost" || url.hostname === "127.0.0.1";
 }
@@ -80626,8 +80818,8 @@ function parseConfig(text2) {
       errors.push('"rpcUrl" is not a valid URL');
     }
   }
-  if (typeof o.contract !== "string" || !CONTRACT_RE.test(o.contract)) {
-    errors.push('"contract" must be a Soroban contract address starting with C (56 characters)');
+  if (typeof o.contract !== "string" || !StrKey.isValidContract(o.contract)) {
+    errors.push('"contract" must be a valid Soroban contract address (starts with C, 56 characters; check for a typo)');
   }
   if (typeof o.repo !== "string" || !REPO_RE.test(o.repo)) {
     errors.push('"repo" must look like "owner/name"');
@@ -80638,11 +80830,11 @@ function parseConfig(text2) {
   } else if (o.repo.length < 3 || o.repo.length > MAX_REPO_LENGTH) {
     errors.push(`"repo" must be 3 to ${MAX_REPO_LENGTH} characters`);
   }
-  if (typeof o.maintainer !== "string" || !ACCOUNT_RE.test(o.maintainer)) {
-    errors.push('"maintainer" must be a Stellar account address starting with G (56 characters)');
+  if (typeof o.maintainer !== "string" || !StrKey.isValidEd25519PublicKey(o.maintainer)) {
+    errors.push('"maintainer" must be a valid Stellar account address (starts with G, 56 characters; check for a typo)');
   }
-  if (typeof o.token !== "string" || !CONTRACT_RE.test(o.token)) {
-    errors.push('"token" must be the bond token contract address starting with C (56 characters)');
+  if (typeof o.token !== "string" || !StrKey.isValidContract(o.token)) {
+    errors.push('"token" must be a valid token contract address (starts with C, 56 characters; check for a typo)');
   }
   const trusted = o.trusted ?? DEFAULT_TRUSTED;
   if (!Array.isArray(trusted) || !trusted.every((x) => typeof x === "string" && x.trim() !== "")) {
@@ -80771,7 +80963,7 @@ var ANY_LABEL = /^[ \t]*Bond-Nonce:/im;
 function parseMarker(body) {
   const text2 = (body ?? "").replace(/\r\n?/g, "\n");
   const ok = VALID.exec(text2);
-  if (ok && ok[1]) return { kind: "found", nonce: ok[1].toLowerCase() };
+  if (ok?.[1]) return { kind: "found", nonce: ok[1].toLowerCase() };
   return ANY_LABEL.test(text2) ? { kind: "malformed" } : { kind: "none" };
 }
 function bodyHasNonce(body, nonce) {
@@ -81198,200 +81390,6 @@ function parseVouchFile(text2) {
   return list;
 }
 
-// node_modules/@stellar/stellar-sdk/lib/esm/rpc/index.js
-var rpc_exports = {};
-__export(rpc_exports, {
-  Api: () => Api,
-  BasicSleepStrategy: () => BasicSleepStrategy,
-  Durability: () => Durability,
-  LinearSleepStrategy: () => LinearSleepStrategy,
-  Server: () => RpcServer,
-  assembleTransaction: () => assembleTransaction,
-  inspectChargedFees: () => inspectChargedFees,
-  inspectDiagnosticEvents: () => inspectDiagnosticEvents,
-  parseRawEvents: () => parseRawEvents,
-  parseRawQueryEvents: () => parseRawQueryEvents,
-  parseRawSimulation: () => parseRawSimulation
-});
-init_api();
-init_server();
-init_parsers();
-init_transaction3();
-
-// node_modules/@stellar/stellar-sdk/lib/esm/rpc/fees.js
-init_numbers();
-function inspectChargedFees(tx) {
-  if (!tx.envelopeXdr || !tx.resultXdr || !tx.resultMetaXdr) {
-    throw new Error(
-      "inspectChargedFees needs a landed transaction: a getTransaction response with status SUCCESS or FAILED"
-    );
-  }
-  const declared = declaredFees(tx.envelopeXdr);
-  const total = tx.resultXdr.feeCharged;
-  const bid = declared.max - (declared.resource ?? 0n);
-  let inclusion = null;
-  let split = null;
-  let refunded = null;
-  if (declared.resource === null) {
-    inclusion = total;
-  } else {
-    split = resourceSplit(tx.resultMetaXdr, declared.resource);
-    const events3 = feeEvents(tx.resultMetaXdr, total);
-    if (events3 !== null) {
-      inclusion = within(events3.charged - declared.resource, bid);
-      refunded = events3.refunded;
-    } else if (split !== null) {
-      const consumed = consumedResourceFee(split);
-      inclusion = within(total - consumed, bid);
-      refunded = inclusion === null ? null : declared.resource - consumed;
-    }
-  }
-  return {
-    declared: {
-      max: declared.max.toString(),
-      resource: declared.resource === null ? null : declared.resource.toString(),
-      inclusion: bid.toString()
-    },
-    charged: {
-      total: total.toString(),
-      inclusion: inclusion === null ? null : inclusion.toString(),
-      resource: split === null ? null : {
-        total: consumedResourceFee(split).toString(),
-        nonRefundable: split.totalNonRefundableResourceFeeCharged.toString(),
-        refundable: split.totalRefundableResourceFeeCharged.toString(),
-        rent: split.rentFeeCharged.toString()
-      }
-    },
-    refunded: refunded === null ? null : refunded.toString()
-  };
-}
-function within(value, max) {
-  return value >= 0n && value <= max ? value : null;
-}
-function consumedResourceFee(split) {
-  return split.totalNonRefundableResourceFeeCharged + split.totalRefundableResourceFeeCharged;
-}
-function declaredFees(envelope) {
-  switch (envelope.type) {
-    case "envelopeTypeTxV0":
-      return { max: BigInt(envelope.v0.tx.fee), resource: null };
-    case "envelopeTypeTx":
-      return {
-        max: BigInt(envelope.v1.tx.fee),
-        resource: resourceFee(envelope.v1.tx.ext)
-      };
-    case "envelopeTypeTxFeeBump":
-      return {
-        max: envelope.feeBump.tx.fee,
-        resource: resourceFee(envelope.feeBump.tx.innerTx.v1.tx.ext)
-      };
-  }
-}
-function resourceFee(ext) {
-  return ext.type === "sorobanData" ? ext.sorobanData.resourceFee : null;
-}
-function resourceSplit(meta, declaredResource) {
-  let sorobanMeta;
-  if (meta.type === "v3") {
-    sorobanMeta = meta.v3.sorobanMeta;
-  } else if (meta.type === "v4") {
-    sorobanMeta = meta.v4.sorobanMeta;
-  }
-  if (sorobanMeta?.ext.type !== "v1") {
-    return null;
-  }
-  const split = sorobanMeta.ext.v1;
-  const fits = split.totalNonRefundableResourceFeeCharged >= 0n && split.rentFeeCharged >= 0n && split.rentFeeCharged <= split.totalRefundableResourceFeeCharged && consumedResourceFee(split) <= declaredResource;
-  return fits ? split : null;
-}
-function feeEvents(meta, feeCharged) {
-  if (meta.type !== "v4" || meta.v4.events.length === 0) {
-    return null;
-  }
-  let charged = 0n;
-  let refunded = 0n;
-  for (const { stage, event } of meta.v4.events) {
-    const { topics, data } = event.body.v0;
-    const [name] = topics;
-    if (name?.type !== "scvSymbol" || name.value !== "fee" || data.type !== "scvI128") {
-      return null;
-    }
-    const amount = scValToBigInt(data);
-    if (stage.name === "transactionEventStageBeforeAllTxs") {
-      charged += amount;
-    } else {
-      refunded -= amount;
-    }
-  }
-  return charged - refunded === feeCharged && refunded >= 0n ? { charged, refunded } : null;
-}
-
-// node_modules/@stellar/stellar-sdk/lib/esm/base/events.js
-init_strkey();
-init_scval();
-function extractEvent(event) {
-  const contractId = event.contractId;
-  const body = event.body.value;
-  return {
-    ...contractId !== null && contractId !== void 0 && {
-      contractId: StrKey.encodeContract(contractId.toBytes())
-    },
-    type: event.type.name,
-    topics: body.topics.map((t) => scValToNative(t)),
-    data: scValToNative(body.data)
-  };
-}
-function humanizeEvents(events3) {
-  return events3.map((e) => {
-    if ("inSuccessfulContractCall" in e) {
-      return extractEvent(e.event);
-    }
-    return extractEvent(e);
-  });
-}
-
-// node_modules/@stellar/stellar-sdk/lib/esm/rpc/diagnostics.js
-function inspectDiagnosticEvents(response) {
-  const events3 = diagnosticEventsOf(response);
-  return humanizeEvents(events3).map((event, i) => ({
-    ...event,
-    inSuccessfulContractCall: events3[i].inSuccessfulContractCall
-  }));
-}
-function diagnosticEventsOf(response) {
-  if ("diagnosticEvents" in response) {
-    return response.diagnosticEvents ?? [];
-  }
-  if ("diagnosticEventsXdr" in response && response.diagnosticEventsXdr?.length) {
-    return response.diagnosticEventsXdr;
-  }
-  if ("events" in response && Array.isArray(response.events)) {
-    return response.events;
-  }
-  if ("resultMetaXdr" in response) {
-    return diagnosticEventsOfMeta(response.resultMetaXdr);
-  }
-  return [];
-}
-function diagnosticEventsOfMeta(meta) {
-  switch (meta.type) {
-    case "v4":
-      return meta.value.diagnosticEvents;
-    case "v3":
-      return meta.value.sorobanMeta?.diagnosticEvents ?? [];
-    default:
-      return [];
-  }
-}
-
-// node_modules/@stellar/stellar-sdk/lib/esm/index.js
-init_xdr();
-init_transaction_builder();
-init_account();
-init_strkey();
-init_contract();
-init_scval();
-
 // src/core/decode.ts
 function obj(v, what) {
   if (typeof v !== "object" || v === null || Array.isArray(v)) throw new Error(`${what}: expected a struct`);
@@ -81451,7 +81449,7 @@ var ERR_BOND_NOT_FOUND = 4;
 function interpretSimulation(sim) {
   if (rpc_exports.Api.isSimulationError(sim)) {
     const m = CONTRACT_ERROR.exec(sim.error);
-    if (m && m[1]) return { kind: "contract_error", code: Number(m[1]) };
+    if (m?.[1]) return { kind: "contract_error", code: Number(m[1]) };
     return { kind: "error", message: `simulation failed: ${sim.error.split("\n")[0]}` };
   }
   if (rpc_exports.Api.isSimulationRestore(sim)) {
@@ -81551,6 +81549,7 @@ function sleep(ms) {
 // src/io/github.ts
 var DEFAULT_BOT_LOGIN = "github-actions[bot]";
 var RECENT_DAYS = 7;
+var AUTO_MERGER = "github-actions";
 function toSubmission(i, botLogin) {
   return {
     kind: i.pull_request ? "pull_request" : "issue",
@@ -81574,12 +81573,20 @@ var OctokitGitHub = class {
     this.owner = owner;
     this.repo = repo;
     this.botLogin = botLogin;
+    octokit.hook.after("request", (res) => {
+      const left = res.headers["x-ratelimit-remaining"];
+      if (left !== void 0 && res.headers["x-ratelimit-resource"] !== "graphql") this.requestsLeft = Number(left);
+    });
   }
   octokit;
   owner;
   repo;
   botLogin;
   ensured = /* @__PURE__ */ new Set();
+  requestsLeft = Infinity;
+  remainingRequests() {
+    return this.requestsLeft;
+  }
   /** Read one file from a ref via the contents API. Null when the file does not exist. No checkout, no execution. */
   async getFileText(path6, ref) {
     try {
@@ -81614,7 +81621,9 @@ var OctokitGitHub = class {
         return mine;
       }
     );
-    return found[0] ? { id: found[0].id, body: found[0].body ?? "" } : null;
+    if (!found[0]) return null;
+    const extras = found.slice(1).map((c) => c.id);
+    return { id: found[0].id, body: found[0].body ?? "", ...extras.length > 0 ? { extras } : {} };
   }
   async list(params) {
     const items = await this.octokit.paginate(this.octokit.rest.issues.listForRepo, {
@@ -81648,10 +81657,14 @@ var OctokitGitHub = class {
   async countMergedElsewhere(login, minStars) {
     try {
       const res = await this.octokit.graphql(
-        "query($q: String!) { search(type: ISSUE, first: 100, query: $q) { nodes { ... on PullRequest { repository { stargazerCount } } } } }",
+        "query($q: String!) { search(type: ISSUE, first: 100, query: $q) { nodes { ... on PullRequest { mergedBy { login } repository { nameWithOwner stargazerCount } } } } }",
         { q: `is:pr is:merged is:public author:${login} -user:${login} sort:created-desc` }
       );
-      return res.search.nodes.filter((n) => (n?.repository?.stargazerCount ?? 0) >= minStars).length;
+      const projects = /* @__PURE__ */ new Set();
+      for (const n of res.search.nodes) {
+        if (n?.repository && n.repository.stargazerCount >= minStars && n.mergedBy?.login !== AUTO_MERGER) projects.add(n.repository.nameWithOwner);
+      }
+      return projects.size;
     } catch {
       return null;
     }
@@ -81714,6 +81727,13 @@ var OctokitGitHub = class {
       case "update_comment":
         await this.octokit.rest.issues.updateComment({ ...base, comment_id: action.id, body: action.body });
         return;
+      case "delete_comment":
+        try {
+          await this.octokit.rest.issues.deleteComment({ ...base, comment_id: action.id });
+        } catch (e) {
+          if (e.status !== 404) throw e;
+        }
+        return;
       case "close":
         await this.octokit.rest.issues.update({
           ...base,
@@ -81753,6 +81773,8 @@ function describe(a) {
       return "create comment";
     case "update_comment":
       return `update comment ${a.id}`;
+    case "delete_comment":
+      return `delete duplicate comment ${a.id}`;
     case "close":
       return `close (${a.reason})`;
     case "reopen":
@@ -81851,10 +81873,15 @@ async function processItem(deps, cache, number, listed) {
     deps.log.info(`${tag}: ${describe(action)}`);
     applied.push(action);
   };
+  const dropDuplicates = async (c) => {
+    for (const id of c?.extras ?? []) await applyOne({ type: "delete_comment", id });
+  };
+  await dropDuplicates(facts.comment);
   for (let queue = decision.actions; queue.length > 0; queue = queue.slice(1)) {
     const action = queue[0];
     try {
       await applyOne(action);
+      if (action.type === "create_comment") await dropDuplicates(await deps.gh.findBotComment(number));
     } catch (e) {
       if (action.type === "reopen") {
         deps.log.warning(`${tag}: could not reopen: ${e.message}`);
@@ -81875,6 +81902,7 @@ async function processItem(deps, cache, number, listed) {
 // src/run.ts
 var SWEEP_EVENTS = /* @__PURE__ */ new Set(["schedule", "workflow_dispatch", "push"]);
 var PR_EVENTS = /* @__PURE__ */ new Set(["pull_request_target", "pull_request"]);
+var KEEP_REQUESTS = 100;
 var UNCHECKED = /* @__PURE__ */ new Set(["rpc_error", "reuse_check_error", "author_check_error"]);
 function numberInput(name) {
   const raw = getInput(name).trim();
@@ -81957,7 +81985,7 @@ async function run(overrides = {}) {
       warning(`Could not read this repository's rules from the chain (${rules?.message ?? "no result"}). No item was checked; the next run tries again.`);
     } else if (rules.kind === "not_found" || !rulesMatch(cfg, rules.value)) {
       repoProblem = "unprotected";
-      warning(`The on-chain rules for ${cfg.repo} are missing or differ from ${configPath} (maintainer or token); it is not protected. Nothing was changed.`);
+      setFailed(`The on-chain rules for ${cfg.repo} are missing or differ from ${configPath} (maintainer or token); it is not protected. Nothing was changed.`);
     } else {
       let open2;
       let closed = [];
@@ -81979,7 +82007,13 @@ async function run(overrides = {}) {
   }
   const results = [];
   let failures = 0;
-  for (const { number: n, listed } of work) {
+  let postponed = 0;
+  for (const [i, { number: n, listed }] of work.entries()) {
+    if (work.length > 1 && gh.remainingRequests() < KEEP_REQUESTS) {
+      postponed = work.length - i;
+      warning(`GitHub allows only ${gh.remainingRequests()} more requests this hour. Left ${postponed} item(s) for the next run.`);
+      break;
+    }
     try {
       results.push(await processItem(deps, cache, n, listed));
     } catch (e) {
@@ -81993,10 +82027,10 @@ async function run(overrides = {}) {
   setOutput("bond-id", first?.bondId ?? "");
   setOutput("processed", String(results.length));
   setOutput("closed", String(results.filter((r) => r.applied.some((a) => a.type === "close")).length));
-  setOutput("unchecked", String(unchecked));
+  setOutput("unchecked", String(unchecked + postponed));
   if (first?.status === "unprotected") {
     repoProblem = "unprotected";
-    warning(first.notes.join(" "));
+    setFailed(first.notes.join(" "));
   }
   summary.addHeading("Arrabon", 3);
   if (repoProblem === "rpc_error" || unchecked > 0) {
@@ -82004,6 +82038,8 @@ async function run(overrides = {}) {
       `\u26A0\uFE0F Check not completed for ${repoProblem ? "any item" : `${unchecked} item(s)`}: the chain or GitHub could not be read. Nothing was changed for them; the next scheduled run tries again.`,
       true
     );
+  } else if (postponed > 0) {
+    summary.addRaw(`\u26A0\uFE0F ${postponed} item(s) were left for the next run, because GitHub's hourly request limit was close.`, true);
   } else if (repoProblem) {
     summary.addRaw("\u26A0\uFE0F The on-chain rules are missing or differ from the config file, so this repository is not protected.", true);
   }

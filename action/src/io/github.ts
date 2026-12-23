@@ -1,4 +1,4 @@
-import { getOctokit } from '@actions/github';
+import type { getOctokit } from '@actions/github';
 import { LABEL_META, isBondLabel } from '../core/labels';
 import { isUndecided } from '../core/sweep';
 import { bodyHasNonce, parseMarker } from '../core/marker';
@@ -8,6 +8,8 @@ import type { BondUse, GitHubPort } from './ports';
 
 export const DEFAULT_BOT_LOGIN = 'github-actions[bot]';
 const RECENT_DAYS = 7;
+/** Practice projects let this account merge every pull request unread, so such a merge says nothing about its author. */
+const AUTO_MERGER = 'github-actions';
 
 type Octokit = ReturnType<typeof getOctokit>;
 
@@ -43,13 +45,24 @@ function toSubmission(i: RawIssue, botLogin: string): Submission {
 
 export class OctokitGitHub implements GitHubPort {
   private readonly ensured = new Set<string>();
+  private requestsLeft = Infinity;
 
   constructor(
     private readonly octokit: Octokit,
     private readonly owner: string,
     private readonly repo: string,
     private readonly botLogin: string = DEFAULT_BOT_LOGIN,
-  ) {}
+  ) {
+    octokit.hook.after('request', (res) => {
+      const left = res.headers['x-ratelimit-remaining'];
+      // GitHub counts GraphQL separately; only the REST allowance can run out here.
+      if (left !== undefined && res.headers['x-ratelimit-resource'] !== 'graphql') this.requestsLeft = Number(left);
+    });
+  }
+
+  remainingRequests(): number {
+    return this.requestsLeft;
+  }
 
   /** Read one file from a ref via the contents API. Null when the file does not exist. No checkout, no execution. */
   async getFileText(path: string, ref: string): Promise<string | null> {
@@ -90,7 +103,9 @@ export class OctokitGitHub implements GitHubPort {
         return mine;
       },
     );
-    return found[0] ? { id: found[0].id, body: found[0].body ?? '' } : null;
+    if (!found[0]) return null;
+    const extras = found.slice(1).map((c) => c.id);
+    return { id: found[0].id, body: found[0].body ?? '', ...(extras.length > 0 ? { extras } : {}) };
   }
 
   private async list(params: { state: 'open' | 'closed' | 'all'; creator?: string; labels?: string; since?: string }): Promise<Submission[]> {
@@ -127,11 +142,16 @@ export class OctokitGitHub implements GitHubPort {
 
   async countMergedElsewhere(login: string, minStars: number): Promise<number | null> {
     try {
-      const res = await this.octokit.graphql<{ search: { nodes: Array<{ repository?: { stargazerCount: number } } | null> } }>(
-        'query($q: String!) { search(type: ISSUE, first: 100, query: $q) { nodes { ... on PullRequest { repository { stargazerCount } } } } }',
+      type Merged = { mergedBy: { login: string } | null; repository: { nameWithOwner: string; stargazerCount: number } };
+      const res = await this.octokit.graphql<{ search: { nodes: Array<Partial<Merged> | null> } }>(
+        'query($q: String!) { search(type: ISSUE, first: 100, query: $q) { nodes { ... on PullRequest { mergedBy { login } repository { nameWithOwner stargazerCount } } } } }',
         { q: `is:pr is:merged is:public author:${login} -user:${login} sort:created-desc` },
       );
-      return res.search.nodes.filter((n) => (n?.repository?.stargazerCount ?? 0) >= minStars).length;
+      const projects = new Set<string>();
+      for (const n of res.search.nodes) {
+        if (n?.repository && n.repository.stargazerCount >= minStars && n.mergedBy?.login !== AUTO_MERGER) projects.add(n.repository.nameWithOwner);
+      }
+      return projects.size;
     } catch {
       return null;
     }
@@ -198,6 +218,13 @@ export class OctokitGitHub implements GitHubPort {
         return;
       case 'update_comment':
         await this.octokit.rest.issues.updateComment({ ...base, comment_id: action.id, body: action.body });
+        return;
+      case 'delete_comment':
+        try {
+          await this.octokit.rest.issues.deleteComment({ ...base, comment_id: action.id });
+        } catch (e) {
+          if ((e as { status?: number }).status !== 404) throw e; // the other run was faster
+        }
         return;
       case 'close':
         await this.octokit.rest.issues.update({

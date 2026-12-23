@@ -41,7 +41,9 @@ attempt(() => {
       clearTimeout(timer);
       play(chosen());
     });
-  new IntersectionObserver(([e]) => void (visible = e!.isIntersecting), { threshold: 0.4 }).observe(el("vault"));
+  new IntersectionObserver(([e]) => {
+    visible = e!.isIntersecting;
+  }, { threshold: 0.4 }).observe(el("vault"));
   const seen = new IntersectionObserver(([e]) => {
     if (!e!.isIntersecting) return;
     seen.disconnect();

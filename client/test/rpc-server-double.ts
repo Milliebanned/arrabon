@@ -21,7 +21,7 @@ export type Fault = "ok" | "drop" | "http500";
 
 export class RpcServerDouble {
   readonly payer = Keypair.random(); // throwaway; exists only in this process
-  readonly maintainer = Keypair.random().publicKey();
+  maintainer = Keypair.random().publicKey();
   readonly attacker = Keypair.random().publicKey();
 
   token = XLM;
@@ -47,6 +47,9 @@ export class RpcServerDouble {
   /** Fail the simulation of post_bond with this code, raised by this contract. */
   simError: { code: number; by: string } | undefined;
 
+  /** Accept connections but never answer. */
+  silent = false;
+
   readonly sent: Transaction[] = [];
   readonly landed = new Set<string>();
   sends = 0;
@@ -55,6 +58,7 @@ export class RpcServerDouble {
   #http = createServer((req, res) => {
     let body = "";
     req.on("data", (d) => (body += d)).on("end", () => {
+      if (this.silent) return;
       const { id, method, params } = JSON.parse(body) as { id: number; method: string; params: Record<string, any> };
       const reply = (result: unknown) => res.setHeader("content-type", "application/json").end(JSON.stringify({ jsonrpc: "2.0", id, result }));
       const fault = (f: Fault) => (f === "drop" ? req.socket.destroy() : res.writeHead(500).end("busy"));
@@ -107,7 +111,10 @@ export class RpcServerDouble {
 
   /** The most recently sent call: function name, argument types and values. */
   lastCall() {
-    const { method, args } = this.#call(this.sent.at(-1)!);
+    return this.callOf(this.sent.at(-1)!);
+  }
+  callOf(tx: Transaction) {
+    const { method, args } = this.#call(tx);
     return { method, types: args.map((a) => a.type), values: args.map((a) => scValToNative(a) as unknown) };
   }
 

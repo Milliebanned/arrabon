@@ -124,5 +124,6 @@ export function startPlayground(): void {
 
   const start = $<HTMLButtonElement>("play-start");
   start.addEventListener("click", () => void begin(start));
+  start.disabled = false; // it does nothing until this script has loaded
   $("play-amount").textContent = `${decimal(DEPOSIT)} XLM`;
 }

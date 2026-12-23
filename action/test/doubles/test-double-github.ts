@@ -77,6 +77,10 @@ export class TestDoubleGitHub implements GitHubPort {
     return [...this.items.values()].filter((i) => i.state === 'closed' && i.labels.includes('bond:posted'));
   }
 
+  remainingRequests(): number {
+    return Infinity;
+  }
+
   async apply(n: number, _kind: Submission['kind'], a: Action): Promise<void> {
     const it = this.get(n);
     this.mutations.push(a);
@@ -96,6 +100,9 @@ export class TestDoubleGitHub implements GitHubPort {
         c.body = a.body;
         return;
       }
+      case 'delete_comment':
+        it.comments = it.comments.filter((x) => x.id !== a.id);
+        return;
       case 'close':
         it.state = 'closed';
         it.closedByUs = true;

@@ -114,7 +114,11 @@ export function vault(host: HTMLElement, labels: { sender: HTMLElement; contract
   let jolt = 0;
   const tween = (id: number, secs: number, f: (t: number) => void) =>
     new Promise<void>((done) => {
-      if (calm) return f(1), done();
+      if (calm) {
+        f(1);
+        done();
+        return;
+      }
       const t0 = performance.now();
       const tick = () => {
         if (id !== run) return; // a newer choice took over; this one never finishes
@@ -127,7 +131,9 @@ export function vault(host: HTMLElement, labels: { sender: HTMLElement; contract
     });
   const door = (id: number, to: number, secs: number) => {
     const from = hinge.rotation.y;
-    return tween(id, Math.abs(to - from) < 0.01 ? 0.01 : secs, (t) => void (hinge.rotation.y = from + (to - from) * ease(t)));
+    return tween(id, Math.abs(to - from) < 0.01 ? 0.01 : secs, (t) => {
+      hinge.rotation.y = from + (to - from) * ease(t);
+    });
   };
   const fly = (id: number, to: THREE.Vector3, facing: number) => {
     const from = money.position.clone();
@@ -170,7 +176,10 @@ export function vault(host: HTMLElement, labels: { sender: HTMLElement; contract
       await door(id, 0, 0.55);
       jolt = 1;
       const from = wheel.rotation.z;
-      await Promise.all([tween(id, 1.1, (t) => void (wheel.rotation.z = from - Math.PI * 2.5 * ease(t))), paint(id, COLOR.night, 1.1)]);
+      const spin = tween(id, 1.1, (t) => {
+        wheel.rotation.z = from - Math.PI * 2.5 * ease(t);
+      });
+      await Promise.all([spin, paint(id, COLOR.night, 1.1)]);
     }
   };
 
@@ -183,7 +192,9 @@ export function vault(host: HTMLElement, labels: { sender: HTMLElement; contract
       dragging = true;
       wanted = THREE.MathUtils.clamp(wanted + dx * 0.008, -0.85, 0.85);
     },
-    end: () => void (dragging = false),
+    end: () => {
+      dragging = false;
+    },
   });
   s.canvas.addEventListener("pointermove", (e) => {
     if (!dragging && e.pointerType === "mouse") wanted = ((e.offsetX / s.canvas.clientWidth) * 2 - 1) * 0.28;

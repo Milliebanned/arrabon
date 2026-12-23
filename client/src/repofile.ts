@@ -46,7 +46,7 @@ export function parseRepoConfigFile(text: string): RepoConfigFile {
   const contract = str(o, "contract");
   if (!StrKey.isValidContract(contract)) throw new ConfigError('arrabon.json: "contract" is not a valid C... contract id.');
   const grace = o.graceHours === undefined ? 24 : o.graceHours;
-  if (typeof grace !== "number" || !Number.isFinite(grace) || grace < 0) throw new ConfigError('arrabon.json: "graceHours" must be a non-negative number.');
+  if (typeof grace !== "number" || !Number.isFinite(grace) || grace <= 0) throw new ConfigError('arrabon.json: "graceHours" must be a number greater than 0.');
   return {
     version: 1,
     network: "testnet",

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseConfig } from '../src/core/config';
-import { CONTRACT, MAINTAINER, TOKEN } from './helpers';
+import { CONTRACT, MAINTAINER, REPO, TOKEN } from './helpers';
 
 const good = {
   version: 1,
@@ -127,4 +127,13 @@ test('the shipped example is valid once its placeholders are filled in', () => {
   const o = JSON.parse(readFileSync('examples/arrabon.json', 'utf8')) as Record<string, unknown>;
   assert.deepEqual(['contract', 'repo', 'maintainer', 'token'].filter((k) => !(k in o)), []);
   assert.equal(parseConfig(j({ ...o, contract: CONTRACT, repo: 'acme/widgets', maintainer: MAINTAINER, token: TOKEN })).kind, 'ok');
+});
+
+test('an address with one wrong character is refused, not treated as an outage', () => {
+  const typo = (a: string) => a.slice(0, 10) + (a[10] === 'A' ? 'B' : 'A') + a.slice(11);
+  const base = { version: 1, contract: CONTRACT, repo: REPO, maintainer: MAINTAINER, token: TOKEN };
+  for (const key of ['contract', 'maintainer', 'token'] as const) {
+    const r = parseConfig(JSON.stringify({ ...base, [key]: typo(base[key]) }));
+    assert.equal(r.kind, 'invalid', key);
+  }
 });

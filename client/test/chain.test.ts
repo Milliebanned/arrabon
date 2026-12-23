@@ -2,7 +2,7 @@ import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { Keypair, Networks, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { expectedAuth } from "../src/auth-check.js";
-import { BondError, TransactionError, externalSigner, publicKeyOnly, usdcTokenId, type PostBondOptions } from "../src/index.js";
+import { BondError, type TransactionError, externalSigner, publicKeyOnly, usdcTokenId, type PostBondOptions } from "../src/index.js";
 import { BOND_CONTRACT, CLASSIC_TOKEN, RpcServerDouble, XLM } from "./rpc-server-double.js";
 
 const NONCE = "00112233445566778899aabbccddeeff";

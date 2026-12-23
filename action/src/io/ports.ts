@@ -25,7 +25,10 @@ export interface GitHubPort {
    * one whose bot comment records the bond. `null` when GitHub could not be asked.
    */
   findPriorUse(use: BondUse): Promise<number[] | null>;
-  /** Pull requests this person has merged in public repositories they do not own, with at least this many stars. Counts the latest 100. */
+  /**
+   * In how many different public projects that they do not own, with at least this many stars, did somebody merge this
+   * person's pull requests? Looks at the latest 100. Merges by GitHub's own workflow account do not count.
+   */
   countMergedElsewhere(login: string, minStars: number): Promise<number | null>;
   /** The same author's earlier items that wait for a deposit or a decision, open or closed in the last week. `null` when GitHub could not be asked. */
   countUndecidedBefore(submission: Submission, enforceFrom?: string): Promise<number | null>;
@@ -33,5 +36,7 @@ export interface GitHubPort {
   listOpen(): Promise<Submission[]>;
   /** Closed items that can still change: waiting for a decision, or recently edited to add a bond. */
   listClosedToRefresh(now: Date): Promise<Submission[]>;
+  /** API requests left in this hour, as GitHub last reported it. */
+  remainingRequests(): number;
   apply(number: number, kind: Submission['kind'], action: Action): Promise<void>;
 }

@@ -1,3 +1,4 @@
+import { StrKey } from '@stellar/stellar-sdk';
 import type { ConfigResult, RepoConfigFile } from './types';
 
 export const DEFAULT_RPC_URL = 'https://soroban-testnet.stellar.org';
@@ -23,9 +24,6 @@ const KNOWN_ASSOCIATIONS = new Set([
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const ISO_DATE_RE = /^\d{4}-\d\d-\d\d(T\d\d:\d\d(:\d\d(\.\d+)?)?Z)?$/;
 const CANONICAL_REPO_RE = /^[a-z0-9_.-]+\/[a-z0-9_.-]+$/;
-// Format check only; the SDK verifies the strkey checksum when the value is used.
-const CONTRACT_RE = /^C[A-Z2-7]{55}$/;
-const ACCOUNT_RE = /^G[A-Z2-7]{55}$/;
 
 function isLocalhost(url: URL): boolean {
   return url.hostname === 'localhost' || url.hostname === '127.0.0.1';
@@ -66,8 +64,8 @@ export function parseConfig(text: string | null): ConfigResult {
     }
   }
 
-  if (typeof o.contract !== 'string' || !CONTRACT_RE.test(o.contract)) {
-    errors.push('"contract" must be a Soroban contract address starting with C (56 characters)');
+  if (typeof o.contract !== 'string' || !StrKey.isValidContract(o.contract)) {
+    errors.push('"contract" must be a valid Soroban contract address (starts with C, 56 characters; check for a typo)');
   }
   if (typeof o.repo !== 'string' || !REPO_RE.test(o.repo)) {
     errors.push('"repo" must look like "owner/name"');
@@ -78,12 +76,12 @@ export function parseConfig(text: string | null): ConfigResult {
   } else if (o.repo.length < 3 || o.repo.length > MAX_REPO_LENGTH) {
     errors.push(`"repo" must be 3 to ${MAX_REPO_LENGTH} characters`);
   }
-  if (typeof o.maintainer !== 'string' || !ACCOUNT_RE.test(o.maintainer)) {
-    errors.push('"maintainer" must be a Stellar account address starting with G (56 characters)');
+  if (typeof o.maintainer !== 'string' || !StrKey.isValidEd25519PublicKey(o.maintainer)) {
+    errors.push('"maintainer" must be a valid Stellar account address (starts with G, 56 characters; check for a typo)');
   }
 
-  if (typeof o.token !== 'string' || !CONTRACT_RE.test(o.token)) {
-    errors.push('"token" must be the bond token contract address starting with C (56 characters)');
+  if (typeof o.token !== 'string' || !StrKey.isValidContract(o.token)) {
+    errors.push('"token" must be a valid token contract address (starts with C, 56 characters; check for a typo)');
   }
 
   const trusted = o.trusted ?? DEFAULT_TRUSTED;

@@ -56,6 +56,8 @@ function describe(a: Action): string {
       return 'create comment';
     case 'update_comment':
       return `update comment ${a.id}`;
+    case 'delete_comment':
+      return `delete duplicate comment ${a.id}`;
     case 'close':
       return `close (${a.reason})`;
     case 'reopen':
@@ -189,10 +191,16 @@ export async function processItem(deps: RunDeps, cache: RepoLookupCache, number:
     deps.log.info(`${tag}: ${describe(action)}`);
     applied.push(action);
   };
+  // Two runs that overlap can each write a first comment. The oldest one stays and the others go, here or in the next run.
+  const dropDuplicates = async (c: ExistingComment | null): Promise<void> => {
+    for (const id of c?.extras ?? []) await applyOne({ type: 'delete_comment', id });
+  };
+  await dropDuplicates(facts.comment);
   for (let queue = decision.actions; queue.length > 0; queue = queue.slice(1)) {
     const action = queue[0]!;
     try {
       await applyOne(action);
+      if (action.type === 'create_comment') await dropDuplicates(await deps.gh.findBotComment(number));
     } catch (e) {
       if (action.type === 'reopen') {
         // For example a PR whose branch is gone. Still show the bond; a maintainer can take it from there.

@@ -42,7 +42,10 @@ export function stage(host: HTMLElement, fov: number): Stage {
   new ResizeObserver(fit).observe(host);
   let last = 0;
   const frame = (ms: number) => {
-    if (document.documentElement.classList.contains("halt")) return void (last = 0);
+    if (document.documentElement.classList.contains("halt")) {
+      last = 0;
+      return;
+    }
     const now = ms / 1000;
     const dt = Math.min(0.05, last ? now - last : 0.016);
     last = now;
@@ -54,7 +57,16 @@ export function stage(host: HTMLElement, fov: number): Stage {
     renderer.setAnimationLoop(e!.isIntersecting ? frame : null);
   }).observe(host);
   fit();
-  return { scene, camera, canvas, onSize: (f) => (sizers.push(f), fit()), onFrame: (f) => void frames.push(f) };
+  return {
+    scene,
+    camera,
+    canvas,
+    onSize: (f) => {
+      sizers.push(f);
+      fit();
+    },
+    onFrame: (f) => void frames.push(f),
+  };
 }
 
 const flat = (color: number, metalness: number, roughness: number) => new THREE.MeshStandardMaterial({ color, metalness, roughness });

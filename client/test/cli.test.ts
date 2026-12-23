@@ -21,7 +21,8 @@ interface Over {
   timing?: Record<string, number>;
   file?: Record<string, unknown>;
   fetch?: CliContext["fetch"];
-  confirm?: CliContext["confirm"];
+  /** What the person at the terminal answers; "yes" by default, null when nobody is there. */
+  confirm?: CliContext["confirm"] | null;
   /** Use the real key lookup instead of the double's payer. */
   realKeys?: boolean;
 }
@@ -40,7 +41,7 @@ async function run(argv: string[], over: Over = {}) {
     keyFile: join(dir, "testnet.key"),
     cwd: dir,
     ...(over.realKeys ? {} : { makeSigner: () => s.signer() }),
-    ...(over.confirm ? { confirm: over.confirm } : {}),
+    ...(over.confirm === null ? {} : { confirm: over.confirm ?? (async () => true) }),
   });
   return { code, out, err, urls: gh.urls, json: () => JSON.parse(out) as Record<string, any> };
 }
@@ -133,6 +134,15 @@ test("post asks before signing when someone is at the terminal", async () => {
   assert.equal(s.sends, 1);
 });
 
+test("without a terminal nothing is signed unless --yes or --json says so", async () => {
+  const no = await run(POST, { confirm: null });
+  assert.equal(no.code, EXIT.USAGE);
+  assert.match(no.err, /Add --yes to go ahead/);
+  assert.equal(s.sends, 0);
+  assert.equal((await run([...POST, "--yes"], { confirm: null })).code, 0);
+  assert.equal(s.sends, 1);
+});
+
 test("post --dry-run --public-key needs no key; --public-key alone is refused", async () => {
   const r = await run([...POST, "--dry-run", "--public-key", s.payer.publicKey()], { realKeys: true });
   assert.equal(r.code, 0, r.err);
@@ -206,6 +216,68 @@ test("slash says what happens to the deposit and that it is final, and asks firs
   assert.equal(s.lastCall().method, "slash");
 });
 
+test("settle: one command turns merges and labels on GitHub into refunds and locked deposits", async () => {
+  s.maintainer = s.payer.publicKey();
+  const ids: string[] = [];
+  for (let i = 0; i < 6; i++) ids.push((await run([...POST, "--json"])).json()["bondId"]);
+  s.bonds.get(ids[5]!)!.status = "Accepted";
+  const bot = "github-actions[bot]";
+  const note = (id: string) => `<!-- submission-bond:v1 -->\n<!-- submission-bond:since=2026-12-23T00:00:00.000Z -->\n<!-- submission-bond:bond=${id} -->\n### Bond posted`;
+  const items = [
+    { number: 1, labels: [{ name: "bond:posted" }], pull_request: { merged_at: "2026-12-23T00:00:00Z" } },
+    { number: 2, labels: [{ name: "bond:posted" }, { name: "Spam" }] },
+    { number: 3, labels: [{ name: "bond:posted" }, { name: "accepted" }] },
+    { number: 4, labels: [{ name: "bond:posted" }], pull_request: { merged_at: null }, state: "closed" },
+    { number: 5, labels: [{ name: "bond:posted" }, { name: "spam" }], pull_request: { merged_at: "2026-12-23T00:00:00Z" } },
+    { number: 6, labels: [{ name: "bond:posted" }, { name: "accepted" }] },
+    { number: 7, labels: [{ name: "bond:posted" }, { name: "spam" }] },
+  ];
+  const asked: string[] = [];
+  const github: CliContext["fetch"] = async (url, init) => {
+    asked.push(url);
+    if (url.startsWith("https://raw.")) return new Response(JSON.stringify(s.repoFile()));
+    assert.equal((init!.headers as Record<string, string>)["authorization"], "Bearer t0ken");
+    const n = /\/issues\/(\d+)\/comments/.exec(url)?.[1];
+    if (!n) return new Response(JSON.stringify(items));
+    // #7: a stranger imitates the bot to get somebody else's deposit locked.
+    if (n === "7") return new Response(JSON.stringify([{ user: { login: "mallory" }, body: note(ids[3]!) }, { user: { login: bot }, body: `quote:\n${note(ids[3]!)}` }]));
+    return new Response(JSON.stringify([{ user: { login: "someone" }, body: "hello" }, { user: { login: bot }, body: note(ids[Number(n) - 1]!) }]));
+  };
+  const args = ["settle", "--repo", "acme/widgets"];
+  const over = { fetch: github, env: { GITHUB_TOKEN: "t0ken" } };
+  const before = s.sends;
+  const dry = await run([...args, "--dry-run"], over);
+  assert.equal(dry.code, 0, dry.err);
+  assert.match(dry.out, /#1: return 10\.0000000 XLM \(merged\)[\s\S]*#2: lock for good .*labelled "spam"[\s\S]*#3: return .*labelled "accepted"/);
+  assert.doesNotMatch(dry.out, /#[4567]:/);
+  for (const why of [/#5: it is labelled "spam" but also accepted/, /#6: its deposit is already settled/, /#7: the bot's comment .* was not found/]) assert.match(dry.err, why);
+  assert.equal((await run(args, { ...over, confirm: async () => false })).code, EXIT.FAILURE);
+  assert.equal((await run(args, { ...over, confirm: null })).code, EXIT.USAGE);
+  assert.equal(s.sends, before, "nothing is signed by a preview or a refusal");
+
+  const r = await run(args, over);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /3 settled/);
+  assert.deepEqual(s.sent.slice(before).map((tx) => s.callOf(tx).method), ["accept", "slash", "accept"]);
+  assert.deepEqual(s.sent.slice(before).map((tx) => Buffer.from(s.callOf(tx).values[0] as Uint8Array).toString("hex")), ids.slice(0, 3));
+});
+
+test("settle refuses the wrong key, and says when GitHub's limit is used up", async () => {
+  const args = ["settle", "--repo", "acme/widgets", "--yes"];
+  assert.match((await run(args)).err, /is decided by/);
+  s.maintainer = s.payer.publicKey();
+  const limited: CliContext["fetch"] = async (url) => (url.startsWith("https://raw.") ? new Response(JSON.stringify(s.repoFile())) : new Response("{}", { status: 403 }));
+  assert.match((await run(args, { fetch: limited })).err, /Set|set GITHUB_TOKEN/);
+  assert.equal(s.sends, 0);
+});
+
+test("a server that never answers ends in a clear error", async () => {
+  s.silent = true;
+  const r = await run(["status", "acme/widgets"], { timing: { requestTimeoutMs: 50 } });
+  assert.equal(r.code, EXIT.FAILURE);
+  assert.match(r.err, /did not answer within/);
+});
+
 test("setup creates a private key file, funds it once, never prints the secret; post then finds the key", async () => {
   s.payerBalance = null;
   const friendbot: string[] = [];
@@ -236,7 +308,7 @@ test("init registers the project once and writes files the bot accepts; it never
   const r = await run([...args, "--json"]);
   assert.equal(r.code, EXIT.OK, r.err);
   const signedBy = r.json()["maintainer"] as string;
-  assert.deepEqual([s.lastCall().method, ...s.lastCall().values], ["register_repo", "acme/new", signedBy, usdcTokenId(), 70_000_000n, 259_200n]);
+  assert.deepEqual([s.lastCall().method, ...s.lastCall().values], ["register_repo", "acme/new", signedBy, usdcTokenId(), 70_000_000n, 1_209_600n]);
   const file = JSON.parse(readFileSync(join(dir, ".github/arrabon.json"), "utf8")) as Record<string, unknown>;
   assert.deepEqual([file["repo"], file["maintainer"], file["token"], file["contract"]], ["acme/new", signedBy, usdcTokenId(), BOND_CONTRACT]);
   assert.equal(parseRepoConfigFile(JSON.stringify(file)).repo, "acme/new");
@@ -251,7 +323,7 @@ test("agent gives the agent its own key and prints settings with real paths and 
   assert.equal(r.code, EXIT.OK, r.err);
   const key = join(dir, "agent.key");
   const server = r.json()["config"].mcpServers.arrabon as { args: string[]; env: Record<string, string> };
-  assert.deepEqual(server.env, { BOND_KEY_FILE: key, BOND_MAX_AMOUNT: "12" });
+  assert.deepEqual(server.env, { BOND_KEY_FILE: key, BOND_MAX_AMOUNT: "12", BOND_MAX_FEE: "1" });
   assert.match(server.args[0]!, /client\/dist\/mcp\.js$/);
   assert.ok(existsSync(key) && !r.out.includes(readFileSync(key, "utf8").trim()));
   assert.equal(existsSync(join(dir, "testnet.key")), false, "the owner's own key is not shared with the agent");

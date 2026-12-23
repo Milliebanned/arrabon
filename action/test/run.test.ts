@@ -399,6 +399,36 @@ test('race: two runs on a new item leave one comment', async () => {
   await w.issue(1);
   assert.equal(w.api.botComments(1).length, 1);
 });
+test('race: when both runs already wrote a comment, the oldest stays and is kept up to date', async () => {
+  const w = world();
+  w.api.add({ number: 1, body: line() });
+  // The other run's comment lands right after our last look, just before ours.
+  w.api.before = (m, p) => {
+    if (m === 'POST' && p === '/issues/1/comments' && w.api.comments.length === 0) w.api.comment(1, '<!-- submission-bond:v1 -->\nother run');
+  };
+  await w.issue(1);
+  assert.deepEqual(w.api.botComments(1), ['<!-- submission-bond:v1 -->\nother run']);
+  w.chain.bonds.set(id('octocat'), bondInfo());
+  w.api.comment(1, '<!-- submission-bond:v1 -->\nleft over from an older version');
+  await w.issue(1);
+  assert.equal(w.api.botComments(1).length, 1);
+  assert.match(w.api.botComments(1)[0]!, /Bond posted/);
+});
+test('flood: a sweep stops before it uses up the hourly requests, and the next one goes on', async () => {
+  const w = world();
+  for (let n = 1; n <= 60; n++) w.api.add({ number: n, login: `new${n}` });
+  w.api.requestsLeft = 250;
+  const r = await w.sweep();
+  const done = () => [...w.api.items.values()].filter((i) => i.labels.length > 0).length;
+  assert.ok(w.api.requestsLeft! >= 80, `${w.api.requestsLeft} left for new submissions`);
+  assert.ok(done() > 5 && done() < 60);
+  assert.equal(Number(r.outputs.unchecked), 60 - done());
+  assert.equal(r.failed, false);
+  assert.match(r.summary, /left for the next run/);
+  w.api.requestsLeft = 1000;
+  await w.sweep();
+  assert.equal(done(), 60);
+});
 test('a second bond replaces an expired one, but a lost line does not undo it', async () => {
   const w = world();
   const i = w.api.add({ number: 1, body: line() });
@@ -425,9 +455,10 @@ test('a different on-chain token makes the repo unprotected, for events and swee
   const w = world();
   w.api.add({ number: 1 });
   w.rules({ token: CONTRACT });
-  assert.equal((await w.issue(1)).outputs.status, 'unprotected');
+  const e = await w.issue(1);
+  assert.deepEqual([e.outputs.status, e.failed], ['unprotected', true], 'a project that is not protected must not look healthy');
   const s = await w.sweep();
-  assert.equal(s.outputs.status, 'unprotected');
+  assert.deepEqual([s.outputs.status, s.failed], ['unprotected', true]);
   assert.match(s.summary, /not protected/);
   assert.deepEqual(w.labels(1), []);
   w.rules();
@@ -519,6 +550,16 @@ test('people: merged work in established projects is found with one search, and 
   const n = w.api.searches.length;
   await w.issue(2);
   assert.equal(w.api.searches.length, n, 'not asked again after the notice');
+});
+test('people: many merges in one project, or merges by its own workflow, do not prove anything', async () => {
+  const w = world();
+  const practice = (n: number, by?: string) => ({ project: `practice/${n}`, stars: 57_000, ...(by ? { by } : {}) });
+  w.api.mergedElsewhere.set('one-project', Array.from({ length: 50 }, () => practice(1)));
+  w.api.mergedElsewhere.set('auto-merged', [practice(1, 'github-actions'), practice(2, 'github-actions'), practice(3, 'github-actions')]);
+  w.api.mergedElsewhere.set('real', [practice(1), practice(2), practice(3)]);
+  for (const [i, login] of ['one-project', 'auto-merged', 'real'].entries()) w.api.add({ number: i + 1, login });
+  await w.sweep();
+  assert.deepEqual([w.labels(1), w.labels(2), w.labels(3)], [['bond:required'], ['bond:required'], []]);
 });
 test('people: when the search fails nothing changes, and the next run asks', async () => {
   const w = world();

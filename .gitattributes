@@ -1,0 +1,3 @@
+# Built from action/src; CI checks that it matches. Hidden in diffs and language statistics.
+action/dist/** linguist-generated=true
+evidence/** linguist-generated=true

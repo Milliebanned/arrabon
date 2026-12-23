@@ -24,7 +24,7 @@ export async function fetchRepoConfigFile(repo: string, fetchImpl: FetchLike = (
   let body: string;
   try {
     const res = await fetchImpl(url, { redirect: "error", signal: AbortSignal.timeout(15_000) });
-    if (res.status === 404) throw new ConfigError(`${wanted} has no .github/arrabon.json on its default branch, so it does not ask for bonds (or it is private).`);
+    if (res.status === 404) throw new ConfigError(`${wanted} has no .github/arrabon.json on its default branch, so it does not ask for deposits (or it is private).`);
     if (!res.ok) throw new RpcError(`GitHub answered ${res.status} for ${url}.`);
     body = await res.text();
   } catch (e) {

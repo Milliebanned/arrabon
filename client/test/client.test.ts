@@ -43,7 +43,7 @@ test("discovery reads the default branch over https and insists the file is abou
   assert.equal((await fetchRepoConfigFile("Acme/Widgets", gh.fetch)).maintainer, s.maintainer);
   assert.deepEqual(gh.urls, ["https://raw.githubusercontent.com/acme/widgets/HEAD/.github/arrabon.json"]);
   await assert.rejects(fetchRepoConfigFile("acme/copy", gh.fetch), /different repository/);
-  await assert.rejects(fetchRepoConfigFile("acme/none", gh.fetch), /does not ask for bonds/);
+  await assert.rejects(fetchRepoConfigFile("acme/none", gh.fetch), /does not ask for deposits/);
   assert.throws(() => repoConfigUrl("acme/.."), /not a GitHub repository/);
 });
 

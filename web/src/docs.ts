@@ -12,7 +12,9 @@ for (const pre of document.querySelectorAll("pre")) {
       getSelection()!.selectAllChildren(pre.querySelector("code")!);
       button.textContent = "Selected";
     }
-    setTimeout(() => void (button.textContent = "Copy"), 1800);
+    setTimeout(() => {
+      button.textContent = "Copy";
+    }, 1800);
   });
   pre.append(button);
 }

@@ -45,10 +45,13 @@ export function writeProjectFiles(dir: string, rules: { contract: string; repo: 
   return written;
 }
 
+/** Locking a deposit has cost at most 0.04 XLM; this leaves room without letting fees outgrow the deposits. */
+export const AGENT_MAX_FEE_XLM = "1";
+
 /** What to paste into an AI tool so that it can use this clone's MCP server with this key and limit. */
 export function agentSetup(keyFile: string, maxAmount: string, token?: string): { claude: string; config: object } {
   const server = join(ROOT, "client/dist/mcp.js");
-  const env: Record<string, string> = { BOND_KEY_FILE: keyFile, BOND_MAX_AMOUNT: maxAmount, ...(token ? { BOND_TOKENS: token } : {}) };
+  const env: Record<string, string> = { BOND_KEY_FILE: keyFile, BOND_MAX_AMOUNT: maxAmount, BOND_MAX_FEE: AGENT_MAX_FEE_XLM, ...(token ? { BOND_TOKENS: token } : {}) };
   return {
     claude: `claude mcp add arrabon --scope user ${Object.entries(env).map(([k, v]) => `-e "${k}=${v}"`).join(" ")} -- node "${server}"`,
     config: { mcpServers: { arrabon: { command: "node", args: [server], env } } },

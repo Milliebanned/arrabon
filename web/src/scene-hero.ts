@@ -146,7 +146,9 @@ export function hero(host: HTMLElement): void {
       yaw += dx * 0.012;
       spin = dx * 0.6;
     },
-    end: () => void (held = false),
+    end: () => {
+      held = false;
+    },
     tap: (e) => {
       point(e);
       if (ray.intersectObject(piece).length) toss();

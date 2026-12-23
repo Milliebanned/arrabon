@@ -89,6 +89,8 @@ export interface Submission {
 export interface ExistingComment {
   id: number;
   body: string;
+  /** Later comments of ours on the same item, left by runs that overlapped. */
+  extras?: number[];
 }
 
 export interface DecideInput {
@@ -164,6 +166,7 @@ export type Action =
   | { type: 'remove_label'; label: string }
   | { type: 'create_comment'; body: string }
   | { type: 'update_comment'; id: number; body: string }
+  | { type: 'delete_comment'; id: number }
   | { type: 'close'; reason: CloseReason }
   | { type: 'reopen' };
 

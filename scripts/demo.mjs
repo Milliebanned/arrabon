@@ -32,9 +32,14 @@ const server = createServer((req, res) => {
   res.writeHead(200, { "content-type": `${TYPES[extname(name)]}; charset=utf-8`, "cache-control": "no-store" }).end(readFileSync(join(root, "web/dist", name)));
 });
 const wanted = Number(process.env.PORT ?? 4173);
+const host = process.env.HOST ?? "127.0.0.1"; // this computer only; HOST=0.0.0.0 makes it reachable from outside a container
 server.on("error", (e) => {
-  if (e.code !== "EADDRINUSE" || process.env.PORT) throw e;
-  server.listen(0, "127.0.0.1"); // the usual port is taken: any free one will do
+  if (e.code !== "EADDRINUSE") throw e;
+  if (process.env.PORT) {
+    console.error(`Port ${wanted} is already in use. Choose another one with PORT, or leave PORT out.`);
+    process.exit(1);
+  }
+  server.listen(0, host); // the usual port is taken: any free one will do
 });
 server.on("listening", () => console.log(`\nOpen http://localhost:${server.address().port} and press "Launch app", then "Lock a test deposit".\nPress Ctrl+C to stop.`));
-server.listen(wanted, "127.0.0.1");
+server.listen(wanted, host);

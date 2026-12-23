@@ -13,6 +13,8 @@ import { RepoLookupCache, processItem, type ItemResult, type RunDeps } from './i
 
 const SWEEP_EVENTS = new Set(['schedule', 'workflow_dispatch', 'push']);
 const PR_EVENTS = new Set(['pull_request_target', 'pull_request']);
+/** Stop a run here, so that checks for new submissions still get through until GitHub's hourly allowance resets. */
+const KEEP_REQUESTS = 100;
 const UNCHECKED = new Set<Status>(['rpc_error', 'reuse_check_error', 'author_check_error']);
 
 /** Replaceable for tests; the Action itself always uses the defaults. */
@@ -116,7 +118,7 @@ export async function run(overrides: RunOverrides = {}): Promise<void> {
       core.warning(`Could not read this repository's rules from the chain (${rules?.message ?? 'no result'}). No item was checked; the next run tries again.`);
     } else if (rules.kind === 'not_found' || !rulesMatch(cfg, rules.value)) {
       repoProblem = 'unprotected';
-      core.warning(`The on-chain rules for ${cfg.repo} are missing or differ from ${configPath} (maintainer or token); it is not protected. Nothing was changed.`);
+      core.setFailed(`The on-chain rules for ${cfg.repo} are missing or differ from ${configPath} (maintainer or token); it is not protected. Nothing was changed.`);
     } else {
       let open: Submission[];
       let closed: Submission[] = [];
@@ -140,7 +142,13 @@ export async function run(overrides: RunOverrides = {}): Promise<void> {
 
   const results: ItemResult[] = [];
   let failures = 0;
-  for (const { number: n, listed } of work) {
+  let postponed = 0;
+  for (const [i, { number: n, listed }] of work.entries()) {
+    if (work.length > 1 && gh.remainingRequests() < KEEP_REQUESTS) {
+      postponed = work.length - i;
+      core.warning(`GitHub allows only ${gh.remainingRequests()} more requests this hour. Left ${postponed} item(s) for the next run.`);
+      break;
+    }
     try {
       results.push(await processItem(deps, cache, n, listed));
     } catch (e) {
@@ -156,10 +164,10 @@ export async function run(overrides: RunOverrides = {}): Promise<void> {
   core.setOutput('bond-id', first?.bondId ?? '');
   core.setOutput('processed', String(results.length));
   core.setOutput('closed', String(results.filter((r) => r.applied.some((a) => a.type === 'close')).length));
-  core.setOutput('unchecked', String(unchecked));
+  core.setOutput('unchecked', String(unchecked + postponed));
   if (first?.status === 'unprotected') {
     repoProblem = 'unprotected';
-    core.warning(first.notes.join(' '));
+    core.setFailed(first.notes.join(' '));
   }
 
   core.summary.addHeading('Arrabon', 3);
@@ -168,6 +176,8 @@ export async function run(overrides: RunOverrides = {}): Promise<void> {
       `⚠️ Check not completed for ${repoProblem ? 'any item' : `${unchecked} item(s)`}: the chain or GitHub could not be read. Nothing was changed for them; the next scheduled run tries again.`,
       true,
     );
+  } else if (postponed > 0) {
+    core.summary.addRaw(`⚠️ ${postponed} item(s) were left for the next run, because GitHub's hourly request limit was close.`, true);
   } else if (repoProblem) {
     core.summary.addRaw('⚠️ The on-chain rules are missing or differ from the config file, so this repository is not protected.', true);
   }
