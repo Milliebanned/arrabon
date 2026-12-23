@@ -2,7 +2,7 @@
 
 Who can do what to whom, what the contract prevents, and what it deliberately does not.
 Every row in the first table names a test in `contracts/bond/src/test.rs`. To check that the tests really guard these defences, `python3 scripts/break-the-contract.py` breaks the contract on purpose,
-one defence at a time (33 ways), and the tests must fail every time.
+one defence at a time (34 ways), and the tests must fail every time.
 
 ## Actors
 
@@ -20,7 +20,7 @@ one defence at a time (33 ways), and the tests must fail every time.
 | Risk | Defence | Test |
 |---|---|---|
 | Maintainer, or anyone they know, profits from calling good work spam | A slashed deposit is never paid out again. There is no recipient to name, no admin and no upgrade | `slash_pays_nobody_and_the_deposit_stays_in_the_contract`, `a_slashed_deposit_can_never_leave_the_contract` |
-| Maintainer slashes unfairly and nobody notices | `get_record` counts every outcome per repo, and every event names the maintainer | `the_public_record_counts_each_decision_once_per_repo_and_maintainer`, `events_say_who_decided_and_what_happened` |
+| Maintainer slashes unfairly and nobody notices (but see item 15) | `get_record` counts every outcome per repo, and every event names the maintainer | `the_public_record_counts_each_decision_once_per_repo_and_maintainer`, `events_say_who_decided_and_what_happened` |
 | Maintainer ignores a submission to keep the money | After the deadline `accept`/`slash` are refused; the only exit is a refund to the payer | `maintainer_cannot_slash_after_the_deadline` |
 | Funds stuck if nobody acts | Anyone can call `claim_timeout` once the deadline has passed; it refunds the payer | `claim_timeout_works_with_no_signature_at_all`, `timeout_is_refused_before_the_deadline` |
 | Maintainer slashes twice, or refunds then slashes | Each bond is decided once (`BondNotOpen`) | `a_bond_can_only_be_decided_once`, `slashed_bond_cannot_be_refunded_by_timeout` |
@@ -77,6 +77,12 @@ one defence at a time (33 ways), and the tests must fail every time.
     to the same pull request after it was read. Review the final commits before merging, as always.
 14. **Late checks.** GitHub blocks instant pull request checks by default and runs schedules late, so an unpaid pull request
     can sit unlabelled for hours in a quiet repository. Nobody loses money by it.
+15. **The public record is a hint, not proof.** It is kept per project and maintainer address. A maintainer can pad it by depositing
+    to themselves and accepting, for network fees only, or register again under a new address and start at zero. A slash cannot
+    be erased from the old address.
+16. **Ways round the deposit, handled by the Action, not the contract:** paying early so the decision time is nearly over when the
+    submission appears; pasting a deposit that was already refunded; closing each submission before opening the next to avoid the
+    growing amount. Each has a test named `dodge:` in `action/test/run.test.ts`. Several GitHub accounts remain a way round the growing amount.
 
 ## What protects the person who signs
 
