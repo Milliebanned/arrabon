@@ -16,7 +16,7 @@ test('example workflows run only this Action: no checkout and no shell', () => {
   assert.deepEqual(files.sort(), ['arrabon-pr.yml', 'arrabon.yml']);
   for (const f of files) {
     const uses = [...read(f).matchAll(/\buses:\s*(\S+)/g)].map((m) => m[1]);
-    assert.deepEqual(uses, ['Milliebanned/arrabon/action@0345db659bb2fcb6c873744308da10e3fcd95c58'], f);
+    assert.deepEqual(uses, ['Milliebanned/arrabon/action@6a30bed153c71fded9303862563c32a409cc0561'], f);
     assert.doesNotMatch(read(f), /^\s*(?:-\s+)?run:/m, f);
   }
 });
