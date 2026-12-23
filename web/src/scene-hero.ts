@@ -18,11 +18,11 @@ void main() {
   vec3 p = position;
   float d = length(p.xz);
   vec2 dir = p.xz / max(d, .001);
-  float warp = noise(dir * 1.7 + d * .1) * 2.6 + noise(p.xz * .7) * .9;
-  float ring = .5 + .5 * cos(27. * log(1. + d * .22) + warp - uTime * .55);
+  float warp = noise(dir * 1.7 + d * .1) * 3.4 + noise(p.xz * .6) * 1.7;
+  float ring = .5 + .5 * cos(44. * log(1. + d * .22) + warp - uTime * .55);
   float patches = noise(vec2(atan(p.z, p.x) * 2.4, d * .55) + 7.) * .7 + noise(p.xz * 1.5) * .5;
-  float dense = smoothstep(.45, .95, ring) * smoothstep(.22, .85, patches) * 1.25 * smoothstep(60., 6., d) + .035;
-  float lift = ring * .1;
+  float dense = smoothstep(.4, .85, ring) * smoothstep(.2, .72, patches) * 1.5 * smoothstep(60., 6., d) + .035;
+  float lift = ring * .06;
   for (int i = 0; i < ${HITS}; i++) {
     float age = uTime - uHits[i].z;
     if (age < 0. || age > 5.) continue;
