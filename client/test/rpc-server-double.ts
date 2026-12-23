@@ -29,6 +29,8 @@ export class RpcServerDouble {
   payerBalance: bigint | null = 100_000_000_000n;
   tokenBalance = 100_000_000_000n;
   resourceFee = "284414";
+  /** True while the repo has not been registered. */
+  noRepo = false;
   bonds = new Map<string, StoredBond>();
   /** Extra struct fields a future contract might return. */
   extraFields = false;
@@ -138,6 +140,7 @@ export class RpcServerDouble {
 
     if (method === "balance") return this.simError?.by === contract ? this.#failure(this.simError.code, contract) : ok(native(this.tokenBalance, "i128"));
     if (method === "get_repo") {
+      if (this.noRepo) return this.#failure(2, contract);
       return ok(struct({ maintainer: address(this.maintainer), token: address(this.token), min_amount: native(this.minAmount, "i128"), timeout_secs: native(259_200n, "u64"), active: xdr.ScVal.scvBool(true), ...extra }));
     }
     if (method === "get_record") return ok(struct({ posted: native(4, "u32"), accepted: native(1, "u32"), slashed: native(2, "u32"), timed_out: native(1, "u32"), ...extra }));

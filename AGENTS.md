@@ -10,7 +10,7 @@ a GitHub Action that checks for it, a web page, and a client library with a CLI 
 so a person or an AI agent can post one. Stellar **testnet only**, with free test XLM or USDC that has no value.
 
 **Start the demo with one command:** `node scripts/demo.mjs` (Node 22.12+). It installs, builds and serves the web page.
-Open the printed address and press "Launch app", then "Lock a test deposit".
+Open the printed address and press "Launch app", then "Lock a test deposit". No environment variables are needed; `PORT` is optional.
 
 | Path | What | Language |
 |---|---|---|
@@ -35,13 +35,13 @@ python3 scripts/break-the-contract.py        # about 3 minutes: breaks the contr
 stellar contract build                       # optional; needs stellar-cli 30.x. Wasm 16.1 KB
 
 # client
-cd client && npm ci && npm run typecheck && npm test && npm run build     # 84 tests
+cd client && npm ci && npm run typecheck && npm test && npm run build     # 89 tests
 
 # action
-cd action && npm ci && npm run lint && npm test && npm run check-dist     # 202 tests; dist must match source
+cd action && npm ci && npm run lint && npm test && npm run check-dist     # 203 tests; dist must match source
 
 # web page (needs client/ installed first)
-cd web && npm ci && npm run typecheck && npm test && npm run build        # 10 tests
+cd web && npm ci && npm run typecheck && npm test && npm run build        # 12 tests
 
 # on-chain evidence
 node scripts/verify-evidence.mjs             # needs network; --offline checks the archived copies only
@@ -53,7 +53,7 @@ node scripts/verify-evidence.mjs             # needs network; --offline checks t
    comment lines `<!-- submission-bond:... -->`, the sandbox repository's name, and `evidence/`. Everything else says Arrabon.
 
 1. **Nothing is mocked in shipped code.** Test doubles live under `client/test/` and `action/test/doubles/` and are not
-   shipped. If you add a stub, label it in the README's "What is proven" table.
+   shipped. If you add a stub, label it under "Nothing is mocked" in the README.
 2. **The interface lives in `docs/SPEC.md`.** If you change a function signature, error code or the bond id, change the
    contract, tests, client, action and SPEC in the same commit. The bond id test vector in SPEC must keep passing in
    Rust (`bond_id`) and in TypeScript.

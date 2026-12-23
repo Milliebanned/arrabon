@@ -35,7 +35,7 @@ function problems(expected, { transaction, operation }) {
   if (!target?.includes(rawId(dep.contract))) bad.push("it called another contract");
   const called = name?.subarray(8).toString().replace(/\0+$/, "");
   if (called !== expected.call) bad.push(`it called ${called}, not ${expected.call}`);
-  const moves = (operation.asset_balance_changes ?? []).map(({ from, to, amount, asset_type }) => ({ from, to, amount, asset_type }));
+  const moves = (operation.asset_balance_changes ?? []).map(({ from, to, amount, asset_type, asset_code, asset_issuer }) => ({ from, to, amount, asset_type, ...(asset_code ? { asset_code, asset_issuer } : {}) }));
   if (JSON.stringify(moves) !== JSON.stringify(expected.moves)) bad.push("different money moved");
   return bad;
 }
@@ -68,7 +68,7 @@ async function check(line, work) {
 console.log(`Contract ${dep.contract} on ${dep.network}${offline ? " (archived copies only)" : ""}\n`);
 const checks = offline ? [] : [check(`The live contract runs Wasm ${dep.wasmHash.slice(0, 12)}...`, liveWasm)];
 for (const t of dep.transactions) {
-  const line = t.what + (t.call === "slash" ? "\n        0 XLM paid out" : "") + t.moves.map((m) => `\n        ${m.amount} XLM: ${who(m.from)} -> ${who(m.to)}`).join("");
+  const line = t.what + (t.call === "slash" ? "\n        0 XLM paid out" : "") + t.moves.map((m) => `\n        ${m.amount} ${m.asset_code ?? "XLM"}: ${who(m.from)} -> ${who(m.to)}`).join("");
   checks.push(
     check(line, async () => [
       ...problems(t, file(`evidence/tx/${t.id}.json`)).map((b) => `archived copy: ${b}`),

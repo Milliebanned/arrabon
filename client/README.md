@@ -39,6 +39,8 @@ The key lives in `~/.arrabon/testnet.key`, readable only by you. To use another,
 
 ## Run a repo
 
+`arrabon init --repo owner/name`, run in your project's folder, registers it and writes the GitHub files for you. To register only:
+
 ```sh
 arrabon register --repo owner/name --min-amount 5 --timeout 14d
 ```
@@ -53,6 +55,9 @@ it cannot be undone, so at a terminal `slash` asks before it signs. `--yes` or `
 3 when `check` finds no usable bond.
 
 ## Use it from an AI agent (MCP)
+
+The quick way: `arrabon agent --max-amount 10` creates the agent's key and prints these settings with your own paths filled in
+([guide](https://milliebanned.github.io/arrabon/docs/#agent)). By hand:
 
 ```json
 {

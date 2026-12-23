@@ -4,7 +4,7 @@ import { formatAmount, parseAmount, parseDuration, resolveCap } from "../amount.
 import type { BondClient, WriteCallOptions } from "../client.js";
 import type { ConfigInput, Env } from "../config.js";
 import { MAX_TIMEOUT_SECS, MIN_TIMEOUT_SECS, OFFICIAL_CONTRACT_ID, SLASH_NOTICE, TESTNET } from "../constants.js";
-import { BondError, ConfigError, TransactionError, ValidationError, toBondError } from "../errors.js";
+import { BondError, ConfigError, ContractError, TransactionError, ValidationError, toBondError } from "../errors.js";
 import { txExplorerUrl } from "../explorer.js";
 import { assertTrustedContract, fetchRepoConfigFile, type FetchLike } from "../github.js";
 import { canonicalRepo, validateBondId, validateLogin, validateNonce } from "../id.js";
@@ -15,7 +15,9 @@ import type { RepoConfigFile, TxResult } from "../types.js";
 import { VERSION } from "../version.js";
 import { loadRepoConfigFile } from "./config-file.js";
 import { defaultKeyFile, loadOrCreateKeyFile, loadSigner } from "./keys.js";
+import { agentSetup, checkProjectFolder, GUIDE_URL, writeProjectFiles } from "./onboard.js";
 import { ensureFunded } from "../funding.js";
+import { dirname, join } from "node:path";
 
 export const EXIT = { OK: 0, FAILURE: 1, USAGE: 2, NEGATIVE: 3 } as const;
 
@@ -31,6 +33,8 @@ export interface CliContext {
   fetch?: FetchLike;
   /** Default key file; injectable for tests. */
   keyFile?: string;
+  /** Folder "init" writes to; the current one by default. */
+  cwd?: string;
 }
 
 const HELP = `arrabon - Arrabon command line (Stellar testnet only; test funds have no value)
@@ -41,6 +45,12 @@ Start here:
   setup           create a testnet key file (or reuse it) and fund it with free test XLM
                   --token USDC also lets the account hold test USDC
   post            --repo owner/name --login <github-login>   lock a deposit, print the line to paste
+  init            --repo owner/name [--min-amount 5] [--timeout 3d] [--token XLM|USDC]
+                  set up your own project: run it in the project's folder
+  agent           [--max-amount 10] [--token XLM|USDC]
+                  give an AI agent its own test account and spending limit
+
+Guide: https://milliebanned.github.io/arrabon/docs/
 
 Submitters:
   status <repo>             show a repo's rules
@@ -90,6 +100,7 @@ const OPTIONS = {
   amount: { type: "string" },
   token: { type: "string" },
   "min-amount": { type: "string" },
+  "max-amount": { type: "string" },
   timeout: { type: "string" },
   bond: { type: "string" },
   maintainer: { type: "string" },
@@ -250,30 +261,111 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
   };
   const txLines = (r: TxResult): string[] =>
     r.dryRun ? ["dry run: every check passed, nothing was signed or sent"] : r.hash ? [`transaction: ${r.hash}`, `explorer:    ${r.explorerUrl}`] : [];
+  const timeoutArg = (text: string): bigint => {
+    const secs = parseDuration(text);
+    if (secs < MIN_TIMEOUT_SECS || secs > MAX_TIMEOUT_SECS) throw new ValidationError("--timeout must be between 60 seconds and 30 days.");
+    return secs;
+  };
   const rulesArgs = () => {
     const minAmount = parseAmount(need(v["min-amount"], "--min-amount"));
-    const timeoutSecs = parseDuration(need(v.timeout, "--timeout"));
-    if (timeoutSecs < MIN_TIMEOUT_SECS || timeoutSecs > MAX_TIMEOUT_SECS) throw new ValidationError("--timeout must be between 60 seconds and 30 days.");
-    return { minAmount, timeoutSecs };
+    return { minAmount, timeoutSecs: timeoutArg(need(v.timeout, "--timeout")) };
+  };
+
+  /** Fund an account with test XLM and, if another token was asked for, let it hold that token. */
+  const ready = async (c: BondClient, s: Signer) => {
+    const token = parseToken(v.token ?? "XLM", c.passphrase);
+    const { account, funded } = await ensureFunded(c, s.publicKey, { fetch: ctx.fetch });
+    let tokenBalance: bigint | undefined;
+    if (token !== nativeTokenId(c.passphrase)) {
+      const held = await c.tokenBalance(s.publicKey, token);
+      if (held === null) await c.trustToken(s, token, review);
+      tokenBalance = held ?? 0n;
+    }
+    return { account, funded, token, tokenBalance, needsUsdc: tokenBalance === 0n && tokenSymbol(token, c.passphrase) === "USDC" };
   };
 
   try {
     switch (command) {
+      case "init": {
+        noExtra();
+        if (dryRun) throw new ValidationError("init has no --dry-run. Use register --dry-run to preview the transaction.");
+        const repo = canonicalRepo(need(v.repo ?? v.github, "--repo"));
+        const minAmount = parseAmount(v["min-amount"] ?? "5");
+        const timeoutSecs = timeoutArg(v.timeout ?? "3d");
+        const dir = ctx.cwd ?? process.cwd();
+        checkProjectFolder(dir);
+        const c = client();
+        const token = parseToken(v.token ?? "XLM", c.passphrase);
+        const path = v["key-file"] ?? ctx.keyFile ?? defaultKeyFile();
+        const { signer: s } = loadOrCreateKeyFile(path, warn);
+        await ensureFunded(c, s.publicKey, { fetch: ctx.fetch });
+        let rules = await c.getRepo(repo, s.publicKey).catch((e: unknown) => {
+          if (e instanceof ContractError && e.code === 2) return undefined;
+          throw e;
+        });
+        const already = rules !== undefined;
+        if (rules && rules.token !== token) throw new ConfigError(`${repo} is already registered with ${describeAmount(rules.minAmount, rules.token, c.passphrase)} as its deposit. The currency cannot be changed; pass --token for that one.`);
+        let tx: TxResult | undefined;
+        if (!rules) {
+          tx = await c.registerRepo(s, { repo, token, minAmount, timeoutSecs }, review);
+          rules = { maintainer: s.publicKey, token, minAmount, timeoutSecs, active: true };
+        }
+        const files = writeProjectFiles(dir, { contract: c.contractId, repo, maintainer: s.publicKey, token }, new Date());
+        out(
+          [
+            already ? `${repo} was already registered on Stellar; its rules were left as they are.` : `${repo} is registered on Stellar.`,
+            `deposit:     ${describeAmount(rules.minAmount, token, c.passphrase)}`,
+            `your key:    ${path} (keep it: only this key can accept work or mark spam)`,
+            ...(tx ? txLines(tx) : []),
+            "",
+            "Files written:",
+            ...files.map((f) => `  ${f}`),
+            "",
+            "Next:",
+            '  1. git add .github && git commit -m "Add Arrabon" && git push',
+            `  2. Allow the pull request check on GitHub: ${GUIDE_URL}#allow`,
+          ],
+          { repo, maintainer: s.publicKey, token, minAmount: rules.minAmount, timeoutSecs: rules.timeoutSecs, alreadyRegistered: already, files, keyFile: path, ...(tx ?? {}) },
+        );
+        return EXIT.OK;
+      }
+      case "agent": {
+        noExtra();
+        const max = v["max-amount"] ?? "10";
+        parseAmount(max);
+        const path = v["key-file"] ?? join(dirname(ctx.keyFile ?? defaultKeyFile()), "agent.key");
+        const { signer: s } = loadOrCreateKeyFile(path, warn);
+        const c = client();
+        const { token, needsUsdc } = await ready(c, s);
+        const symbol = tokenSymbol(token, c.passphrase);
+        const setup = agentSetup(path, max, symbol === "XLM" ? undefined : (symbol ?? token));
+        out(
+          [
+            `Your agent's account: ${s.publicKey}`,
+            `Most it may lock in one deposit: ${describeAmount(parseAmount(max), token, c.passphrase)}`,
+            ...(needsUsdc ? ["", `Get free test USDC for it at ${TESTNET.usdcFaucetUrl}: choose Stellar Testnet and paste the account above.`] : []),
+            "",
+            "Claude Code: run this command",
+            "",
+            setup.claude,
+            "",
+            "Any other AI tool: add this to its MCP settings",
+            "",
+            JSON.stringify(setup.config, null, 2),
+            "",
+            "Then restart the tool and ask it: \"Does milliebanned/submission-bond-sandbox ask for an Arrabon deposit?\"",
+          ],
+          { account: s.publicKey, keyFile: path, maxAmount: max, token, ...setup },
+        );
+        return EXIT.OK;
+      }
       case "setup": {
         noExtra();
         const path = v["key-file"] ?? ctx.keyFile ?? defaultKeyFile();
         const { signer: s, created } = loadOrCreateKeyFile(path, warn);
         if (!json) warn(`${created ? "created" : "using"} key file ${path}`);
         const c = client();
-        const token = parseToken(v.token ?? "XLM", c.passphrase);
-        const { account, funded } = await ensureFunded(c, s.publicKey, { fetch: ctx.fetch });
-        let tokenBalance: bigint | undefined;
-        if (token !== nativeTokenId(c.passphrase)) {
-          const held = await c.tokenBalance(s.publicKey, token);
-          if (held === null) await c.trustToken(s, token, review);
-          tokenBalance = held ?? 0n;
-        }
-        const needsUsdc = tokenBalance === 0n && tokenSymbol(token, c.passphrase) === "USDC";
+        const { account, funded, token, tokenBalance, needsUsdc } = await ready(c, s);
         out(
           [
             `account:  ${s.publicKey}`,

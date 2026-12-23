@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="How to use Arrabon: pay a deposit, connect an AI agent, or protect your own project. Step by step.">
+<title>Arrabon guide: how to use it</title>
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../docs.css">
+<script type="module" src="../docs.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><svg viewBox="3 4 26 24" aria-hidden="true"><path d="M12 4h8l9 24h-7.5L16 12.5 10.5 28H3z"/><circle cx="16" cy="24" r="3"/></svg>Arrabon</a>
+  <p class="top"><a href="https://github.com/Milliebanned/arrabon">GitHub</a><a class="btn" href="../app/">Launch app</a></p>
+</header>
+
+<div class="intro">
+  <h1>How to use <em>Arrabon</em></h1>
+  <p>Arrabon protects open source projects from spam. Newcomers lock a small deposit on Stellar before their work is reviewed. Accepted work gets it back. Spam doesn't.</p>
+  <h2 class="ask">What do you want to do?</h2>
+  <ul class="paths">
+    <li><a href="#contributor"><b>Send work to a project</b><span>A project asked you for a deposit. Nothing to install.</span></a></li>
+    <li><a href="#agent"><b>Use it with my AI agent</b><span>Let your coding agent read the rules and pay its own deposit.</span></a></li>
+    <li><a href="#project"><b>Protect my project</b><span>Add the Arrabon bot to your GitHub repository.</span></a></li>
+  </ul>
+</div>
+
+<div class="page">
+<nav aria-label="Guide">
+  <a href="#basics">How it works</a>
+  <a href="#try">Try it first</a>
+  <a href="#contributor">Send work to a project</a>
+  <a href="#agent">Use an AI agent</a>
+  <a href="#project">Protect your project</a>
+  <a href="#allow" class="sub">Allow the check</a>
+  <a href="#decide" class="sub">Accept or mark spam</a>
+  <a href="#change" class="sub">Change the deposit</a>
+  <a href="#amounts">Who pays, and how much</a>
+  <a href="#install">Install the command</a>
+  <a href="#help">If something goes wrong</a>
+  <a href="#words">Words used here</a>
+</nav>
+
+<main>
+<section id="basics">
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li><p>Someone the project doesn't know opens a pull request or an issue on GitHub.</p></li>
+    <li><p>The Arrabon bot comments with the deposit it needs and a link to pay.</p></li>
+    <li><p>They pay, and a smart contract on Stellar holds the money.</p></li>
+    <li><p>The project's maintainer decides.</p></li>
+  </ol>
+  <table>
+    <thead><tr><th>The maintainer</th><th>The deposit</th></tr></thead>
+    <tbody>
+      <tr><td>Accepts the work</td><td>Goes back to whoever paid it</td></tr>
+      <tr><td>Doesn't answer in time</td><td>Goes back to whoever paid it</td></tr>
+      <tr><td>Marks it as spam</td><td>Stays locked for good. Nobody gets it</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Arrabon runs on Stellar's test network. Deposits use free test money, so you can try everything on this page without spending anything.</p>
+</section>
+
+<section id="try">
+  <h2>Try it first</h2>
+  <p>This takes about a minute. You don't need a wallet or an account.</p>
+  <ol class="steps">
+    <li><p>Open <a href="../app/">the app</a> and press <b>Lock a test deposit</b>.</p></li>
+    <li><p>Now play the maintainer: accept the work, mark it as spam, or wait 60 seconds.</p></li>
+    <li><p>Watch where the deposit goes. Each step links to the real transaction on Stellar.</p></li>
+  </ol>
+</section>
+
+<section id="contributor">
+  <h2>Send work to a project</h2>
+  <p>You do this in your browser. There is nothing to install.</p>
+  <ol class="steps">
+    <li><h3>Open your pull request or issue as usual</h3><p>If the project already knows you, nothing else happens. If not, the bot comments on it and asks for a deposit.</p></li>
+    <li><h3>Follow the link in the bot's comment</h3><p>Press <b>Post the deposit in your browser</b>. The project and your GitHub name are already filled in. The page shows the amount, the time limit and how this project has treated earlier deposits.</p></li>
+    <li><h3>Lock the deposit</h3><p>Keep <b>A free test account kept in this browser</b> selected and press <b>Lock</b>. To use your own Stellar wallet, choose <b>Varial</b> and set it to Test Net.</p><p class="note">If the project asks for USDC, the page gives you an address and a link to Circle's free faucet. Choose <b>Stellar Testnet</b> there, paste the address, then come back and press <b>Lock</b> again.</p></li>
+    <li><h3>Paste the line you get</h3><p>It looks like this:</p><pre><code>Bond-Nonce: 00112233445566778899aabbccddeeff</code></pre><p>Edit the <b>description</b> of your pull request or issue, not a comment. Put the line on its own and save.</p></li>
+    <li><h3>Tell the bot to look</h3><p>On a pull request, leave any comment and the bot checks it right away. The label changes to <code>bond:posted</code>. Now the maintainer knows to look.</p></li>
+  </ol>
+  <h3>Getting your money back</h3>
+  <p>When the maintainer accepts your work, the deposit returns by itself. If the time runs out with no answer, open <a href="../app/#check">Check a deposit</a>, paste the deposit id from the bot's comment and press <b>Send the refund</b>.</p>
+</section>
+
+<section id="agent">
+  <h2>Use an AI agent</h2>
+  <p>Your agent gets its own test account and a spending limit. It can then read a project's rules, pay a deposit and check on it.</p>
+
+  <h3>The easy way: let your agent install it</h3>
+  <p>Paste this into Claude Code, or any coding agent that can run commands on your computer:</p>
+  <pre><code>Set up Arrabon for me. Clone https://github.com/Milliebanned/arrabon, then run "npm ci" and "npm run build" in its client folder. Then run "node dist/cli.js agent --max-amount 10" there. Add the MCP server it prints to your settings, and tell me when to restart you.</code></pre>
+
+  <h3>The manual way</h3>
+  <ol class="steps">
+    <li><p><a href="#install">Install the <code>arrabon</code> command</a>.</p></li>
+    <li><p>Give your agent an account and a limit. Here it can lock at most 10 XLM in one deposit:</p><pre><code>arrabon agent --max-amount 10</code></pre></li>
+    <li><p>The command prints what to do next, with your own file paths already filled in:</p>
+      <ul><li><b>Claude Code:</b> copy the line that starts with <code>claude mcp add</code> and run it.</li><li><b>Other AI tools:</b> copy the block it prints into the tool's MCP settings.</li></ul></li>
+    <li><p>Restart your AI tool.</p></li>
+  </ol>
+
+  <h3>What to say to your agent</h3>
+  <p>To check that it works:</p>
+  <pre><code>Does milliebanned/submission-bond-sandbox ask for an Arrabon deposit?</code></pre>
+  <p>To pay for your own pull request:</p>
+  <pre><code>Read the Arrabon rules for <i data-v="repo">owner/name</i> and show me the terms. If I say yes, post the deposit for my GitHub name, then add the line you get to my pull request's description.</code></pre>
+
+  <h3>What your agent can't do</h3>
+  <ul>
+    <li>Lock more than your limit in one deposit.</li>
+    <li>Lock more than five times that limit in total.</li>
+    <li>Have more than three deposits waiting at once.</li>
+    <li>Change any of these limits itself.</li>
+  </ul>
+  <p class="note">Check your agent's work before it is sent. <a href="https://github.com/stellar/.github/blob/HEAD/CONTRIBUTING.md">Stellar's own rules</a> ask for a human to review AI contributions first. <a href="https://github.com/Milliebanned/arrabon/tree/main/client#use-it-from-an-ai-agent-mcp">All agent settings</a></p>
+</section>
+
+<section id="project">
+  <h2>Protect your project</h2>
+  <p>You need a GitHub repository where you are an admin. Setup takes four steps. Fill this in and the commands below change to match:</p>
+  <div class="fill">
+    <label>Your repository<input id="f-repo" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="owner/name"></label>
+    <label>Deposit<input id="f-amount" inputmode="decimal" autocomplete="off" value="5"></label>
+    <label>Currency<select id="f-token"><option>XLM</option><option>USDC</option></select></label>
+    <label>Days to decide<input id="f-days" inputmode="numeric" autocomplete="off" value="3"></label>
+  </div>
+  <ol class="steps">
+    <li><h3>Install the command</h3><p><a href="#install">Follow these steps once</a>. Then come back here.</p></li>
+    <li><h3>Set up your project</h3><p>In a terminal, go to your project's folder and run:</p>
+      <pre><code>arrabon init --repo <i data-v="repo">owner/name</i> --min-amount <i data-v="amount">5</i> --token <i data-v="token">XLM</i> --timeout <i data-v="days">3</i>d</code></pre>
+      <p>This makes your maintainer key, saves your rules on Stellar and writes three files into the <code>.github</code> folder.</p>
+      <p class="note">Keep the key file it names. It is the only thing that can accept work or mark spam for your project.</p></li>
+    <li><h3>Send the files to GitHub</h3><pre><code>git add .github
+git commit -m "Add Arrabon"
+git push</code></pre><p>They must reach your main branch.</p></li>
+    <li id="allow"><h3>Allow the pull request check</h3><p>GitHub blocks this kind of check in public repositories until an admin allows it. On your repository's page, open <b>Settings</b>, <b>Actions</b>, <b>Policies</b> and create a policy:</p>
+      <ul><li>Set it to <b>Active</b>.</li><li>Target only this workflow file: <code>.github/workflows/arrabon-pr.yml</code></li><li>Restrict events to <code>pull_request_target</code>.</li><li>Leave actors unrestricted.</li></ul>
+      <details><summary>Or do it with one command on Mac or Linux</summary><p>This needs <a href="https://cli.github.com">GitHub's own command, <code>gh</code></a>.</p>
+      <pre><code>gh api -X POST repos/<i data-v="repo">owner/name</i>/actions/policies --input - &lt;&lt;'JSON'
+{
+  "name": "Arrabon pull request check",
+  "enforcement": "active",
+  "conditions": { "workflow_path": { "include": [".github/workflows/arrabon-pr.yml"], "exclude": [] } },
+  "rules": [{ "type": "restrict_action_events", "parameters": { "allowed_events": ["pull_request_target"] } }]
+}
+JSON</code></pre></details>
+      <p><a href="https://github.com/Milliebanned/arrabon/tree/main/action#pull-requests">Why this is safe</a></p></li>
+  </ol>
+  <p><b>You're done.</b> The bot now asks newcomers for a deposit. Your own submissions never need one, so to see it work, ask someone new to the project to open an issue.</p>
+
+  <h3 id="decide">Accept work or mark it as spam</h3>
+  <p>When a deposit is in place, the label says <code>bond:posted</code> and the bot's comment shows the deposit id. Review the work, then run one of these:</p>
+  <pre><code>arrabon accept DEPOSIT-ID</code></pre>
+  <p>The deposit goes back to the person who paid it.</p>
+  <pre><code>arrabon slash DEPOSIT-ID</code></pre>
+  <p>The work is marked as spam and the deposit is locked for good. This can't be undone, so it asks you first.</p>
+  <p class="note">Merging a pull request doesn't return the deposit by itself. Run <code>arrabon accept</code> too, or it goes back when the time runs out.</p>
+
+  <h3 id="change">Change the deposit</h3>
+  <p>You can change the amount and the time limit whenever you like. Deposits that are already locked stay as they were. The currency can't be changed later.</p>
+  <pre><code>arrabon update-repo --repo <i data-v="repo">owner/name</i> --min-amount 10 --timeout 7d</code></pre>
+  <p>To stop asking for deposits, add <code>--inactive</code> to the end. Run it again without that to start again.</p>
+
+  <h3>Let people in without a deposit</h3>
+  <p>Add GitHub names to <code>trusted</code> in <code>.github/arrabon.json</code>. For a longer list, use a <a href="https://github.com/mitchellh/vouch">Vouch</a> file. <a href="https://github.com/Milliebanned/arrabon/tree/main/action#config-githubarrabonjson">All project settings</a></p>
+</section>
+
+<section id="amounts">
+  <h2>Who pays, and how much</h2>
+  <table>
+    <thead><tr><th>Who</th><th>Pays</th></tr></thead>
+    <tbody>
+      <tr><td>The project's team and past contributors</td><td>Nothing</td></tr>
+      <tr><td>People on the project's Vouch list</td><td>Nothing</td></tr>
+      <tr><td>Newcomers with three merged pull requests in other established projects</td><td>Nothing</td></tr>
+      <tr><td>Everyone else</td><td>The amount the project set</td></tr>
+      <tr><td>Someone whose earlier work is still undecided</td><td>Double for each one, up to 16 times</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="install">
+  <h2>Install the command</h2>
+  <p>You need this to protect a project or to set up an AI agent yourself. You don't need it to pay a deposit in your browser.</p>
+  <ol class="steps">
+    <li><p>Install <a href="https://nodejs.org">Node.js</a> (version 22.12 or newer) and <a href="https://git-scm.com/downloads">Git</a>.</p></li>
+    <li><p>Open a terminal. On a Mac it's the <b>Terminal</b> app. On Windows it's <b>PowerShell</b>.</p></li>
+    <li><p>Run these lines one at a time:</p><pre><code>git clone https://github.com/Milliebanned/arrabon
+cd arrabon/client
+npm ci
+npm run build
+npm link</code></pre></li>
+    <li><p>Check that it worked:</p><pre><code>arrabon --version</code></pre></li>
+  </ol>
+  <p>Keep the <code>arrabon</code> folder, because the command runs from it. To see everything it can do, run <code>arrabon --help</code>.</p>
+</section>
+
+<section id="help">
+  <h2>If something goes wrong</h2>
+  <details><summary><code>npm link</code> says permission denied</summary><p>Skip it. Wherever this guide says <code>arrabon</code>, write <code>node</code> and the full path to <code>arrabon/client/dist/cli.js</code> instead.</p></details>
+  <details><summary>The bot didn't comment on a pull request</summary><p>Leave any comment on it, which starts a check. If that works, the instant check isn't allowed yet: see <a href="#allow">Allow the pull request check</a>. If nothing happens, open the <b>Actions</b> tab of the repository and read the latest Arrabon run.</p></details>
+  <details><summary>I paid, but the bot still asks for a deposit</summary><p>Check three things. The line is in the description, not in a comment. It's on a line of its own. The deposit was made for the GitHub name that opened the pull request.</p></details>
+  <details><summary>The bot closed my pull request</summary><p>The deposit didn't arrive within 24 hours, which is the usual limit. Pay it and add the line. The pull request reopens by itself.</p></details>
+  <details><summary>My AI tool can't find Arrabon</summary><p>Restart the tool. If that doesn't help, check that the <code>arrabon</code> folder hasn't moved, then run <code>arrabon agent</code> again and use what it prints.</p></details>
+  <details><summary>Something else</summary><p><a href="https://github.com/Milliebanned/arrabon/issues">Open an issue on GitHub</a>.</p></details>
+</section>
+
+<section id="words">
+  <h2>Words used here</h2>
+  <dl>
+    <div><dt>Pull request</dt><dd>A change that someone offers to a project on GitHub.</dd></div>
+    <div><dt>Issue</dt><dd>A bug report or a question on GitHub.</dd></div>
+    <div><dt>Maintainer</dt><dd>Someone who runs a project and decides what goes in.</dd></div>
+    <div><dt>Bond</dt><dd>Another word for the deposit. The bot's labels and commands use it.</dd></div>
+    <div><dt>Stellar</dt><dd>A public network for sending and holding money.</dd></div>
+    <div><dt>Smart contract</dt><dd>A program on Stellar that holds the deposit. Nobody can change it.</dd></div>
+    <div><dt>XLM and USDC</dt><dd>Two currencies on Stellar. USDC follows the US dollar.</dd></div>
+    <div><dt>MCP</dt><dd>The standard way to give an AI tool new abilities.</dd></div>
+  </dl>
+</section>
+</main>
+</div>
+
+<footer><a href="../">Home</a><a href="../app/">App</a><a href="https://github.com/Milliebanned/arrabon">GitHub</a></footer>
+</body>
+</html>

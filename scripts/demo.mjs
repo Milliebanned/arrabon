@@ -23,11 +23,11 @@ for (const dir of ["client", "web"]) {
 console.log("Building the page...");
 npm("web", "run", "build");
 
-const FILES = ["index.html", "fonts.css", "sans.woff2", "serif.woff2", "hero.webp", "landing.css", "motion.css", "landing.js", "scenes.js", "app/index.html", "main.js", "style.css", "icon.svg"];
+const FILES = ["index.html", "fonts.css", "sans.woff2", "serif.woff2", "hero.webp", "landing.css", "motion.css", "landing.js", "scenes.js", "app/index.html", "docs/index.html", "docs.css", "docs.js", "main.js", "style.css", "icon.svg"];
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2" };
 const server = createServer((req, res) => {
   const name = new URL(req.url, "http://localhost").pathname.slice(1).replace(/^$|\/$/, "$&index.html");
-  if (name === "app") return res.writeHead(301, { location: "/app/" }).end();
+  if (name === "app" || name === "docs") return res.writeHead(301, { location: `/${name}/` }).end();
   if (!FILES.includes(name)) return res.writeHead(404).end("Not found");
   res.writeHead(200, { "content-type": `${TYPES[extname(name)]}; charset=utf-8`, "cache-control": "no-store" }).end(readFileSync(join(root, "web/dist", name)));
 });

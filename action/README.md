@@ -7,6 +7,8 @@ It **only reads the chain**. It never holds, asks for or needs a secret key. Ste
 
 ## Install
 
+The quick way: run `arrabon init --repo owner/name` in your project's folder ([guide](https://milliebanned.github.io/arrabon/docs/#project)). It does the three steps below.
+
 1. Register the repository on the contract with your maintainer key (see [`client/`](../client/)).
 2. Commit `.github/arrabon.json` to the default branch, from [`examples/arrabon.json`](examples/arrabon.json).
 3. Commit the workflow, from [`examples/arrabon.yml`](examples/arrabon.yml), as it is.

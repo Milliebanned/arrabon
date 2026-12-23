@@ -7,7 +7,7 @@ on:
   issue_comment:
     types: [created]              # a comment on an issue or pull request checks that one right away
   push:
-    branches: [main]              # your default branch: every merge also checks everything
+    branches: [main, master]      # your default branch: every merge also checks everything
   schedule:
     - cron: '*/15 * * * *'        # checks everything; GitHub often runs this hours apart, hence the two triggers above
   workflow_dispatch:
@@ -27,6 +27,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # No actions/checkout step: the Action reads everything through the API.
-      - uses: Milliebanned/arrabon/action@v0.2.0   # or pin a commit SHA, so this code cannot change under you
+      - uses: Milliebanned/arrabon/action@0345db659bb2fcb6c873744308da10e3fcd95c58   # one exact version, so this code cannot change under you
         with:
           dry-run: 'false'        # set 'true' first to see what it would do in the log

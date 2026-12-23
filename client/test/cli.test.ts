@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SLASH_NOTICE, createStellarClient } from "../src/index.js";
+import { SLASH_NOTICE, createStellarClient, parseRepoConfigFile, usdcTokenId } from "../src/index.js";
 import { EXIT, runCli, type CliContext } from "../src/node/cli-core.js";
 import { BOND_CONTRACT, CLASSIC_TOKEN, RpcServerDouble, XLM, githubDouble } from "./rpc-server-double.js";
 
@@ -38,6 +38,7 @@ async function run(argv: string[], over: Over = {}) {
     makeClient: (i) => createStellarClient({ ...i, timing: { pollIntervalMs: 5, resendIntervalMs: 20, graceMs: 0, ...over.timing } }, env),
     fetch: over.fetch ?? gh.fetch,
     keyFile: join(dir, "testnet.key"),
+    cwd: dir,
     ...(over.realKeys ? {} : { makeSigner: () => s.signer() }),
     ...(over.confirm ? { confirm: over.confirm } : {}),
   });
@@ -224,4 +225,35 @@ test("setup creates a private key file, funds it once, never prints the secret; 
   assert.ok(!second.out.includes(secret));
   const posted = await run([...POST, "--dry-run"], { realKeys: true });
   assert.equal(posted.code, 0, posted.err);
+});
+
+test("init registers the project once and writes files the bot accepts; it never overwrites", async () => {
+  const args = ["init", "--repo", "Acme/New", "--min-amount", "7", "--token", "USDC"];
+  assert.match((await run(args)).err, /not the main folder of a git project/);
+  assert.equal(s.sent.length, 0, "nothing is signed before the folder is checked");
+  mkdirSync(join(dir, ".git"));
+  s.noRepo = true;
+  const r = await run([...args, "--json"]);
+  assert.equal(r.code, EXIT.OK, r.err);
+  const signedBy = r.json()["maintainer"] as string;
+  assert.deepEqual([s.lastCall().method, ...s.lastCall().values], ["register_repo", "acme/new", signedBy, usdcTokenId(), 70_000_000n, 259_200n]);
+  const file = JSON.parse(readFileSync(join(dir, ".github/arrabon.json"), "utf8")) as Record<string, unknown>;
+  assert.deepEqual([file["repo"], file["maintainer"], file["token"], file["contract"]], ["acme/new", signedBy, usdcTokenId(), BOND_CONTRACT]);
+  assert.equal(parseRepoConfigFile(JSON.stringify(file)).repo, "acme/new");
+  for (const w of ["arrabon.yml", "arrabon-pr.yml"]) assert.match(readFileSync(join(dir, ".github/workflows", w), "utf8"), /uses: Milliebanned\/arrabon\/action@[0-9a-f]{40} /);
+  const sent = s.sent.length;
+  assert.match((await run(args)).err, /already set up/);
+  assert.equal(s.sent.length, sent);
+});
+
+test("agent gives the agent its own key and prints settings with real paths and the limit, never the secret", async () => {
+  const r = await run(["agent", "--max-amount", "12", "--json"]);
+  assert.equal(r.code, EXIT.OK, r.err);
+  const key = join(dir, "agent.key");
+  const server = r.json()["config"].mcpServers.arrabon as { args: string[]; env: Record<string, string> };
+  assert.deepEqual(server.env, { BOND_KEY_FILE: key, BOND_MAX_AMOUNT: "12" });
+  assert.match(server.args[0]!, /client\/dist\/mcp\.js$/);
+  assert.ok(existsSync(key) && !r.out.includes(readFileSync(key, "utf8").trim()));
+  assert.equal(existsSync(join(dir, "testnet.key")), false, "the owner's own key is not shared with the agent");
+  assert.equal((await run(["agent", "--max-amount", "lots"])).code, EXIT.USAGE);
 });

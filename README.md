@@ -31,6 +31,7 @@ There are three ways it can end, and the maintainer's decision is final:
 | Marks it as spam | Stays locked in the contract for good. Nobody receives it |
 
 * **Website:** [milliebanned.github.io/arrabon](https://milliebanned.github.io/arrabon/)
+* **Guide:** [milliebanned.github.io/arrabon/docs](https://milliebanned.github.io/arrabon/docs/). Step by step for contributors, AI agents and projects
 * **App:** [milliebanned.github.io/arrabon/app](https://milliebanned.github.io/arrabon/app/). Play both sides in about a minute, with free test money and no wallet
 * **Contract on Stellar testnet:** [`CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F`](https://stellar.expert/explorer/testnet/contract/CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F)
 
@@ -45,6 +46,21 @@ git clone https://github.com/Milliebanned/arrabon && cd arrabon
 node scripts/demo.mjs               # installs, builds and serves the page; press "Launch app", then "Lock a test deposit"
 node scripts/verify-evidence.mjs    # checks every transaction listed below against the live network
 ```
+
+**Environment variables:** none are needed. `PORT` changes the page's address from `localhost:4173`. The AI agent server has [its own settings](client/README.md#use-it-from-an-ai-agent-mcp), and `arrabon agent` fills them in for you.
+
+**Nothing is mocked.** The page, the command, the agent server and the bot all use the live contract on Stellar testnet, with free test money. Stand-ins exist only inside the automated tests.
+
+## Use it in your project or with your agent
+
+[Install the `arrabon` command](https://milliebanned.github.io/arrabon/docs/#install), then:
+
+```sh
+arrabon init --repo owner/name      # run in your project's folder: saves your rules on Stellar and writes the GitHub files
+arrabon agent --max-amount 10       # gives your AI agent its own test account and limit, and prints how to connect it
+```
+
+The guide has the remaining steps for [projects](https://milliebanned.github.io/arrabon/docs/#project) and [AI agents](https://milliebanned.github.io/arrabon/docs/#agent).
 
 ## How it works
 
@@ -106,6 +122,8 @@ These are in our own [sandbox repository](https://github.com/Milliebanned/submis
 | [Issue #9](https://github.com/Milliebanned/submission-bond-sandbox/issues/9) | Tried to reuse the deposit from #8. Refused and closed | |
 | [Issue #14](https://github.com/Milliebanned/submission-bond-sandbox/issues/14) | Asked for 20 XLM instead of 5, because two earlier ones were undecided. Paid and accepted | [paid](https://stellar.expert/explorer/testnet/tx/75964499f9e6d025263bcd2d4ae564bca536bd268d37c5ce97db027804c31296), [paid back](https://stellar.expert/explorer/testnet/tx/557ef3dab1e30ef14cef34bdf4c3360bc84531ce00bdc40ba2d78708072c6bcb) |
 
+A USDC deposit, for a test project that is not on GitHub: 5 USDC [paid](https://stellar.expert/explorer/testnet/tx/a449b866e64681721263964cd4ed3bf6f8129a6fcf89ab5e789a9a1492b531ab) and [paid back](https://stellar.expert/explorer/testnet/tx/d8abe05ccf9b81496c43c04e46343445bb24b2b9715ca763a2b1b347ce147439).
+
 For #8 and #9 the time to pay was set to 3 minutes instead of 24 hours. All transactions are in [`deployments.json`](deployments.json).
 
 ## How it compares
@@ -122,7 +140,7 @@ cap how many one account can have open. Arrabon puts a price on each one, and wo
 
 ## Tests
 
-51 contract tests, 87 for the command and MCP server, 203 for the GitHub Action, 10 for the web page.
+51 contract tests, 89 for the command and MCP server, 203 for the GitHub Action, 12 for the website.
 [`break-the-contract.py`](scripts/break-the-contract.py) breaks the contract in 34 ways, one at a time. The tests catch all 34.
 [`AGENTS.md`](AGENTS.md) has the commands.
 

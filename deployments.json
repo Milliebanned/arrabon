@@ -235,6 +235,38 @@
           "asset_type": "native"
         }
       ]
+    },
+    {
+      "id": "usdc-post",
+      "hash": "a449b866e64681721263964cd4ed3bf6f8129a6fcf89ab5e789a9a1492b531ab",
+      "what": "A 5 USDC deposit, paid with test USDC from Circle's faucet, for a test project that is not on GitHub",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GD54CM4HGNILXWVOFIMTCJJWUU6MVWU7DERU2V5APMRLGZLGHLNB2HCY",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "amount": "5.0000000",
+          "asset_type": "credit_alphanum4",
+          "asset_code": "USDC",
+          "asset_issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+        }
+      ]
+    },
+    {
+      "id": "usdc-accept",
+      "hash": "d8abe05ccf9b81496c43c04e46343445bb24b2b9715ca763a2b1b347ce147439",
+      "what": "The same deposit accepted, all 5 USDC paid back",
+      "call": "accept",
+      "moves": [
+        {
+          "from": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "to": "GD54CM4HGNILXWVOFIMTCJJWUU6MVWU7DERU2V5APMRLGZLGHLNB2HCY",
+          "amount": "5.0000000",
+          "asset_type": "credit_alphanum4",
+          "asset_code": "USDC",
+          "asset_issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+        }
+      ]
     }
   ],
   "github": {
@@ -266,5 +298,9 @@
       "contract": "CDLZCS3WSUE72E7SX3UEW74JMS7A5DZKKFEW3FIABK3EOHHGPDVFNJLW",
       "why": "First build with needlessly high storage rent. Never held a deposit."
     }
-  ]
+  ],
+  "usdc": {
+    "name": "Circle's test USDC",
+    "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+  }
 }

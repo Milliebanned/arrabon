@@ -12,7 +12,7 @@ if (!existsSync(join(root, "../client/node_modules/@stellar/stellar-sdk"))) {
 rmSync(join(root, "dist"), { recursive: true, force: true });
 mkdirSync(join(root, "dist"));
 await build({
-  entryPoints: [join(root, "src/main.ts"), join(root, "src/landing.ts"), join(root, "src/scenes.ts")],
+  entryPoints: [join(root, "src/main.ts"), join(root, "src/landing.ts"), join(root, "src/scenes.ts"), join(root, "src/docs.ts")],
   outdir: join(root, "dist"),
   bundle: true,
   minify: true,
@@ -23,7 +23,7 @@ await build({
   legalComments: "eof",
   logLevel: "warning",
 });
-for (const f of ["index.html", "fonts.css", "hero.webp", "landing.css", "motion.css", "app/index.html", "style.css", "icon.svg"]) cpSync(join(root, "src", f), join(root, "dist", f));
+for (const f of ["index.html", "fonts.css", "hero.webp", "landing.css", "motion.css", "app/index.html", "docs/index.html", "docs.css", "style.css", "icon.svg"]) cpSync(join(root, "src", f), join(root, "dist", f));
 const fonts = join(root, "node_modules/@fontsource-variable");
 cpSync(join(fonts, "instrument-sans/files/instrument-sans-latin-wght-normal.woff2"), join(root, "dist/sans.woff2"));
 cpSync(join(fonts, "fraunces/files/fraunces-latin-opsz-normal.woff2"), join(root, "dist/serif.woff2"));

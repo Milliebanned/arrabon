@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { depositToPay, duration, newIssueUrl, prefillFrom, record, stageOf, decimal } from "../src/format.js";
+import { fill } from "../src/guide.js";
 import { Store } from "../src/store.js";
 
 const kv = () => {
@@ -81,4 +82,23 @@ test("links to the app from before the landing page existed still arrive", () =>
   assert.equal(appLink("", "#try"), "app/#try");
   assert.equal(appLink("", ""), undefined);
   assert.equal(appLink("?utm_source=x", "#how"), undefined);
+});
+
+test("the guide's commands only ever contain plain values", () => {
+  const ok = { repo: "https://github.com/Acme/Widgets.git", amount: "7.5", token: "USDC", days: "14" };
+  assert.deepEqual(fill(ok), { repo: "Acme/Widgets", amount: "7.5", token: "USDC", days: "14" });
+  assert.deepEqual(fill({ repo: "a/b; rm -rf ~", amount: "$(id)", token: "`x`", days: "99" }), { repo: "owner/name", amount: "5", token: "XLM", days: "3" });
+});
+
+test("every link inside the site's pages leads somewhere", () => {
+  const page = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
+  const pages: Record<string, string> = { "": page("index.html"), "app/": page("app/index.html"), "docs/": page("docs/index.html") };
+  for (const [at, html] of Object.entries(pages))
+    for (const [, href] of html.matchAll(/<a [^>]*href="([^"]+)"/g)) {
+      if (/^https:/.test(href!) || href === "#") continue;
+      const u = new URL(href!, `https://x/${at}`);
+      const to = pages[u.pathname.slice(1)];
+      assert.ok(to !== undefined, `${at} links to ${href}`);
+      if (u.hash) assert.ok(to.includes(`id="${u.hash.slice(1)}"`), `${at} links to ${href}`);
+    }
 });

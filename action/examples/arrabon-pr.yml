@@ -24,4 +24,4 @@ jobs:
   bond:
     runs-on: ubuntu-latest
     steps:
-      - uses: Milliebanned/arrabon/action@v0.2.0   # the same version as in arrabon.yml
+      - uses: Milliebanned/arrabon/action@0345db659bb2fcb6c873744308da10e3fcd95c58   # the same version as in arrabon.yml
