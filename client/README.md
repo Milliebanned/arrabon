@@ -36,7 +36,7 @@ The key lives in `~/.submission-bond/testnet.key`, readable only by you. To use 
 ## Run a repo
 
 ```sh
-bondctl register --repo owner/name --min-amount 5 --timeout 3d
+bondctl register --repo owner/name --min-amount 5 --timeout 14d
 ```
 
 The deposit token is XLM unless you pass `--token C...`. Then commit `.github/submission-bond.json` (format:

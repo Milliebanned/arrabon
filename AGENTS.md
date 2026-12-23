@@ -21,6 +21,7 @@ Open the printed address and press "Start a practice round".
 | `docs/SPEC.md` | the interface all parts share (function table, errors, bond id, config file) | |
 | `docs/THREAT_MODEL.md` | what is enforced, what is not | |
 | `deployments.json`, `evidence/` | contract id, transaction hashes, archived transactions, a real agent session, GitHub records | |
+| `study/` | look back at 750 public pull requests; `node study/analyse.mjs` prints every number offline | Node 22+ |
 | `scripts/verify-evidence.mjs` | checks each recorded transaction's function, payments and success, and the live Wasm hash | Node 18+ |
 
 ## Commands (run from the repo root unless noted)

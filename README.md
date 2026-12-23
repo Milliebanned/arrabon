@@ -112,6 +112,7 @@ confirmed in seconds. Another chain could do this, and others have.
 | `bondctl` and MCP server | Run live. 84 tests |
 | Action on issues and pull requests | Run live: asks, sees the payment, shows the decision, closes unpaid items and spam, reopens on a late deposit, refuses a reused one. 176 tests |
 | Instant pull request checks | Run live. They need [one extra file and one repository setting](action/README.md#pull-requests), because GitHub blocks them by default |
+| Who would be asked? | [We looked back at 750 pull requests](study/README.md) in five well-known projects. The default rules would have asked on 25% of them. 22% of those were merged (75% for everyone else), and 47% had no merge or close after 14 days. So good newcomers would pay too, and we suggest giving the maintainer 14 days or more |
 | Does it reduce spam? | **Not measured.** No project outside our sandbox uses it yet |
 | Mainnet, audit, appeals | Not done |
 
@@ -127,6 +128,7 @@ counted in public and shown before you pay, but there is no appeal and the depos
 | [`client/src/auth-check.ts`](client/src/auth-check.ts) | Refuses to sign anything beyond the one deposit you saw |
 | [`action/src/core/decide.ts`](action/src/core/decide.ts) | What the bot does, as a pure function |
 | [`web/src/`](web/src/) | The page. No framework and no server |
+| [`study/`](study/README.md) | The look back at 750 pull requests: method, data and limits |
 | [`docs/SPEC.md`](docs/SPEC.md) | The interface all parts share |
 
 To run every test, see [`AGENTS.md`](AGENTS.md). Built for
