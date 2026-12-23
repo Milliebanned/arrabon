@@ -31,7 +31,7 @@ function isLocalhost(url: URL): boolean {
   return url.hostname === 'localhost' || url.hostname === '127.0.0.1';
 }
 
-/** Parse and validate `.github/submission-bond.json`. `text === null` means the file does not exist. */
+/** Parse and validate `.github/arrabon.json`. `text === null` means the file does not exist. */
 export function parseConfig(text: string | null): ConfigResult {
   if (text === null) return { kind: 'missing' };
 

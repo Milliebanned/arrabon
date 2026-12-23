@@ -82,4 +82,4 @@ export function prefillFrom(search: string): Prefill {
 export const itemUrl = (repo: string, item: number) => `https://github.com/${repo}/issues/${item}`;
 
 export const newIssueUrl = (repo: string, marker: string) =>
-  `https://github.com/${repo}/issues/new?${new URLSearchParams({ title: "Trying Submission Bond", body: `Write your report here.\n\n${marker}\n` })}`;
+  `https://github.com/${repo}/issues/new?${new URLSearchParams({ title: "Trying Arrabon", body: `Write your report here.\n\n${marker}\n` })}`;

@@ -33,9 +33,9 @@ export interface CliContext {
   keyFile?: string;
 }
 
-const HELP = `bondctl - Submission Bond command line (Stellar testnet only; test funds have no value)
+const HELP = `arrabon - Arrabon command line (Stellar testnet only; test funds have no value)
 
-Usage: bondctl <command> [options]
+Usage: arrabon <command> [options]
 
 Start here:
   setup           create a testnet key file (or reuse it) and fund it with free test XLM
@@ -55,7 +55,7 @@ Maintainers:
   bump            --repo owner/name | --bond <bond-id>   extend storage lifetime
 
 Finding a repo's rules (post, status, check, bump):
-  By default they come from .github/submission-bond.json on the repo's default branch on GitHub.
+  By default they come from .github/arrabon.json on the repo's default branch on GitHub.
   --github <owner/name>  same as --repo, and ignores BOND_MAINTAINER
   --config <path>        use a local copy of that file
   --maintainer <G...>    name the maintainer yourself (or set BOND_MAINTAINER)
@@ -145,7 +145,7 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
       if (hash) ctx.stderr(`transaction: ${hash}\nexplorer:    ${txExplorerUrl(hash)}\n`);
       if (r && r.submitted !== "no") ctx.stderr(`bond id:     ${r.bondId}\nnonce:       ${r.nonce}\n`);
       if (r) ctx.stderr(`${r.advice}\n${r.submitted === "maybe" ? `Retry with: --nonce ${r.nonce}\n` : ""}`);
-      if (usage) ctx.stderr("Run bondctl --help for usage.\n");
+      if (usage) ctx.stderr("Run arrabon --help for usage.\n");
     }
     return usage ? EXIT.USAGE : EXIT.FAILURE;
   };
@@ -168,7 +168,7 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
   const command = positionals[0];
 
   if (v.version) {
-    ctx.stdout(`bondctl ${VERSION}\n`);
+    ctx.stdout(`arrabon ${VERSION}\n`);
     return EXIT.OK;
   }
   if (v.help || !command || command === "help") {
@@ -182,7 +182,7 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
     if (positionals.length > max) throw new ValidationError(`Unexpected argument "${positionals[max]}".`);
   };
   const bondIdArg = (): string => {
-    if (positionals.length !== 2 || !positionals[1]) throw new ValidationError(`Usage: bondctl ${command} <bond-id>`);
+    if (positionals.length !== 2 || !positionals[1]) throw new ValidationError(`Usage: arrabon ${command} <bond-id>`);
     return validateBondId(positionals[1]);
   };
   const accountArg = (value: string, name: string): string => {
@@ -269,7 +269,7 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
             `account:  ${s.publicKey}`,
             `balance:  ${formatAmount(account.balance)} XLM${funded ? " (just funded by Friendbot)" : ""}`,
             "",
-            `Next: bondctl post --repo owner/name --login <your-github-login>${v["key-file"] ? ` --key-file ${path}` : ""}`,
+            `Next: arrabon post --repo owner/name --login <your-github-login>${v["key-file"] ? ` --key-file ${path}` : ""}`,
           ],
           { account: s.publicKey, keyFile: path, created, funded, balance: account.balance },
         );

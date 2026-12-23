@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Starts the Submission Bond page on this computer: node scripts/demo.mjs
+// Starts the Arrabon page on this computer: node scripts/demo.mjs
 // Installs and builds what is missing, then serves web/dist. Needs Node 22.12+ and an internet connection.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";

@@ -70,7 +70,7 @@ export function decide(input: DecideInput): Decision {
 
   // ---- 1. config ----------------------------------------------------------------------------
   if (input.config.kind === 'missing') {
-    return noop({ status: 'unconfigured', notes: ['No submission-bond config file on the default branch; this repository is not protected. Nothing was changed.'] });
+    return noop({ status: 'unconfigured', notes: ['No arrabon config file on the default branch; this repository is not protected. Nothing was changed.'] });
   }
   if (input.config.kind === 'invalid') {
     return noop({ status: 'config_invalid', notes: input.config.errors.map((e) => `config: ${e}`) });

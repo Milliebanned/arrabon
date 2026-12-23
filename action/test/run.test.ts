@@ -29,7 +29,7 @@ function world(config: Record<string, unknown> = {}) {
   const rules = (over = {}) => chain.repos.set(TestDoubleChain.key(REPO, MAINTAINER), repoInfo(over));
   rules();
   const setConfig = (over: Record<string, unknown>) =>
-    api.files.set('.github/submission-bond.json', JSON.stringify({ version: 1, contract: CONTRACT, repo: REPO, maintainer: MAINTAINER, token: TOKEN, ...over }));
+    api.files.set('.github/arrabon.json', JSON.stringify({ version: 1, contract: CONTRACT, repo: REPO, maintainer: MAINTAINER, token: TOKEN, ...over }));
   setConfig(config);
 
   async function fire(eventName: string, payload: Record<string, unknown> = {}, inputs: Record<string, string> = {}) {

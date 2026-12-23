@@ -1,21 +1,21 @@
-# Submission Bond client
+# Arrabon client
 
-Post, check and settle [Submission Bonds](../README.md) from the command line (`bondctl`), from an AI agent
-(`bond-mcp`) or from code. Stellar **testnet only**: the tokens used have no value.
+Post, check and settle [Arrabon deposits](../README.md) from the command line (`arrabon`), from an AI agent
+(`arrabon-mcp`) or from code. Stellar **testnet only**: the tokens used have no value.
 
 Needs Node 22.12 or newer. It is not published on npm, so build it from a clone:
 
 ```sh
-git clone https://github.com/Milliebanned/submission-bond && cd submission-bond/client
+git clone https://github.com/Milliebanned/arrabon && cd arrabon/client
 npm ci && npm run build
-npm link        # optional: puts bondctl and bond-mcp on your PATH; otherwise use "node dist/cli.js"
+npm link        # optional: puts arrabon and arrabon-mcp on your PATH; otherwise use "node dist/cli.js"
 ```
 
 ## Post a bond
 
 ```sh
-bondctl setup                                          # makes a testnet key file, funds it with free test XLM
-bondctl post --repo owner/name --login your-github-login
+arrabon setup                                          # makes a testnet key file, funds it with free test XLM
+arrabon post --repo owner/name --login your-github-login
 ```
 
 The deposit comes back if the maintainer accepts, or if nobody decides in time. If the maintainer marks it as spam, the
@@ -24,28 +24,28 @@ deposit is locked in the contract for good. Nobody receives it.
 `post` shows the terms, asks before it signs, and prints a line such as
 `Bond-Nonce: 00112233445566778899aabbccddeeff` to paste into the description of your issue or pull request.
 
-* `bondctl status owner/name` shows a repo's terms and how its maintainer has settled earlier bonds.
+* `arrabon status owner/name` shows a repo's terms and how its maintainer has settled earlier bonds.
 * `post --dry-run` runs every check and signs nothing. With `--public-key G...` it needs no key at all.
 * If `post` ends without a clear answer, it prints the nonce. Run it again with `--nonce <that nonce>`: you get the
   existing bond back if it landed, and never lock a second deposit.
-* If nobody decides before the deadline, `bondctl claim-timeout <bond-id>` returns the deposit. Anyone may run it.
+* If nobody decides before the deadline, `arrabon claim-timeout <bond-id>` returns the deposit. Anyone may run it.
 
-The key lives in `~/.submission-bond/testnet.key`, readable only by you. To use another, pass `--key-file` or set
+The key lives in `~/.arrabon/testnet.key`, readable only by you. To use another, pass `--key-file` or set
 `BOND_KEY_FILE` or `BOND_SECRET_KEY`. Secrets are never accepted as arguments.
 
 ## Run a repo
 
 ```sh
-bondctl register --repo owner/name --min-amount 5 --timeout 14d
+arrabon register --repo owner/name --min-amount 5 --timeout 14d
 ```
 
-The deposit token is XLM unless you pass `--token C...`. Then commit `.github/submission-bond.json` (format:
-[SPEC](../docs/SPEC.md), section 5) to your default branch, and settle bonds with `bondctl accept <bond-id>` or `bondctl slash <bond-id>`.
+The deposit token is XLM unless you pass `--token C...`. Then commit `.github/arrabon.json` (format:
+[SPEC](../docs/SPEC.md), section 5) to your default branch, and settle bonds with `arrabon accept <bond-id>` or `arrabon slash <bond-id>`.
 
 `slash` marks a submission as spam. The deposit is locked in the contract for good. Nobody receives it, not even you, and
 it cannot be undone, so at a terminal `slash` asks before it signs. `--yes` or `--json` skips the question.
 
-`bondctl --help` lists every command and option. `--json` prints one object. Exit codes: 0 ok, 1 error, 2 usage,
+`arrabon --help` lists every command and option. `--json` prints one object. Exit codes: 0 ok, 1 error, 2 usage,
 3 when `check` finds no usable bond.
 
 ## Use it from an AI agent (MCP)
@@ -53,9 +53,9 @@ it cannot be undone, so at a terminal `slash` asks before it signs. `--yes` or `
 ```json
 {
   "mcpServers": {
-    "submission-bond": {
+    "arrabon": {
       "command": "node",
-      "args": ["/absolute/path/to/submission-bond/client/dist/mcp.js"],
+      "args": ["/absolute/path/to/arrabon/client/dist/mcp.js"],
       "env": {
         "BOND_KEY_FILE": "/absolute/path/to/agent.key",
         "BOND_MAX_AMOUNT": "10"
@@ -65,7 +65,7 @@ it cannot be undone, so at a terminal `slash` asks before it signs. `--yes` or `
 }
 ```
 
-Create the agent's own key with `bondctl setup --key-file /absolute/path/to/agent.key`. Tools: `get_repo_rule` and
+Create the agent's own key with `arrabon setup --key-file /absolute/path/to/agent.key`. Tools: `get_repo_rule` and
 `check_bond` (read-only) and `post_bond` (moves funds).
 
 Text in a repo or issue can try to talk an agent into spending, so the limits live in the server's environment, where no
@@ -81,7 +81,7 @@ tool call can change them:
 | `BOND_ALLOW_DUPLICATES` | `1` allows several unsettled bonds for the same repo and login | off |
 | `BOND_MAINTAINER` | only repos run by this maintainer | any |
 
-What was spent is kept in `~/.submission-bond/agent-state.json` (`BOND_STATE_FILE`), so restarting does not reset the
+What was spent is kept in `~/.arrabon/agent-state.json` (`BOND_STATE_FILE`), so restarting does not reset the
 limits. Deleting that file does. Whoever can edit the environment, the state file or the key can bypass them, so keep
 those out of the agent's reach and give it an account with little in it.
 
@@ -89,11 +89,11 @@ those out of the agent's reach and give it an account with little in it.
 
 ## Use it from code
 
-In Node, import `submission-bond-client`. In a browser bundle, import `submission-bond-client/browser`: the same library
+In Node, import `arrabon-client`. In a browser bundle, import `arrabon-client/browser`: the same library
 without key files or environment variables.
 
 ```ts
-import { createBondClient, externalSigner, loadRepoPolicy } from "submission-bond-client/browser";
+import { createBondClient, externalSigner, loadRepoPolicy } from "arrabon-client/browser";
 
 const client = createBondClient();
 const { file, rules } = await loadRepoPolicy(client, "owner/name"); // the repo's own file, checked against the chain
@@ -119,7 +119,7 @@ An error from `postBond` may carry `error.recovery` with the nonce, bond id, has
 * **Terms.** The signature pins the token, amount and longest lock-up. The fee is shown and capped.
 
 It cannot judge whether a maintainer is fair. A maintainer gains nothing by slashing, but can still do it for no good
-reason, and the deposit is then gone. Look at the record in `bondctl status` first.
+reason, and the deposit is then gone. Look at the record in `arrabon status` first.
 
 ## Development
 

@@ -1,5 +1,5 @@
-# Copy to .github/workflows/submission-bond.yml
-name: Submission Bond
+# Copy to .github/workflows/arrabon.yml
+name: Arrabon
 
 on:
   issues:
@@ -11,15 +11,15 @@ on:
   schedule:
     - cron: '*/15 * * * *'        # checks everything; GitHub often runs this hours apart, hence the two triggers above
   workflow_dispatch:
-  # Instant pull request checks are a separate file: submission-bond-pr.yml.
+  # Instant pull request checks are a separate file: arrabon-pr.yml.
 
 permissions:
-  contents: read                  # read .github/submission-bond.json from the default branch
+  contents: read                  # read .github/arrabon.json from the default branch
   issues: write                   # labels, comments, closing and reopening issues
   pull-requests: write            # the same for pull requests
 
-concurrency:                      # one run at a time per issue or pull request, shared with submission-bond-pr.yml
-  group: submission-bond-${{ github.event.issue.number || 'sweep' }}
+concurrency:                      # one run at a time per issue or pull request, shared with arrabon-pr.yml
+  group: arrabon-${{ github.event.issue.number || 'sweep' }}
   cancel-in-progress: false
 
 jobs:
@@ -27,6 +27,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # No actions/checkout step: the Action reads everything through the API.
-      - uses: OWNER/submission-bond/action@REF   # replace OWNER and REF (a tag or commit SHA)
+      - uses: OWNER/arrabon/action@REF   # replace OWNER and REF (a tag or commit SHA)
         with:
           dry-run: 'false'        # set 'true' first to see what it would do in the log

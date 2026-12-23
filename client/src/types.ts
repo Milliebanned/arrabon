@@ -49,7 +49,7 @@ export interface TxResult {
   maxFeeStroops: bigint;
 }
 
-/** `.github/submission-bond.json` (docs/SPEC.md section 5). */
+/** `.github/arrabon.json` (docs/SPEC.md section 5). */
 export interface RepoConfigFile {
   version: 1;
   network: "testnet";

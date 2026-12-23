@@ -80819,7 +80819,7 @@ function withoutClosedFlag(body) {
 }
 
 // src/core/render.ts
-var PROJECT_URL = "https://github.com/Milliebanned/submission-bond";
+var PROJECT_URL = "https://github.com/Milliebanned/arrabon";
 var SCALE = 10n ** 7n;
 function formatAmount(units) {
   const abs = units < 0n ? -units : units;
@@ -80837,7 +80837,7 @@ var amountOf = (units, token) => `${formatAmount(units)} ${token === TESTNET_XLM
 var FOOTER = `
 
 ---
-<sub>[Submission Bond](${PROJECT_URL}) runs on Stellar testnet, where tokens have no monetary value. This comment is updated in place.</sub>`;
+<sub>[Arrabon](${PROJECT_URL}) runs on Stellar testnet, where tokens have no monetary value. This comment is updated in place.</sub>`;
 var kindOf = (c) => c.submission.kind === "pull_request" ? "pull request" : "issue";
 function problem(c) {
   switch (c.reason) {
@@ -80873,7 +80873,7 @@ function howTo(c) {
   lines.push(
     "",
     "```sh",
-    `git clone ${PROJECT_URL} && cd submission-bond/client && npm ci && npm run build`,
+    `git clone ${PROJECT_URL} && cd arrabon/client && npm ci && npm run build`,
     "node dist/cli.js setup",
     `node dist/cli.js post --repo ${config2.repo} --login ${submission.author.login}${more ? ` --amount ${more}` : ""}`,
     "```",
@@ -80951,7 +80951,7 @@ No maintainer decided in time, so the deposit (\`${c.bondId}\`) was refunded.${c
     case "unprotected":
       return `### Bond check inactive
 
-${c.reason === "token_mismatch" ? `The token registered on-chain for \`${c.config.repo}\` differs from the one in the repository's config file` : `\`${c.config.repo}\` is not registered on the Submission Bond contract under the maintainer address in its config file`}, so this repository is **not protected** and no deposit is required.`;
+${c.reason === "token_mismatch" ? `The token registered on-chain for \`${c.config.repo}\` differs from the one in the repository's config file` : `\`${c.config.repo}\` is not registered on the Arrabon contract under the maintainer address in its config file`}, so this repository is **not protected** and no deposit is required.`;
     default:
       return null;
   }
@@ -80993,7 +80993,7 @@ function labelActions(current, desired) {
 function decide(input) {
   const { submission, existingComment, now, repoLookup } = input;
   if (input.config.kind === "missing") {
-    return noop3({ status: "unconfigured", notes: ["No submission-bond config file on the default branch; this repository is not protected. Nothing was changed."] });
+    return noop3({ status: "unconfigured", notes: ["No arrabon config file on the default branch; this repository is not protected. Nothing was changed."] });
   }
   if (input.config.kind === "invalid") {
     return noop3({ status: "config_invalid", notes: input.config.errors.map((e) => `config: ${e}`) });
@@ -81875,7 +81875,7 @@ function fail(status, message) {
 }
 async function run(overrides = {}) {
   const token = getInput("github-token", { required: true });
-  const configPath = getInput("config-path") || ".github/submission-bond.json";
+  const configPath = getInput("config-path") || ".github/arrabon.json";
   const botLogin = getInput("bot-login") || DEFAULT_BOT_LOGIN;
   const dryRun = getBooleanInput("dry-run");
   const commentWhenUnprotected = getBooleanInput("comment-when-unprotected");
@@ -81886,7 +81886,7 @@ async function run(overrides = {}) {
   const commented = event === "issue_comment" ? payload.issue?.number : void 0;
   const number = event === "issues" ? payload.issue?.number : PR_EVENTS.has(event) ? payload.pull_request?.number : void 0;
   if (!sweep && number === void 0 && commented === void 0) {
-    warning(`Event "${event}" is not handled by submission-bond, or carried no issue or pull request; nothing to do.`);
+    warning(`Event "${event}" is not handled by arrabon, or carried no issue or pull request; nothing to do.`);
     return;
   }
   const { owner, repo } = context2.repo;
@@ -81911,7 +81911,7 @@ async function run(overrides = {}) {
   try {
     chain = overrides.chain ?? new SorobanChainReader({ rpcUrl: cfg.rpcUrl, contract: cfg.contract });
   } catch (e) {
-    return fail("config_invalid", `submission-bond config: ${e.message}`);
+    return fail("config_invalid", `arrabon config: ${e.message}`);
   }
   let vouchText = null;
   if (cfg.vouchFile) {
@@ -81984,7 +81984,7 @@ async function run(overrides = {}) {
     repoProblem = "unprotected";
     warning(first.notes.join(" "));
   }
-  summary.addHeading("Submission Bond", 3);
+  summary.addHeading("Arrabon", 3);
   if (repoProblem === "rpc_error" || unchecked > 0) {
     summary.addRaw(
       `\u26A0\uFE0F Check not completed for ${repoProblem ? "any item" : `${unchecked} item(s)`}: the chain or GitHub could not be read. Nothing was changed for them; the next scheduled run tries again.`,

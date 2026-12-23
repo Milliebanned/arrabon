@@ -9,8 +9,8 @@ export interface SavedDeposit {
 
 type KV = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-const DEPOSITS = "submission-bond.deposits";
-const pendingKey = (contract: string, payer: string, repo: string, login: string) => `submission-bond.pending|${contract}|${payer}|${repo}|${login.toLowerCase()}`;
+const DEPOSITS = "arrabon.deposits";
+const pendingKey = (contract: string, payer: string, repo: string, login: string) => `arrabon.pending|${contract}|${payer}|${repo}|${login.toLowerCase()}`;
 
 export class Store {
   constructor(private readonly kv: KV) {}
@@ -43,7 +43,7 @@ export class Store {
   }
 
   secret(name: string, create: () => string): string {
-    const key = `submission-bond.testkey.${name}`;
+    const key = `arrabon.testkey.${name}`;
     const old = this.kv.getItem(key);
     if (old && /^S[A-Z2-7]{55}$/.test(old)) return old;
     const made = create();

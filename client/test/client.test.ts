@@ -41,7 +41,7 @@ test("repo file: validated, rpcUrl ignored, unknown fields ignored, values never
 test("discovery reads the default branch over https and insists the file is about that repo", async () => {
   const gh = githubDouble({ "acme/widgets": s.repoFile(), "acme/copy": s.repoFile() });
   assert.equal((await fetchRepoConfigFile("Acme/Widgets", gh.fetch)).maintainer, s.maintainer);
-  assert.deepEqual(gh.urls, ["https://raw.githubusercontent.com/acme/widgets/HEAD/.github/submission-bond.json"]);
+  assert.deepEqual(gh.urls, ["https://raw.githubusercontent.com/acme/widgets/HEAD/.github/arrabon.json"]);
   await assert.rejects(fetchRepoConfigFile("acme/copy", gh.fetch), /different repository/);
   await assert.rejects(fetchRepoConfigFile("acme/none", gh.fetch), /does not ask for bonds/);
   assert.throws(() => repoConfigUrl("acme/.."), /not a GitHub repository/);
@@ -90,7 +90,7 @@ test("keys: hidden from output, sources in order, setup file is 0600 and never o
   assert.throws(() => signerFromSecret("SNOTAKEY-secretvalue123"), (e: Error) => e instanceof ConfigError && !e.message.includes("secretvalue123"));
 
   const path = join(tmp(), "deep", "testnet.key");
-  assert.throws(() => loadSigner({ env: {}, fallbackKeyFile: path }), /bondctl setup/);
+  assert.throws(() => loadSigner({ env: {}, fallbackKeyFile: path }), /arrabon setup/);
   const made = loadOrCreateKeyFile(path);
   assert.equal(made.created, true);
   assert.equal(statSync(path).mode & 0o777, 0o600);

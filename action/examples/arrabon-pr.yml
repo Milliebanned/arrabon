@@ -1,27 +1,27 @@
-# Copy to .github/workflows/submission-bond-pr.yml, next to submission-bond.yml.
+# Copy to .github/workflows/arrabon-pr.yml, next to arrabon.yml.
 # Checks a pull request the moment it is opened, edited or reopened.
 #
 # In a public repository GitHub blocks pull_request_target until an admin allows it for this file:
 # see "Pull requests" in the README.
 #
 # This file must stay safe: never check out or run the pull request's code here, and never add other triggers or steps.
-name: Submission Bond (pull requests)
+name: Arrabon (pull requests)
 
 on:
   pull_request_target:
     types: [opened, edited, reopened]   # not synchronize: a new push does not change the deposit
 
 permissions:
-  contents: read                  # read .github/submission-bond.json from the default branch
+  contents: read                  # read .github/arrabon.json from the default branch
   issues: write                   # create the bond labels; see the author's other items
   pull-requests: write            # label, comment on, close and reopen the pull request
 
-concurrency:                      # the same group as submission-bond.yml, so one pull request has one run at a time
-  group: submission-bond-${{ github.event.pull_request.number }}
+concurrency:                      # the same group as arrabon.yml, so one pull request has one run at a time
+  group: arrabon-${{ github.event.pull_request.number }}
   cancel-in-progress: false
 
 jobs:
   bond:
     runs-on: ubuntu-latest
     steps:
-      - uses: OWNER/submission-bond/action@REF   # the same OWNER and REF as in submission-bond.yml
+      - uses: OWNER/arrabon/action@REF   # the same OWNER and REF as in arrabon.yml

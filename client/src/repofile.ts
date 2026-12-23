@@ -5,14 +5,14 @@ import type { RepoConfigFile } from "./types.js";
 
 function str(o: Record<string, unknown>, k: string): string {
   const v = o[k];
-  if (typeof v !== "string" || v === "") throw new ConfigError(`submission-bond.json: "${k}" must be a non-empty string.`);
+  if (typeof v !== "string" || v === "") throw new ConfigError(`arrabon.json: "${k}" must be a non-empty string.`);
   return v;
 }
 
 function strList(o: Record<string, unknown>, k: string, fallback: string[]): string[] {
   const v = o[k];
   if (v === undefined) return fallback;
-  if (!Array.isArray(v) || v.some((x) => typeof x !== "string")) throw new ConfigError(`submission-bond.json: "${k}" must be a list of strings.`);
+  if (!Array.isArray(v) || v.some((x) => typeof x !== "string")) throw new ConfigError(`arrabon.json: "${k}" must be a list of strings.`);
   return v as string[];
 }
 
@@ -25,28 +25,28 @@ export function parseRepoConfigFile(text: string): RepoConfigFile {
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new ConfigError("submission-bond.json is not valid JSON.");
+    throw new ConfigError("arrabon.json is not valid JSON.");
   }
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new ConfigError("submission-bond.json must be a JSON object.");
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new ConfigError("arrabon.json must be a JSON object.");
   const o = raw as Record<string, unknown>;
-  if (o.version !== 1) throw new ConfigError('submission-bond.json: "version" must be 1.');
+  if (o.version !== 1) throw new ConfigError('arrabon.json: "version" must be 1.');
   const network = typeof o.network === "string" ? o.network : "testnet";
-  if (network !== "testnet") throw new ConfigError(`submission-bond.json: unsupported "network"; only "testnet" is supported.`);
+  if (network !== "testnet") throw new ConfigError(`arrabon.json: unsupported "network"; only "testnet" is supported.`);
   const repo = str(o, "repo");
-  if (repo !== repo.toLowerCase()) throw new ConfigError('submission-bond.json: "repo" must be written in lowercase.');
+  if (repo !== repo.toLowerCase()) throw new ConfigError('arrabon.json: "repo" must be written in lowercase.');
   try {
     validateRepo(repo);
   } catch {
-    throw new ConfigError('submission-bond.json: "repo" is not a valid "owner/name".');
+    throw new ConfigError('arrabon.json: "repo" is not a valid "owner/name".');
   }
   const maintainer = str(o, "maintainer");
-  if (!StrKey.isValidEd25519PublicKey(maintainer)) throw new ConfigError('submission-bond.json: "maintainer" is not a valid G... address.');
+  if (!StrKey.isValidEd25519PublicKey(maintainer)) throw new ConfigError('arrabon.json: "maintainer" is not a valid G... address.');
   const token = str(o, "token");
-  if (!StrKey.isValidContract(token)) throw new ConfigError('submission-bond.json: "token" is not a valid C... contract id.');
+  if (!StrKey.isValidContract(token)) throw new ConfigError('arrabon.json: "token" is not a valid C... contract id.');
   const contract = str(o, "contract");
-  if (!StrKey.isValidContract(contract)) throw new ConfigError('submission-bond.json: "contract" is not a valid C... contract id.');
+  if (!StrKey.isValidContract(contract)) throw new ConfigError('arrabon.json: "contract" is not a valid C... contract id.');
   const grace = o.graceHours === undefined ? 24 : o.graceHours;
-  if (typeof grace !== "number" || !Number.isFinite(grace) || grace < 0) throw new ConfigError('submission-bond.json: "graceHours" must be a non-negative number.');
+  if (typeof grace !== "number" || !Number.isFinite(grace) || grace < 0) throw new ConfigError('arrabon.json: "graceHours" must be a non-negative number.');
   return {
     version: 1,
     network: "testnet",

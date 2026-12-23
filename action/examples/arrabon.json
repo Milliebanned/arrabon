@@ -2,7 +2,7 @@
   "version": 1,
   "network": "testnet",
   "rpcUrl": "https://soroban-testnet.stellar.org",
-  "contract": "C... (the deployed Submission Bond contract)",
+  "contract": "C... (the deployed Arrabon contract)",
   "repo": "owner/name",
   "maintainer": "G... (the address that registered the repo on the contract)",
   "token": "C... (the deposit token you registered)",

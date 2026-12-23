@@ -105,7 +105,7 @@ export class StellarTransport implements Transport {
     try {
       account = await this.#server.getAccount(signer.publicKey);
     } catch (e) {
-      if (/not found/i.test(text(e))) throw new FundsError("AccountNotFound", `Account ${signer.publicKey} does not exist on testnet yet. Fund it with Friendbot ("bondctl setup" does this).`);
+      if (/not found/i.test(text(e))) throw new FundsError("AccountNotFound", `Account ${signer.publicKey} does not exist on testnet yet. Fund it with Friendbot ("arrabon setup" does this).`);
       throw new RpcError(`Cannot load account ${signer.publicKey}: ${text(e)}`, { cause: e });
     }
     const draft = this.#build(account, contract, method, args);

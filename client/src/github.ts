@@ -11,11 +11,11 @@ const MAX_BYTES = 64 * 1024;
 export function repoConfigUrl(repo: string): string {
   const r = canonicalRepo(repo);
   if (r.split("/").some((part) => part === "." || part === "..")) throw new ConfigError(`"${r}" is not a GitHub repository name.`);
-  return `https://raw.githubusercontent.com/${r}/HEAD/.github/submission-bond.json`;
+  return `https://raw.githubusercontent.com/${r}/HEAD/.github/arrabon.json`;
 }
 
 /**
- * Read .github/submission-bond.json from the repo's default branch, over HTTPS, and check that it is about that repo.
+ * Read .github/arrabon.json from the repo's default branch, over HTTPS, and check that it is about that repo.
  * This is the only trustworthy source for a repo's maintainer address: issue text, forks and pull request branches are not.
  */
 export async function fetchRepoConfigFile(repo: string, fetchImpl: FetchLike = (u, i) => fetch(u, i)): Promise<RepoConfigFile> {
@@ -24,16 +24,16 @@ export async function fetchRepoConfigFile(repo: string, fetchImpl: FetchLike = (
   let body: string;
   try {
     const res = await fetchImpl(url, { redirect: "error", signal: AbortSignal.timeout(15_000) });
-    if (res.status === 404) throw new ConfigError(`${wanted} has no .github/submission-bond.json on its default branch, so it does not ask for bonds (or it is private).`);
+    if (res.status === 404) throw new ConfigError(`${wanted} has no .github/arrabon.json on its default branch, so it does not ask for bonds (or it is private).`);
     if (!res.ok) throw new RpcError(`GitHub answered ${res.status} for ${url}.`);
     body = await res.text();
   } catch (e) {
     if (e instanceof ConfigError || e instanceof RpcError) throw e;
     throw new RpcError(`Could not read ${url}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
   }
-  if (body.length > MAX_BYTES) throw new ConfigError("submission-bond.json is too large.");
+  if (body.length > MAX_BYTES) throw new ConfigError("arrabon.json is too large.");
   const file = parseRepoConfigFile(body);
-  if (file.repo !== wanted) throw new ConfigError(`The submission-bond.json in ${wanted} is written for a different repository; refusing to use it.`);
+  if (file.repo !== wanted) throw new ConfigError(`The arrabon.json in ${wanted} is written for a different repository; refusing to use it.`);
   return file;
 }
 
@@ -41,7 +41,7 @@ export async function fetchRepoConfigFile(repo: string, fetchImpl: FetchLike = (
 export function assertTrustedContract(file: RepoConfigFile, contractId: string): void {
   if (file.contract !== contractId) {
     throw new ConfigError(
-      `The repository's submission-bond.json names contract ${file.contract}, but this client trusts ${contractId}. Refusing to continue. Only the operator can choose to trust another contract (--contract or BOND_CONTRACT).`,
+      `The repository's arrabon.json names contract ${file.contract}, but this client trusts ${contractId}. Refusing to continue. Only the operator can choose to trust another contract (--contract or BOND_CONTRACT).`,
     );
   }
 }

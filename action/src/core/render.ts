@@ -2,7 +2,7 @@ import type { CommentState } from './state';
 import { writeHeader } from './state';
 import type { BondInfo, RepoConfigFile, RepoInfo, RequiredReason, Status, Submission } from './types';
 
-export const PROJECT_URL = 'https://github.com/Milliebanned/submission-bond';
+export const PROJECT_URL = 'https://github.com/Milliebanned/arrabon';
 
 const SCALE = 10n ** 7n;
 
@@ -49,7 +49,7 @@ const amountOf = (units: bigint, token: string): string =>
   `${formatAmount(units)} ${token === TESTNET_XLM ? 'testnet XLM' : 'testnet tokens'}`;
 
 const FOOTER =
-  `\n\n---\n<sub>[Submission Bond](${PROJECT_URL}) runs on Stellar testnet, where tokens have no monetary value. ` +
+  `\n\n---\n<sub>[Arrabon](${PROJECT_URL}) runs on Stellar testnet, where tokens have no monetary value. ` +
   'This comment is updated in place.</sub>';
 
 const kindOf = (c: RenderContext): string => (c.submission.kind === 'pull_request' ? 'pull request' : 'issue');
@@ -94,7 +94,7 @@ function howTo(c: RenderContext): string {
   lines.push(
     '',
     '```sh',
-    `git clone ${PROJECT_URL} && cd submission-bond/client && npm ci && npm run build`,
+    `git clone ${PROJECT_URL} && cd arrabon/client && npm ci && npm run build`,
     'node dist/cli.js setup',
     `node dist/cli.js post --repo ${config.repo} --login ${submission.author.login}${more ? ` --amount ${more}` : ''}`,
     '```',
@@ -177,7 +177,7 @@ function text(c: RenderContext): string | null {
       return `### Bond check inactive\n\n${
         c.reason === 'token_mismatch'
           ? `The token registered on-chain for \`${c.config.repo}\` differs from the one in the repository's config file`
-          : `\`${c.config.repo}\` is not registered on the Submission Bond contract under the maintainer address in its config file`
+          : `\`${c.config.repo}\` is not registered on the Arrabon contract under the maintainer address in its config file`
       }, so this repository is **not protected** and no deposit is required.`;
     default:
       return null;

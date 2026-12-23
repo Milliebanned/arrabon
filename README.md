@@ -1,9 +1,11 @@
-# Submission Bond
+# Arrabon
 
 **A refundable deposit for issues and pull requests from people a project does not know yet. Whoever judges the work can never earn from rejecting it.**
 
+*Arrabon* (ἀρραβών) is Greek for earnest money: something put down to show you mean it.
+
 Opening a pull request costs nothing. Reading one costs a maintainer real time, and AI tools have made the first part
-cheaper still. With Submission Bond, a stranger or their AI agent locks a small deposit in a Stellar smart contract:
+cheaper still. With Arrabon, a stranger or their AI agent locks a small deposit in a Stellar smart contract:
 
 * the maintainer **accepts** the work: the deposit goes back;
 * the maintainer **says nothing**: the deposit goes back;
@@ -19,7 +21,7 @@ cheaper still. With Submission Bond, a stranger or their AI agent locks a small 
 You need [Node](https://nodejs.org) 22.12 or newer. No wallet, account or key.
 
 ```sh
-git clone https://github.com/Milliebanned/submission-bond && cd submission-bond
+git clone https://github.com/Milliebanned/arrabon && cd arrabon
 node scripts/demo.mjs
 ```
 
@@ -53,9 +55,9 @@ Contract: [`CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F`](https://s
 
 | You are | You use | What it does |
 |---|---|---|
-| A contributor | [Web page](web/) or [`bondctl`](client/README.md) | Shows the project's rules and track record, locks the deposit, gives you one line to paste |
+| A contributor | [Web page](web/) or [`arrabon`](client/README.md) | Shows the project's rules and track record, locks the deposit, gives you one line to paste |
 | An AI agent | [MCP server](client/README.md#use-it-from-an-ai-agent-mcp) | Three tools, inside spending limits its owner sets outside the agent's reach |
-| A maintainer | [GitHub Action](action/README.md) | Comments, labels and closes. It reads the chain and holds no key. You decide on the web page or with `bondctl` |
+| A maintainer | [GitHub Action](action/README.md) | Comments, labels and closes. It reads the chain and holds no key. You decide on the web page or with `arrabon` |
 
 ```mermaid
 flowchart LR
@@ -117,7 +119,7 @@ confirmed in seconds. Another chain could do this, and others have.
 | Contract: all three endings | Run live. 50 tests; [33 deliberate breaks](scripts/break-the-contract.py), all caught by them |
 | Web page: practice round, posting, checking | Run live in Chrome |
 | Web page: paying or deciding with the Freighter wallet | Built, **not tried with the real extension** |
-| `bondctl` and MCP server | Run live. 84 tests |
+| `arrabon` and MCP server | Run live. 84 tests |
 | Action on issues and pull requests | Run live: asks, sees the payment, shows the decision, closes unpaid items and spam, reopens on a late deposit, refuses a reused one. 196 tests |
 | Growing deposit, Vouch list | Run live |
 | Newcomers with merged work elsewhere pay nothing | The search runs live; nobody who passes it has used our sandbox yet, so that result is covered by tests only |
@@ -140,6 +142,9 @@ counted in public and shown before you pay, but there is no appeal and the depos
 | [`web/src/`](web/src/) | The page. No framework and no server |
 | [`study/`](study/README.md) | The look back at 750 pull requests: method, data and limits |
 | [`docs/SPEC.md`](docs/SPEC.md) | The interface all parts share |
+
+The project was called Submission Bond until 23 December 2026. The live contract, the formula for deposit ids, the hidden lines
+in the bot's comments, the sandbox and the archived evidence keep that name, because changing it would break them.
 
 To run every test, see [`AGENTS.md`](AGENTS.md). Built for
 [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) by one person with AI coding

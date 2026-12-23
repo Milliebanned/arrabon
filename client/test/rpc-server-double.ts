@@ -181,7 +181,7 @@ export function githubDouble(files: Record<string, unknown>) {
   const urls: string[] = [];
   const fetchImpl = async (url: string) => {
     urls.push(url);
-    const repo = /^https:\/\/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/HEAD\/\.github\/submission-bond\.json$/.exec(url)?.[1];
+    const repo = /^https:\/\/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/HEAD\/\.github\/arrabon\.json$/.exec(url)?.[1];
     const file = repo === undefined ? undefined : files[repo];
     return file === undefined ? new Response("404", { status: 404 }) : new Response(typeof file === "string" ? file : JSON.stringify(file));
   };

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// A scripted MCP client (no AI model is involved). It starts the real bond-mcp server over stdio, the way an agent
+// A scripted MCP client (no AI model is involved). It starts the real arrabon-mcp server over stdio, the way an agent
 // host would, and calls its tools in a fixed order. MOVES TEST FUNDS: it posts one bond.
-//   BOND_KEY_FILE=~/.submission-bond/testnet.key node scripts/mcp-demo.mjs <owner/repo> <github-login>
+//   BOND_KEY_FILE=~/.arrabon/testnet.key node scripts/mcp-demo.mjs <owner/repo> <github-login>
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { fileURLToPath } from "node:url";

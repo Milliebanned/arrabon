@@ -51,7 +51,7 @@ test("a pending nonce is kept per contract, payer, project and login, until clea
 
 test("damaged storage is ignored, deposits are not listed twice", () => {
   const bad = kv();
-  bad.setItem("submission-bond.deposits", '{"x":');
+  bad.setItem("arrabon.deposits", '{"x":');
   assert.deepEqual(new Store(bad).deposits(), []);
   const s = new Store(kv());
   const d = { bondId: ID, repo: "a/b", login: "o", nonce: "n", at: 1 };

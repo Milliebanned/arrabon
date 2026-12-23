@@ -1,8 +1,8 @@
 {
-  "name": "submission-bond-action",
+  "name": "arrabon-action",
   "version": "0.1.0",
   "private": true,
-  "description": "GitHub Action that checks Submission Bond deposits (Stellar Soroban) on issues and pull requests. Read-only: never holds a key.",
+  "description": "GitHub Action that checks Arrabon deposits (Stellar Soroban) on issues and pull requests. Read-only: never holds a key.",
   "license": "MIT",
   "type": "commonjs",
   "engines": {

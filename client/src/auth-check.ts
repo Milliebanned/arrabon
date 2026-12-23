@@ -50,12 +50,12 @@ export function expectedAuth(call: ExpectedCall): xdr.SorobanAuthorizationEntry[
 export function verifyAuth(actual: xdr.SorobanAuthorizationEntry[], call: ExpectedCall): void {
   const want = expectedAuth(call);
   if (actual.length !== want.length) {
-    throw new AuthMismatchError(`${call.method} asked for ${actual.length} authorizations, expected ${want.length}. The contract or RPC server is not behaving like Submission Bond.`);
+    throw new AuthMismatchError(`${call.method} asked for ${actual.length} authorizations, expected ${want.length}. The contract or RPC server is not behaving like Arrabon.`);
   }
   want.forEach((w, i) => {
     if (actual[i]!.toXDR("base64") !== w.toXDR("base64")) {
       throw new AuthMismatchError(
-        `${call.method} asked for authority beyond ${call.transfer ? "this one deposit" : "this one call"} (for example an extra token transfer). The contract or RPC server is not behaving like Submission Bond.`,
+        `${call.method} asked for authority beyond ${call.transfer ? "this one deposit" : "this one call"} (for example an extra token transfer). The contract or RPC server is not behaving like Arrabon.`,
       );
     }
   });

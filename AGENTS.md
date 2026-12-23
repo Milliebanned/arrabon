@@ -5,8 +5,8 @@ Everything here was run on the machine that produced this repo; where something 
 
 ## What this repo is
 
-Submission Bond: a Soroban contract that holds a refundable deposit from the author of an issue or pull request,
-a GitHub Action that checks for it, a web page, and a client library with a CLI (`bondctl`) and MCP server (`bond-mcp`)
+Arrabon: a Soroban contract that holds a refundable deposit from the author of an issue or pull request,
+a GitHub Action that checks for it, a web page, and a client library with a CLI (`arrabon`) and MCP server (`arrabon-mcp`)
 so a person or an AI agent can post one. Stellar **testnet only**, with free test XLM that has no value.
 
 **Start the demo with one command:** `node scripts/demo.mjs` (Node 22.12+). It installs, builds and serves the web page.
@@ -15,7 +15,7 @@ Open the printed address and press "Start a practice round".
 | Path | What | Language |
 |---|---|---|
 | `contracts/bond/` | the contract and its 50 tests (`src/lib.rs`, `src/test.rs`) | Rust, soroban-sdk 30.1.0 |
-| `client/` | library, `bondctl`, `bond-mcp` | TypeScript, Node 22.12+ |
+| `client/` | library, `arrabon`, `arrabon-mcp` | TypeScript, Node 22.12+ |
 | `web/` | the web page; bundles `client/src/browser.ts` | TypeScript, no framework |
 | `action/` | GitHub Action; `dist/index.js` is the committed bundle the runner executes | TypeScript |
 | `docs/SPEC.md` | the interface all parts share (function table, errors, bond id, config file) | |
@@ -49,6 +49,9 @@ node scripts/verify-evidence.mjs             # needs network; --offline checks t
 
 ## Rules for changing this repo
 
+0. **The old name stays in five places:** the contract's type and crate names, the bond id prefix `submission-bond/v1`, the hidden
+   comment lines `<!-- submission-bond:... -->`, the sandbox repository's name, and `evidence/`. Everything else says Arrabon.
+
 1. **Nothing is mocked in shipped code.** Test doubles live under `client/test/` and `action/test/doubles/` and are not
    shipped. If you add a stub, label it in the README's "What is proven" table.
 2. **The interface lives in `docs/SPEC.md`.** If you change a function signature, error code or the bond id, change the
@@ -56,7 +59,7 @@ node scripts/verify-evidence.mjs             # needs network; --offline checks t
    Rust (`bond_id`) and in TypeScript.
 3. **The Action must stay read-only.** `npm run lint` in `action/` fails if shipped code mentions keys or signing. Keep it.
 4. **Rebuild the bundle.** After changing `action/src`, run `npm run build` in `action/` and commit `dist/index.js`.
-5. **Never write a secret key into the repo.** Keys come from `bondctl setup`, `--key-file`, `BOND_KEY_FILE` or `BOND_SECRET_KEY`. `*.key` is git-ignored.
+5. **Never write a secret key into the repo.** Keys come from `arrabon setup`, `--key-file`, `BOND_KEY_FILE` or `BOND_SECRET_KEY`. `*.key` is git-ignored.
 6. **Do not invent on-chain evidence.** Anything in README or `deployments.json` must be a real transaction that
    `scripts/verify-evidence.mjs` can find. Superseded deployments are listed as superseded, not removed.
 7. Keep the contract's rent behaviour: the contract extends bond and repo entries only, never the contract instance

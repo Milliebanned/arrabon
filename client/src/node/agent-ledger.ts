@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { formatAmount } from "../amount.js";
 import { BondError, ConfigError } from "../errors.js";
 
-export const defaultStateFile = () => join(homedir(), ".submission-bond", "agent-state.json");
+export const defaultStateFile = () => join(homedir(), ".arrabon", "agent-state.json");
 
 /** pending: reserved, outcome not confirmed. open/settled: seen on-chain. released: never took effect. */
 export type EntryState = "pending" | "open" | "settled" | "released";

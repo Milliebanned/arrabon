@@ -42,7 +42,7 @@ one defence at a time (33 ways), and the tests must fail every time.
 
 1. **Repo ownership.** A contract cannot know who owns `owner/repo` on GitHub, so anyone can register any name.
    Squatting is harmless by construction (see the table), and the checker ignores an on-chain config unless its
-   maintainer address equals the address written in the repo's own `.github/submission-bond.json`, which only people
+   maintainer address equals the address written in the repo's own `.github/arrabon.json`, which only people
    with write access can change.
 2. **Unfair slashing.** The contract cannot judge quality. A maintainer can still mark good work as spam, out of spite or
    by mistake, or threaten to. They gain nothing from it, and it is counted in public, but the contributor loses the deposit.

@@ -1,4 +1,4 @@
-# Submission Bond: shared interface spec (v1)
+# Arrabon: shared interface spec (v1)
 
 One contract, one GitHub Action, one client library with a CLI and an agent (MCP) tool.
 Every part must follow this file exactly, because they are built separately.
@@ -84,7 +84,7 @@ Bond-Nonce: 00112233445566778899aabbccddeeff
 Regex: `^\s*Bond-Nonce:\s*([0-9a-f]{32})\s*$` (multiline, case-insensitive on the label, hex lowercase after trimming).
 The first match wins. The Action derives `bond_id` from the nonce and the **author's GitHub login**.
 
-## 5. Repo config file: `.github/submission-bond.json`
+## 5. Repo config file: `.github/arrabon.json`
 
 Only people with write access can change this file, which is what ties a GitHub repo to a Stellar maintainer address.
 
@@ -110,7 +110,7 @@ Only people with write access can change this file, which is what ties a GitHub 
 
 `enforceFrom`, `helpUrl`, `trustMergedElsewhere`, `repeatMultiplier` and `vouchFile` are optional. Clients that sign never take `contract` or `rpcUrl` from this file: they
 trust one contract of their own and stop if the file names another. The full list of defaults is in the
-[Action's README](../action/README.md#config-githubsubmission-bondjson).
+[Action's README](../action/README.md#config-githubarrabonjson).
 
 Rules the checker applies, in order:
 1. The file's `repo` must equal the real repository (`owner/name`, case-insensitive) and must be written in lowercase. Always call the contract with the lowercase name.

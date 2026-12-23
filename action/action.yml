@@ -1,6 +1,6 @@
-name: 'Submission Bond check'
+name: 'Arrabon check'
 description: 'Require a refundable Stellar (Soroban) deposit from unknown issue/PR authors. Read-only: never needs a secret key.'
-author: 'Submission Bond'
+author: 'Arrabon'
 branding:
   icon: 'shield'
   color: 'blue'
@@ -12,7 +12,7 @@ inputs:
   config-path:
     description: 'Path of the repo config file, read from the default branch via the API (never from the PR).'
     required: false
-    default: '.github/submission-bond.json'
+    default: '.github/arrabon.json'
   grace-hours:
     description: 'Override graceHours from the config file: hours between the notice and closing an unbonded submission.'
     required: false

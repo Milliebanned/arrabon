@@ -5,18 +5,18 @@ import { test } from 'node:test';
 
 const files = readdirSync('examples').filter((f) => f.endsWith('.yml'));
 const read = (f: string) => readFileSync(`examples/${f}`, 'utf8');
-const MAIN = read('submission-bond.yml');
-const PR = read('submission-bond-pr.yml');
+const MAIN = read('arrabon.yml');
+const PR = read('arrabon-pr.yml');
 
 const block = (text: string, key: string) => new RegExp(`^${key}:.*\\n((?:[ \\t]+.*\\n)+)`, 'm').exec(text)?.[1] ?? '';
 const keys = (yaml: string) => [...yaml.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1]);
 const group = (text: string) => /^ {2}group: (.+)$/m.exec(text)?.[1];
 
 test('example workflows run only this Action: no checkout and no shell', () => {
-  assert.deepEqual(files.sort(), ['submission-bond-pr.yml', 'submission-bond.yml']);
+  assert.deepEqual(files.sort(), ['arrabon-pr.yml', 'arrabon.yml']);
   for (const f of files) {
     const uses = [...read(f).matchAll(/\buses:\s*(\S+)/g)].map((m) => m[1]);
-    assert.deepEqual(uses, ['OWNER/submission-bond/action@REF'], f);
+    assert.deepEqual(uses, ['OWNER/arrabon/action@REF'], f);
     assert.doesNotMatch(read(f), /^\s*(?:-\s+)?run:/m, f);
   }
 });
@@ -38,8 +38,8 @@ test('pull_request_target lives alone in its own file, so the policy exception c
 
 test('both files share one concurrency group per pull request', () => {
   // A comment on a pull request arrives as issue_comment, where event.issue.number is the pull request's number.
-  assert.equal(group(MAIN), "submission-bond-${{ github.event.issue.number || 'sweep' }}");
-  assert.equal(group(PR), 'submission-bond-${{ github.event.pull_request.number }}');
+  assert.equal(group(MAIN), "arrabon-${{ github.event.issue.number || 'sweep' }}");
+  assert.equal(group(PR), 'arrabon-${{ github.event.pull_request.number }}');
 });
 
 test('the token gets three permissions and no more', () => {

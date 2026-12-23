@@ -5,8 +5,8 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { ConfigError } from "../errors.js";
 import { signerFromSecret, type Signer } from "../signer.js";
 
-/** Where `bondctl setup` keeps its testnet key unless told otherwise. */
-export const defaultKeyFile = () => join(homedir(), ".submission-bond", "testnet.key");
+/** Where `arrabon setup` keeps its testnet key unless told otherwise. */
+export const defaultKeyFile = () => join(homedir(), ".arrabon", "testnet.key");
 
 export interface SecretSource {
   /** Explicit path (--key-file). Wins over the environment. */
@@ -38,7 +38,7 @@ export function loadSigner(src: SecretSource): Signer {
   const envFile = src.env.BOND_KEY_FILE?.trim();
   if (envFile) return fromFile(envFile, src.warn);
   if (src.fallbackKeyFile && existsSync(src.fallbackKeyFile)) return fromFile(src.fallbackKeyFile, src.warn);
-  throw new ConfigError('No key found. Run "bondctl setup" to create a testnet key, or use --key-file <path>, BOND_KEY_FILE or BOND_SECRET_KEY.');
+  throw new ConfigError('No key found. Run "arrabon setup" to create a testnet key, or use --key-file <path>, BOND_KEY_FILE or BOND_SECRET_KEY.');
 }
 
 /** Use the key in `path`, creating it (mode 0600, never overwriting) if the file does not exist. The secret is never returned. */

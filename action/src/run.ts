@@ -37,7 +37,7 @@ function fail(status: Status, message: string): void {
 
 export async function run(overrides: RunOverrides = {}): Promise<void> {
   const token = core.getInput('github-token', { required: true });
-  const configPath = core.getInput('config-path') || '.github/submission-bond.json';
+  const configPath = core.getInput('config-path') || '.github/arrabon.json';
   const botLogin = core.getInput('bot-login') || DEFAULT_BOT_LOGIN;
   const dryRun = core.getBooleanInput('dry-run');
   const commentWhenUnprotected = core.getBooleanInput('comment-when-unprotected');
@@ -50,7 +50,7 @@ export async function run(overrides: RunOverrides = {}): Promise<void> {
   const commented = event === 'issue_comment' ? payload.issue?.number : undefined;
   const number = event === 'issues' ? payload.issue?.number : PR_EVENTS.has(event) ? payload.pull_request?.number : undefined;
   if (!sweep && number === undefined && commented === undefined) {
-    core.warning(`Event "${event}" is not handled by submission-bond, or carried no issue or pull request; nothing to do.`);
+    core.warning(`Event "${event}" is not handled by arrabon, or carried no issue or pull request; nothing to do.`);
     return;
   }
 
@@ -79,7 +79,7 @@ export async function run(overrides: RunOverrides = {}): Promise<void> {
   try {
     chain = overrides.chain ?? new SorobanChainReader({ rpcUrl: cfg.rpcUrl, contract: cfg.contract });
   } catch (e) {
-    return fail('config_invalid', `submission-bond config: ${(e as Error).message}`);
+    return fail('config_invalid', `arrabon config: ${(e as Error).message}`);
   }
 
   let vouchText: string | null = null;
@@ -162,7 +162,7 @@ export async function run(overrides: RunOverrides = {}): Promise<void> {
     core.warning(first.notes.join(' '));
   }
 
-  core.summary.addHeading('Submission Bond', 3);
+  core.summary.addHeading('Arrabon', 3);
   if (repoProblem === 'rpc_error' || unchecked > 0) {
     core.summary.addRaw(
       `⚠️ Check not completed for ${repoProblem ? 'any item' : `${unchecked} item(s)`}: the chain or GitHub could not be read. Nothing was changed for them; the next scheduled run tries again.`,

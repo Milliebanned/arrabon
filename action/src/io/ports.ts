@@ -1,6 +1,6 @@
 import type { Action, BondInfo, ChainResult, ExistingComment, RepoInfo, Submission } from '../core/types';
 
-/** Read-only access to the Submission Bond contract. */
+/** Read-only access to the Arrabon contract. */
 export interface ChainReader {
   /** `repo` must already be the canonical lowercase name. */
   getRepo(repo: string, maintainer: string): Promise<ChainResult<RepoInfo>>;

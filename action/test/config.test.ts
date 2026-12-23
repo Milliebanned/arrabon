@@ -124,7 +124,7 @@ test('unknown fields are ignored', () => {
 });
 
 test('the shipped example is valid once its placeholders are filled in', () => {
-  const o = JSON.parse(readFileSync('examples/submission-bond.json', 'utf8')) as Record<string, unknown>;
+  const o = JSON.parse(readFileSync('examples/arrabon.json', 'utf8')) as Record<string, unknown>;
   assert.deepEqual(['contract', 'repo', 'maintainer', 'token'].filter((k) => !(k in o)), []);
   assert.equal(parseConfig(j({ ...o, contract: CONTRACT, repo: 'acme/widgets', maintainer: MAINTAINER, token: TOKEN })).kind, 'ok');
 });

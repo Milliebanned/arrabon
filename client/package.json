@@ -1,7 +1,7 @@
 {
-  "name": "submission-bond-client",
+  "name": "arrabon-client",
   "version": "0.2.0",
-  "description": "Client library, bondctl CLI and MCP server for the Submission Bond Soroban contract",
+  "description": "Client library, arrabon CLI and MCP server for the Arrabon Soroban contract",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -21,8 +21,8 @@
     }
   },
   "bin": {
-    "bondctl": "./dist/cli.js",
-    "bond-mcp": "./dist/mcp.js"
+    "arrabon": "./dist/cli.js",
+    "arrabon-mcp": "./dist/mcp.js"
   },
   "files": [
     "dist",

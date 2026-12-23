@@ -1,6 +1,6 @@
 # If five known projects had used our default rules
 
-A look back at 750 public pull requests, collected on 23 December 2026. None of these projects uses Submission Bond.
+A look back at 750 public pull requests, collected on 23 December 2026. None of these projects uses Arrabon.
 
 "Asked" means the default rules would have asked the author for a deposit. "Exempt" means they would not.
 

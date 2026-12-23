@@ -1,4 +1,4 @@
-//! Submission Bond: a refundable deposit that open-source maintainers can require
+//! Arrabon: a refundable deposit that open-source maintainers can require
 //! from unknown submitters (human or AI agent) before reading an issue or pull request.
 //!
 //! Lifecycle of one bond:
@@ -26,7 +26,7 @@
 //! register the same name without colliding, and a payer always names the maintainer
 //! and token they expect, so a squatter's registration can neither block the real
 //! maintainer nor receive a deposit meant for them. The off-chain checker reads the
-//! maintainer address and token from the repo's own `.github/submission-bond.json`.
+//! maintainer address and token from the repo's own `.github/arrabon.json`.
 #![no_std]
 
 use soroban_sdk::{

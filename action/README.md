@@ -1,4 +1,4 @@
-# Submission Bond: GitHub Action
+# Arrabon: GitHub Action
 
 Asks people a repository does not know yet for a small refundable deposit ("bond") on a Stellar Soroban contract before
 their issue or pull request is reviewed, and shows the state of that deposit with one label and one comment.
@@ -8,8 +8,8 @@ It **only reads the chain**. It never holds, asks for or needs a secret key. Ste
 ## Install
 
 1. Register the repository on the contract with your maintainer key (see [`client/`](../client/)).
-2. Commit `.github/submission-bond.json` to the default branch, from [`examples/submission-bond.json`](examples/submission-bond.json).
-3. Commit the workflow, from [`examples/submission-bond.yml`](examples/submission-bond.yml). Replace `OWNER` and `REF`.
+2. Commit `.github/arrabon.json` to the default branch, from [`examples/arrabon.json`](examples/arrabon.json).
+3. Commit the workflow, from [`examples/arrabon.yml`](examples/arrabon.yml). Replace `OWNER` and `REF`.
 
 Set `dry-run: 'true'` first to read the planned actions in the log. `dist/` is committed, so there is no build step.
 
@@ -25,11 +25,11 @@ To check pull requests the moment they are opened, edited or reopened, add a sec
    [blocks `pull_request_target` there by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target).
    Open Settings > Actions > Policies and create a policy that:
    * is **Active**;
-   * targets only the workflow file `.github/workflows/submission-bond-pr.yml` (under target workflows, include by pattern);
+   * targets only the workflow file `.github/workflows/arrabon-pr.yml` (under target workflows, include by pattern);
    * restricts events to `pull_request_target`;
    * does not restrict actors, because strangers' pull requests are the ones to check.
-2. **Add the file.** Commit [`examples/submission-bond-pr.yml`](examples/submission-bond-pr.yml) to
-   `.github/workflows/` on the default branch, with the same `OWNER` and `REF`. Keep `submission-bond.yml` as it is.
+2. **Add the file.** Commit [`examples/arrabon-pr.yml`](examples/arrabon-pr.yml) to
+   `.github/workflows/` on the default branch, with the same `OWNER` and `REF`. Keep `arrabon.yml` as it is.
 3. **Try it.** Open a pull request and look at the run in the Actions tab. If the trigger is still blocked, the run fails
    without starting. An organization or enterprise policy can also block it.
 
@@ -38,9 +38,9 @@ Step 1 from the command line, as an admin:
 ```sh
 gh api -X POST repos/OWNER/REPO/actions/policies --input - <<'JSON'
 {
-  "name": "Submission Bond pull request check",
+  "name": "Arrabon pull request check",
   "enforcement": "active",
-  "conditions": { "workflow_path": { "include": [".github/workflows/submission-bond-pr.yml"], "exclude": [] } },
+  "conditions": { "workflow_path": { "include": [".github/workflows/arrabon-pr.yml"], "exclude": [] } },
   "rules": [{ "type": "restrict_action_events", "parameters": { "allowed_events": ["pull_request_target"] } }]
 }
 JSON
@@ -52,7 +52,7 @@ shell step, and the Action reads the pull request only through GitHub's API, as 
 issues and pull requests, nothing else. Pin `REF` to a commit SHA so that the Action's own code cannot change under you.
 
 **Why a second file.** A policy is an allowlist for every event of the files it covers. With the trigger in its own file, the
-exception covers that file and nothing else, and `submission-bond.yml` keeps working whether or not the policy exists.
+exception covers that file and nothing else, and `arrabon.yml` keeps working whether or not the policy exists.
 Both files use the same concurrency group per pull request, so a check started by a comment and one started by an edit
 never run on it at the same time.
 
@@ -101,14 +101,14 @@ notify a whole backlog.
 | Config invalid, or for another repository | The job fails and lists the problems. |
 | Not registered, or on-chain token differs from the config | Warning: not protected; nothing is changed. |
 
-## Config: `.github/submission-bond.json`
+## Config: `.github/arrabon.json`
 
 Read from the default branch, so only people who can push there can change it.
 
 | Field | Required | Meaning |
 |---|---|---|
 | `version` | yes | `1` |
-| `contract` | yes | Submission Bond contract (`C...`) |
+| `contract` | yes | Arrabon contract (`C...`) |
 | `repo` | yes | `owner/name` in lowercase, at most 128 characters |
 | `maintainer` | yes | `G...` address that registered the repo |
 | `token` | yes | deposit token (`C...`); must match the chain |
@@ -119,7 +119,7 @@ Read from the default branch, so only people who can push there can change it.
 | `trustMergedElsewhere` | no | someone with merged pull requests in other people's public projects needs no deposit. Default `{"pullRequests": 3, "minStars": 100}`; `false` turns it off |
 | `repeatMultiplier` | no | `1` to `4`, default `2`: the deposit doubles for each earlier submission of the same author that still waits, up to 16 times the minimum. `1` turns it off |
 | `vouchFile` | no | path of a [Vouch](https://github.com/mitchellh/vouch) list, such as `.github/VOUCHED.td`. Vouched people need no deposit; denounced people always do |
-| `helpUrl` | no | address of the Submission Bond web page. The comment links to it with the repo, login and number (or bond id) filled in |
+| `helpUrl` | no | address of the Arrabon web page. The comment links to it with the repo, login and number (or bond id) filled in |
 | `rpcUrl`, `network` | no | default `https://soroban-testnet.stellar.org`, `testnet` (the only one supported) |
 
 Setting `trusted` or `trustedAssociations` replaces the default list. Inputs and outputs are described in

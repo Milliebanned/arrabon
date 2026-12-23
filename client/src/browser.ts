@@ -1,4 +1,4 @@
-/** Browser-safe entry point ("submission-bond-client/browser"): nothing here imports a Node built-in. */
+/** Browser-safe entry point ("arrabon-client/browser"): nothing here imports a Node built-in. */
 export * from "./constants.js";
 export * from "./errors.js";
 export * from "./explorer.js";

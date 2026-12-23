@@ -352,7 +352,7 @@ export class BondClient {
   async #requireFunds(payer: string, token: string, amount: bigint, fee: bigint): Promise<void> {
     if (token === nativeTokenId(this.passphrase)) {
       const acc = await this.transport.nativeAccount(payer);
-      if (!acc) throw new FundsError("AccountNotFound", `Account ${payer} does not exist on testnet yet. Fund it with Friendbot ("bondctl setup" does this).`);
+      if (!acc) throw new FundsError("AccountNotFound", `Account ${payer} does not exist on testnet yet. Fund it with Friendbot ("arrabon setup" does this).`);
       const spendable = acc.balance > acc.reserve ? acc.balance - acc.reserve : 0n;
       if (spendable < amount + fee) {
         throw new FundsError("InsufficientBalance", `Account ${payer} can spend ${formatAmount(spendable)} XLM (after its ${formatAmount(acc.reserve)} XLM reserve), but this needs ${formatAmount(amount)} XLM for the deposit${fee > 0n ? ` and up to ${formatAmount(fee)} XLM for the fee` : " plus the fee"}.`);

@@ -18,13 +18,13 @@ try {
     env,
   });
   await server.connect(new StdioServerTransport());
-  log(`bond-mcp: ready on stdio (Stellar testnet, contract ${client.contractId})`);
+  log(`arrabon-mcp: ready on stdio (Stellar testnet, contract ${client.contractId})`);
   try {
     loadAgentPolicy(env, client.passphrase);
   } catch (e) {
-    log(`bond-mcp: read-only until configured: ${(e as Error).message}`);
+    log(`arrabon-mcp: read-only until configured: ${(e as Error).message}`);
   }
 } catch (e) {
-  log(`bond-mcp: failed to start: ${(e as Error).message}`);
+  log(`arrabon-mcp: failed to start: ${(e as Error).message}`);
   process.exit(1);
 }

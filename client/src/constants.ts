@@ -9,7 +9,7 @@ export const TESTNET = {
 } as const;
 
 /**
- * The official Submission Bond contract on testnet. THE ONLY PLACE this id is written in the client:
+ * The official Arrabon contract on testnet. THE ONLY PLACE this id is written in the client:
  * change it here after a redeploy. Another contract is used only when the operator says so
  * (--contract, BOND_CONTRACT or an explicit library option), never because a repo's file names it.
  */

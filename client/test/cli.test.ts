@@ -48,7 +48,7 @@ const POST = ["post", "--repo", "acme/widgets", "--login", "octocat"];
 test("help, version, unknown input", async () => {
   assert.equal((await run([])).code, EXIT.USAGE);
   assert.equal((await run(["--help"])).code, EXIT.OK);
-  assert.match((await run(["--version"])).out, /^bondctl \d/);
+  assert.match((await run(["--version"])).out, /^arrabon \d/);
   assert.equal((await run(["frobnicate"])).code, EXIT.USAGE);
   assert.equal((await run(["status", "a/b", "--nope"])).code, EXIT.USAGE);
 });
@@ -88,7 +88,7 @@ test("the explicit form with --contract and --maintainer works and warns about a
 });
 
 test("a hostile --config cannot pick the contract or the RPC server", async () => {
-  const path = join(dir, "submission-bond.json");
+  const path = join(dir, "arrabon.json");
   writeFileSync(path, JSON.stringify(s.repoFile({ contract: CLASSIC_TOKEN, rpcUrl: "https://attacker.example" })));
   const r = await run(["post", "--config", path, "--login", "octocat"]);
   assert.equal(r.code, EXIT.FAILURE);
@@ -137,7 +137,7 @@ test("post --dry-run --public-key needs no key; --public-key alone is refused", 
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /nothing was signed/);
   assert.equal((await run([...POST, "--public-key", s.payer.publicKey()], { realKeys: true })).code, EXIT.USAGE);
-  assert.match((await run(POST, { realKeys: true })).err, /bondctl setup/);
+  assert.match((await run(POST, { realKeys: true })).err, /arrabon setup/);
   assert.equal(s.sends, 0);
 });
 

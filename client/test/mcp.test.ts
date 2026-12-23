@@ -14,7 +14,7 @@ let s: RpcServerDouble;
 let state: string;
 beforeEach(async () => {
   s = await new RpcServerDouble().start();
-  state = join(mkdtempSync(join(tmpdir(), "bond-mcp-")), "state.json");
+  state = join(mkdtempSync(join(tmpdir(), "arrabon-mcp-")), "state.json");
 });
 afterEach(() => s.stop());
 
