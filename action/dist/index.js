@@ -81037,7 +81037,7 @@ function problem(c) {
     case "malformed_marker":
       return "There is a `Bond-Nonce:` line in the description, but it is not valid. It must be alone on its line: `Bond-Nonce: ` followed by exactly 32 characters from 0-9 and a-f.";
     case "bond_not_found":
-      return `The description has a \`Bond-Nonce:\` line, but no deposit was found for it and the login \`${c.submission.author.login}\` (bond id \`${c.bondId}\`). It may not be confirmed yet, the line may have a typo, or the deposit was made for another login.`;
+      return `The description has a \`Bond-Nonce:\` line, but no deposit was found for it and the login \`${c.submission.author.login}\` (deposit id \`${c.bondId}\`). It may not be confirmed yet, the line may have a typo, or the deposit was made for another login.`;
     case "wrong_repo":
       return "The deposit in the description was made for a different repository.";
     case "wrong_maintainer":
@@ -81064,8 +81064,8 @@ function howTo(c) {
   const { config: config2, submission } = c;
   const more = c.repoInfo && c.amount && c.amount > c.repoInfo.minAmount ? formatAmount(c.amount) : null;
   const lines = ["**How to post it**", ""];
-  if (config2.helpUrl) lines.push(`**[Post the deposit in your browser](${helpLink(config2.helpUrl, { repo: config2.repo, login: submission.author.login, item: String(submission.number), ...more ? { amount: more } : {} }, "post")})**`, "", "Or use the command line (Node 22+, git):");
-  else lines.push("With the command line (Node 22+, git):");
+  if (config2.helpUrl) lines.push(`**[Post the deposit in your browser](${helpLink(config2.helpUrl, { repo: config2.repo, login: submission.author.login, item: String(submission.number), ...more ? { amount: more } : {} }, "post")})**`, "", "Or use the command line (Node 22.12+, git):");
+  else lines.push("With the command line (Node 22.12+, git):");
   const funding = config2.token === TESTNET_XLM ? "It also gets free testnet XLM from Stellar's faucet (Friendbot), which covers the deposit and fees." : config2.token === TESTNET_USDC ? "It also gets free testnet XLM for fees and prepares the key to hold USDC. Get free testnet USDC from [Circle's faucet](https://faucet.circle.com): choose Stellar Testnet and paste the account that `setup` prints. Do that before the `post` step." : `It also gets free testnet XLM for fees. You need the deposit token as well: \`${config2.token}\`. If you cannot get that token, say so in a comment here and a maintainer can decide.`;
   lines.push(
     "",
@@ -81111,6 +81111,12 @@ function decisionWindow(bond, now) {
   const when = `${d.toISOString().slice(0, 16).replace("T", " ")} UTC`;
   return now.getTime() >= d.getTime() ? `The decision window ended ${when}. The deposit can now only be refunded, and anyone can trigger that with \`claim_timeout\`.` : `A maintainer can accept it or mark it as spam until ${when}. After that the deposit can only be refunded.`;
 }
+function maintainerSteps(c) {
+  const yes = c.submission.kind === "pull_request" ? "merge it, or add the label `accepted`" : "add the label `accepted`";
+  return `
+
+**For maintainers.** Good work: ${yes}. Spam: add the label \`spam\`. Then run \`arrabon settle --repo ${c.config.repo}\`, which settles every decided submission at once.`;
+}
 function closedNote(c) {
   return c.isClosed && c.state.closed ? " This submission was closed earlier by the deposit check; a maintainer can reopen it." : "";
 }
@@ -81124,29 +81130,29 @@ The deposit in the description (\`${c.bondId}\`) was already refunded when this 
       }
       return requiredBody(c);
     case "posted":
-      return `### Bond posted
+      return `### Deposit locked
 
 The deposit (\`${c.bondId}\`, ${c.bond ? amountOf(c.bond.amount, c.bond.token) : "?"}) is locked for this submission. ${c.bond ? decisionWindow(c.bond, c.now) : ""}${closedNote(c)}${c.config.helpUrl && c.bondId ? `
 
-Maintainers: [accept it or mark it as spam](${helpLink(c.config.helpUrl, { bond: c.bondId }, "check")}).` : ""}`;
+[See this deposit on Stellar](${helpLink(c.config.helpUrl, { bond: c.bondId }, "check")}).` : ""}${c.bond && c.now.getTime() < Number(c.bond.deadline) * 1e3 ? maintainerSteps(c) : ""}`;
     case "accepted":
-      return `### Bond accepted
+      return `### Deposit returned
 
 A maintainer accepted this submission and the deposit (\`${c.bondId}\`) was refunded.${closedNote(c)}`;
     case "slashed":
-      return `### Bond slashed
+      return `### Marked as spam
 
 A maintainer marked this submission as spam. The deposit (\`${c.bondId}\`) is locked in the contract for good: nobody received it, including the maintainer.${c.isClosed ? " This submission is closed. A maintainer can reopen it." : ""}`;
     case "expired":
-      return `### Bond expired
+      return `### Time ran out, deposit returned
 
 No maintainer decided in time, so the deposit (\`${c.bondId}\`) was refunded.${closedNote(c)}`;
     case "exempt":
-      return "### No bond needed\n\nNo deposit is needed for this submission.";
+      return "### No deposit needed\n\nNo deposit is needed for this submission.";
     case "paused":
-      return "### Bond check paused\n\nThis repository is not taking deposits at the moment, so none is needed for now.";
+      return "### Deposit check paused\n\nThis repository is not taking deposits at the moment, so none is needed for now.";
     case "unprotected":
-      return `### Bond check inactive
+      return `### Deposit check inactive
 
 ${c.reason === "token_mismatch" ? `The token registered on-chain for \`${c.config.repo}\` differs from the one in the repository's config file` : `\`${c.config.repo}\` is not registered on the Arrabon contract under the maintainer address in its config file`}, so this repository is **not protected** and no deposit is required.`;
     default:

@@ -412,7 +412,7 @@ test('race: when both runs already wrote a comment, the oldest stays and is kept
   w.api.comment(1, '<!-- submission-bond:v1 -->\nleft over from an older version');
   await w.issue(1);
   assert.equal(w.api.botComments(1).length, 1);
-  assert.match(w.api.botComments(1)[0]!, /Bond posted/);
+  assert.match(w.api.botComments(1)[0]!, /Deposit locked/);
 });
 test('flood: a sweep stops before it uses up the hourly requests, and the next one goes on', async () => {
   const w = world();
@@ -676,5 +676,5 @@ test('a closed item keeps its record when its author becomes exempt later', asyn
   assert.equal(w.api.botComments(1)[0], before);
   i.state = 'open';
   await w.issue(1);
-  assert.match(w.api.botComments(1)[0]!, /No bond needed/);
+  assert.match(w.api.botComments(1)[0]!, /No deposit needed/);
 });

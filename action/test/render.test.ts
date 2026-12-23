@@ -53,8 +53,15 @@ test('H6 helpUrl comes before the command line when configured', () => {
 
 test('a posted bond links the maintainer to the help page, only when one is configured', () => {
   const posted = { bondLookup: { kind: 'ok' as const, value: bondInfo() } };
-  assert.match(bodyOf({ ...posted, config: okConfig({ helpUrl: 'https://help.example/bond' }) }), /Maintainers: \[accept it or mark it as spam\]\(https:\/\/help\.example\/bond\?bond=[0-9a-f]{64}#check\)/);
-  assert.doesNotMatch(bodyOf(posted), /Maintainers:/);
+  assert.match(bodyOf({ ...posted, config: okConfig({ helpUrl: 'https://help.example/bond' }) }), /\[See this deposit on Stellar\]\(https:\/\/help\.example\/bond\?bond=[0-9a-f]{64}#check\)/);
+  assert.doesNotMatch(bodyOf(posted), /See this deposit/);
+});
+
+test('maintainers are told how to answer while they still can', () => {
+  const open = bodyOf({ bondLookup: { kind: 'ok', value: bondInfo() } });
+  assert.match(open, /For maintainers\.\*\* Good work: add the label `accepted`\. Spam: add the label `spam`\. Then run `arrabon settle --repo acme\/widgets`/);
+  assert.match(bodyOf({ bondLookup: { kind: 'ok', value: bondInfo() }, submission: submission({ kind: 'pull_request' }) }), /merge it, or add the label `accepted`/);
+  assert.doesNotMatch(bodyOf({ bondLookup: { kind: 'ok', value: bondInfo({ deadline: 1n }) } }), /For maintainers/);
 });
 
 test('only pull requests are told that a comment triggers the check', () => {

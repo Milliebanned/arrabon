@@ -43,7 +43,7 @@ test('lifecycle: no bond -> posted -> accepted, one comment throughout, exactly 
   w.chain.bonds.set(bondFor('octocat'), bondInfo({ status: 'Accepted' }));
   await w.run(1);
   assert.deepEqual(bondLabels(w.gh, 1), ['bond:accepted']);
-  assert.match(w.gh.botComments(1)[0]!, /Bond accepted/);
+  assert.match(w.gh.botComments(1)[0]!, /Deposit returned/);
   assert.equal(w.gh.items.get(1)!.state, 'open');
 });
 

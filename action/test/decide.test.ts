@@ -90,7 +90,7 @@ test('5.3 exempt author: stale bond labels are removed, and an existing bot comm
   assert.ok(!types(none).includes('create_comment'));
   const withComment = decide(input({ submission: sub, existingComment: { id: 5, body: `${COMMENT_MARKER}\nold` } }));
   assert.deepEqual(types(withComment).filter((t) => t.endsWith('comment')), ['update_comment']);
-  assert.match(commentBody(withComment)!, /No bond needed/);
+  assert.match(commentBody(withComment)!, /No deposit needed/);
 });
 test('5.3 exempt: unrelated labels untouched', () => {
   const d = decide(input({ submission: submission({ author: { login: 'friend', type: 'User', association: 'NONE' }, labels: ['bug', 'help wanted'] }) }));
