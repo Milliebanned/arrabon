@@ -7,10 +7,10 @@ cheaper still. With Submission Bond, a stranger or their AI agent locks a small 
 
 * the maintainer **accepts** the work: the deposit goes back;
 * the maintainer **says nothing**: the deposit goes back;
-* the maintainer **marks it as spam**: the deposit goes to an address chosen in advance, such as a charity. The contract
-  refuses the maintainer's own address, and we take no cut.
+* the maintainer **marks it as spam**: the deposit stays locked in the contract for good. Nobody receives it: not the
+  maintainer, not a friend of theirs, not us.
 
-![A practice round on the web page: 5 XLM is locked, then marked as spam in one round and refunded after silence in the next](docs/img/practice-round.gif)
+![A practice round on the web page: 5 XLM is deposited, then locked for good as spam in one round and refunded after silence in the next](docs/img/practice-round.gif)
 
 *A real round on Stellar testnet. The money is free test XLM; nothing here has value, and nothing here is audited.*
 
@@ -39,11 +39,14 @@ All three were opened by our own account in a [sandbox repository](https://githu
 
 | Item | What happened | On-chain |
 |---|---|---|
-| [Pull request #4](https://github.com/Milliebanned/submission-bond-sandbox/pull/4) | The bot asked for a deposit, it was paid on the web page, then accepted | [paid](https://stellar.expert/explorer/testnet/tx/c19613ca0127f5cd987bae8af41c74004b8ccc714830f0590bf5ac65ced6bb97), [paid back](https://stellar.expert/explorer/testnet/tx/bd366c5261909f2564f8303a5a3aa24cdef65c1bfcbf615653275b63197567b5) |
-| [Issue #5](https://github.com/Milliebanned/submission-bond-sandbox/issues/5) | A Claude agent read the rules and paid by itself ([full session](evidence/agent-run.md)), then accepted | [paid](https://stellar.expert/explorer/testnet/tx/43df4195444335a6e6c06ecb7f481387b92fb6c19f3f298fd73312e14e9ef7d4), [paid back](https://stellar.expert/explorer/testnet/tx/1482380987388e5bff2ca7675aa9a88f7933999e72720857944d5cc37be8badc) |
-| [Issue #6](https://github.com/Milliebanned/submission-bond-sandbox/issues/6) | Marked as spam: closed by the bot, money sent to the spam address | [paid](https://stellar.expert/explorer/testnet/tx/01bb985dc38413f1662cda266799be88d8f70325b7aaad8cdc59c37b7e947a03), [not paid back](https://stellar.expert/explorer/testnet/tx/641c928d548c9640f81967a39607f0965d05944f7903b148d8148f1b84fdc215) |
+| [Pull request #7](https://github.com/Milliebanned/submission-bond-sandbox/pull/7) | The bot asked for a deposit about 20 seconds after it was opened. A Claude agent read the rules and paid by itself ([full session](evidence/agent-run.md)). Then it was accepted | [paid](https://stellar.expert/explorer/testnet/tx/33cf4a196f335bede588522a5af044b3a13c382e406d70d99875c114f6ab5344), [paid back](https://stellar.expert/explorer/testnet/tx/383fed82ecf1492b4de139d5ebef5f826ac671ae5f9e705d765f3594419ee90e) |
+| [Issue #8](https://github.com/Milliebanned/submission-bond-sandbox/issues/8) | Nobody paid in time, so the bot closed it. A late deposit reopened it. Then it was marked as spam and closed | [paid](https://stellar.expert/explorer/testnet/tx/a2434a166f5cec2d4976e29165734a7de3c09ca2e7906032070b5361bf6f0008), [locked for good](https://stellar.expert/explorer/testnet/tx/0b232a46cdfac316f1e44b7e5d20dcc7c54d8e0f340458915c56d36d40abad5e) |
+| [Issue #9](https://github.com/Milliebanned/submission-bond-sandbox/issues/9) | Tried to reuse the deposit of #8. The bot refused it, and closed the issue when no new deposit came | none |
 
-Contract: [`CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO`](https://stellar.expert/explorer/testnet/contract/CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO). Everything is listed in [`deployments.json`](deployments.json).
+For #8 and #9 we cut the time to pay from 24 hours to 3 minutes and started the bot's check by hand, to show the closing
+without a day's wait. Issues and pull requests #1 to #6 used earlier contracts.
+
+Contract: [`CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F`](https://stellar.expert/explorer/testnet/contract/CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F). Everything is listed in [`deployments.json`](deployments.json).
 
 ## Who uses what
 
@@ -58,7 +61,7 @@ flowchart LR
   P[Contributor or agent] -- post_bond --> C[(Contract holds the deposit)]
   C -- accept --> P
   C -- "claim_timeout: nobody decided" --> P
-  C -- slash --> S[Spam address, never the maintainer]
+  C -- slash --> S[Locked in the contract for good, nobody gets it]
   A[GitHub Action] -. reads .-> C
 ```
 
@@ -91,36 +94,36 @@ Use that first. It turns away newcomers and new agents however good their work i
 | [Vouch](https://github.com/mitchellh/vouch) | People vouch for people. No money, but a newcomer must know someone |
 | [pub402](https://github.com/devodii/pub402) | Another entry in this hackathon in the same area |
 
-What we do differently is remove the reward for crying spam, and make each project's decisions public: every deposit is
+What we do differently is remove the reward for crying spam: a lost deposit goes to nobody at all. The price of that is
+that the money helps nobody either. We also make each project's decisions public: every deposit is
 counted on-chain as accepted, spam or ignored, and shown to you before you pay.
 
 **Why Stellar?** The rule only means something if we cannot change it, so it has to live in a contract nobody controls; ours has
-no admin and cannot be upgraded. Stellar makes a deposit this small practical: posting one cost at most 0.02 XLM in fees in our runs, and
+no admin and cannot be upgraded. Stellar makes a deposit this small practical: posting one cost at most 0.04 XLM in fees in our runs, and
 confirmed in seconds. Another chain could do this, and others have.
 
 ## What is proven and what is not
 
 | Part | Status |
 |---|---|
-| Contract: all three endings | Run live. 52 tests, each defence [tried by breaking it on purpose](docs/THREAT_MODEL.md) |
+| Contract: all three endings | Run live. 50 tests; [33 deliberate breaks](scripts/break-the-contract.py), all caught by them |
 | Web page: practice round, posting, checking | Run live in Chrome |
 | Web page: paying or deciding with the Freighter wallet | Built, **not tried with the real extension** |
-| `bondctl` and MCP server | Run live. 82 tests |
-| Action on issues and pull requests | Run live: asks, sees the payment, shows the decision, closes spam. 171 tests |
-| Action closing items that never pay, and reopening them | Tests only |
-| Pull request checks | Happen on a comment, a push or a schedule. GitHub [blocks instant ones by default](action/README.md#pull-requests) |
+| `bondctl` and MCP server | Run live. 84 tests |
+| Action on issues and pull requests | Run live: asks, sees the payment, shows the decision, closes unpaid items and spam, reopens on a late deposit, refuses a reused one. 176 tests |
+| Instant pull request checks | Run live. They need [one extra file and one repository setting](action/README.md#pull-requests), because GitHub blocks them by default |
 | Does it reduce spam? | **Not measured.** No project outside our sandbox uses it yet |
 | Mainnet, audit, appeals | Not done |
 
-The main weakness: a dishonest maintainer can name a friend's address as the spam address. The contract cannot know. It does
-make the address visible before you pay, fixes it for deposits already made, and counts every such decision in public.
+The main weakness: a maintainer can still mark good work as spam out of spite. They gain nothing, and every such decision is
+counted in public and shown before you pay, but there is no appeal and the deposit is gone.
 [The threat model](docs/THREAT_MODEL.md) lists the rest.
 
 ## Where to look in the code
 
 | Path | |
 |---|---|
-| [`contracts/bond/src/lib.rs`](contracts/bond/src/lib.rs) | The contract. Every payout goes through one function, `settle` |
+| [`contracts/bond/src/lib.rs`](contracts/bond/src/lib.rs) | The contract. The only payout is `refund`, and it only pays the person who paid |
 | [`client/src/auth-check.ts`](client/src/auth-check.ts) | Refuses to sign anything beyond the one deposit you saw |
 | [`action/src/core/decide.ts`](action/src/core/decide.ts) | What the bot does, as a pure function |
 | [`web/src/`](web/src/) | The page. No framework and no server |

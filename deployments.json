@@ -1,82 +1,53 @@
 {
   "network": "testnet",
   "passphrase": "Test SDF Network ; September 2015",
-  "contract": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
-  "wasmHash": "54cfeb04182c8469710b64c26f2d210dff5a10946848e2f84203f22b6e827ba7",
+  "contract": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+  "wasmHash": "4513639dce67569d33ff23739c47d4536953998d0e4d0e40a5794affcc2cd437",
   "token": {
     "name": "native test XLM",
     "contract": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
   },
   "accounts": {
     "maintainer": "GA2RNAZFF23T726LFZKFDGFHHUCDKAP6RG6IOM5G3IDXEMD3INHPFSIF",
-    "spamAddress": "GBXDFDKNEH7Q3PVUQDTWV7FHJCHBAHF4UYK72JIW7XHHBE6V77X4M3LD",
-    "note": "Both belong to this project. In real use the spam address would be a charity or a community fund."
+    "note": "The maintainer key and every paying key in this file belong to this project. There were no outside users."
   },
   "transactions": [
     {
       "id": "deploy",
-      "hash": "52da2bf3d3ee1a8b87d27ce734145f4b5a14b8e9166278f62f3cb7a640b3364a",
+      "hash": "8e000e7648b671d004d439662acb330447a79d55a7f6e17e4d19990c9da20cef",
       "what": "Deploy the contract",
       "call": null,
       "moves": []
     },
     {
       "id": "register-sandbox",
-      "hash": "07788161f5918da241c7b06a9e81979a066efb8f05cb1ce21d82bba26e250249",
+      "hash": "8aaeaea9e792280368e574739b9d0973fc9bec1719ce9f416f2d7c64411633d8",
       "what": "The sandbox's rules: 5 XLM, 3 days to decide",
       "call": "register_repo",
       "moves": []
     },
     {
-      "id": "pr4-post",
-      "hash": "c19613ca0127f5cd987bae8af41c74004b8ccc714830f0590bf5ac65ced6bb97",
-      "what": "Pull request #4: deposit posted from the web page",
-      "call": "post_bond",
-      "moves": [
-        {
-          "from": "GCC5GCYWPX5ZRKA7XIBFIMFPTZMWYZEMPDOG55W7FKHSZGYDCNKL77S3",
-          "to": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
-          "amount": "5.0000000",
-          "asset_type": "native"
-        }
-      ]
-    },
-    {
-      "id": "pr4-accept",
-      "hash": "bd366c5261909f2564f8303a5a3aa24cdef65c1bfcbf615653275b63197567b5",
-      "what": "Pull request #4: accepted, deposit paid back",
-      "call": "accept",
-      "moves": [
-        {
-          "from": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
-          "to": "GCC5GCYWPX5ZRKA7XIBFIMFPTZMWYZEMPDOG55W7FKHSZGYDCNKL77S3",
-          "amount": "5.0000000",
-          "asset_type": "native"
-        }
-      ]
-    },
-    {
-      "id": "agent-post",
-      "hash": "43df4195444335a6e6c06ecb7f481387b92fb6c19f3f298fd73312e14e9ef7d4",
-      "what": "Issue #5: deposit posted by a Claude agent through the MCP server (evidence/agent-run.md)",
+      "id": "pr7-post",
+      "hash": "33cf4a196f335bede588522a5af044b3a13c382e406d70d99875c114f6ab5344",
+      "what": "Pull request #7: deposit posted by a Claude agent through the MCP server (evidence/agent-run.md)",
       "call": "post_bond",
       "moves": [
         {
           "from": "GANQYKV5GF37BF3ZMTXMVZRPHLN6Y6IIE5DTJSVDPYWXGAFHCBMDKXQD",
-          "to": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
           "amount": "5.0000000",
           "asset_type": "native"
         }
       ]
     },
     {
-      "id": "agent-accept",
-      "hash": "1482380987388e5bff2ca7675aa9a88f7933999e72720857944d5cc37be8badc",
-      "what": "Issue #5: accepted, deposit paid back to the agent",
+      "id": "pr7-accept",
+      "hash": "383fed82ecf1492b4de139d5ebef5f826ac671ae5f9e705d765f3594419ee90e",
+      "what": "Pull request #7: accepted, deposit paid back to the agent",
       "call": "accept",
       "moves": [
         {
-          "from": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
+          "from": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
           "to": "GANQYKV5GF37BF3ZMTXMVZRPHLN6Y6IIE5DTJSVDPYWXGAFHCBMDKXQD",
           "amount": "5.0000000",
           "asset_type": "native"
@@ -84,55 +55,69 @@
       ]
     },
     {
-      "id": "spam-post",
-      "hash": "01bb985dc38413f1662cda266799be88d8f70325b7aaad8cdc59c37b7e947a03",
-      "what": "Issue #6: deposit posted with bondctl",
+      "id": "issue8-post",
+      "hash": "a2434a166f5cec2d4976e29165734a7de3c09ca2e7906032070b5361bf6f0008",
+      "what": "Issue #8: deposit posted with bondctl after the bot had closed the unpaid issue",
       "call": "post_bond",
       "moves": [
         {
           "from": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
-          "to": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
           "amount": "5.0000000",
           "asset_type": "native"
         }
       ]
     },
     {
-      "id": "spam-slash",
-      "hash": "641c928d548c9640f81967a39607f0965d05944f7903b148d8148f1b84fdc215",
-      "what": "Issue #6: marked as spam, deposit sent to the spam address",
+      "id": "issue8-slash",
+      "hash": "0b232a46cdfac316f1e44b7e5d20dcc7c54d8e0f340458915c56d36d40abad5e",
+      "what": "Issue #8: marked as spam, no money moves, the deposit stays locked in the contract",
       "call": "slash",
-      "moves": [
-        {
-          "from": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
-          "to": "GBXDFDKNEH7Q3PVUQDTWV7FHJCHBAHF4UYK72JIW7XHHBE6V77X4M3LD",
-          "amount": "5.0000000",
-          "asset_type": "native"
-        }
-      ]
+      "moves": []
     },
     {
-      "id": "silence-post",
-      "hash": "9a3bc41ada2dad486ccb2cae04081e9f2673ad2a04d1e07f3dafa93567c5b593",
-      "what": "Practice round on the web page: deposit posted, 60 seconds to decide",
+      "id": "page-spam-post",
+      "hash": "4792e4bd47a15c687c4bf1ed83b7130901cca4c9d64066a2b804f15d787f059f",
+      "what": "Practice round on the web page: deposit posted",
       "call": "post_bond",
       "moves": [
         {
           "from": "GCC5GCYWPX5ZRKA7XIBFIMFPTZMWYZEMPDOG55W7FKHSZGYDCNKL77S3",
-          "to": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
           "amount": "5.0000000",
           "asset_type": "native"
         }
       ]
     },
     {
-      "id": "silence-refund",
-      "hash": "5ed548b83200a46260d01cc440d0a0bc945f6748f878a8fdd0a4c61e6a8b149a",
-      "what": "Practice round: nobody decided, so the deposit was paid back",
+      "id": "page-spam-slash",
+      "hash": "d73997d097bb50be5e9612ee4d75e52ce2145f2a91c39bec804dab30b1c25308",
+      "what": "Practice round: marked as spam, no money moves",
+      "call": "slash",
+      "moves": []
+    },
+    {
+      "id": "page-silence-post",
+      "hash": "01cc53ed85d04aa1060e3942b86442fe302d447757fc6b6e9a880c86b69a9b83",
+      "what": "Second practice round: deposit posted, 60 seconds to decide",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GCC5GCYWPX5ZRKA7XIBFIMFPTZMWYZEMPDOG55W7FKHSZGYDCNKL77S3",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "page-silence-refund",
+      "hash": "3307d74ecd8721f276705ff369bc4d6e18ce5e7fa3f67debcdcf99c944a86cb2",
+      "what": "Second practice round: nobody decided, so the deposit was paid back",
       "call": "claim_timeout",
       "moves": [
         {
-          "from": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
+          "from": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
           "to": "GCC5GCYWPX5ZRKA7XIBFIMFPTZMWYZEMPDOG55W7FKHSZGYDCNKL77S3",
           "amount": "5.0000000",
           "asset_type": "native"
@@ -141,13 +126,17 @@
     }
   ],
   "github": {
-    "pullRequest": "https://github.com/Milliebanned/submission-bond-sandbox/pull/4",
+    "pullRequest": "https://github.com/Milliebanned/submission-bond-sandbox/pull/7",
     "issues": [
-      "https://github.com/Milliebanned/submission-bond-sandbox/issues/5",
-      "https://github.com/Milliebanned/submission-bond-sandbox/issues/6"
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/8",
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/9"
     ]
   },
   "superseded": [
+    {
+      "contract": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
+      "why": "A deposit marked as spam went to an address the maintainer chose, which could have been a friend. Now nobody receives it. Sandbox #4, #5 and #6 used it; their records are in commit caf33b3."
+    },
     {
       "contract": "CCLE24GV4Z5INZZJKHCB5LDXOQBDU7SW5PX33QQU65UERHKJD23OIOOE",
       "why": "v0.1.0. Marking a deposit as spam paid the maintainer, which rewarded doing it. Its evidence is in the v0.1.0 tag; sandbox issues #1 and #2 used it."

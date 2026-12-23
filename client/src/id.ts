@@ -1,4 +1,4 @@
-import { StrKey, hash } from "@stellar/stellar-sdk";
+import { hash } from "@stellar/stellar-sdk";
 import { fromHex, toHex } from "./bytes.js";
 import { BOND_ID_DOMAIN, MAX_REPO_LEN, MIN_REPO_LEN } from "./constants.js";
 import { ValidationError } from "./errors.js";
@@ -58,9 +58,4 @@ export function deriveBondId(repo: string, githubLogin: string, nonce: string): 
 
 export function bondIdToBytes(id: string): Uint8Array {
   return fromHex(validateBondId(id));
-}
-
-/** An account (G...) or contract (C...) address. */
-export function isAddress(a: string): boolean {
-  return StrKey.isValidEd25519PublicKey(a) || StrKey.isValidContract(a);
 }

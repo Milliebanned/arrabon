@@ -55,7 +55,7 @@ async function liveWasm() {
   return entry && Buffer.from(entry.xdr, "base64").includes(Buffer.from(dep.wasmHash, "hex")) ? [] : ["a different Wasm, or no contract, was found"];
 }
 
-const who = (a) => (a === dep.contract ? "contract" : a === dep.accounts.spamAddress ? "spam address" : a === dep.accounts.maintainer ? "MAINTAINER" : `${a.slice(0, 5)}...`);
+const who = (a) => (a === dep.contract ? "contract" : a === dep.accounts.maintainer ? "MAINTAINER" : `${a.slice(0, 5)}...`);
 
 async function check(line, work) {
   try {
@@ -68,7 +68,7 @@ async function check(line, work) {
 console.log(`Contract ${dep.contract} on ${dep.network}${offline ? " (archived copies only)" : ""}\n`);
 const checks = offline ? [] : [check(`The live contract runs Wasm ${dep.wasmHash.slice(0, 12)}...`, liveWasm)];
 for (const t of dep.transactions) {
-  const line = t.what + t.moves.map((m) => `\n        ${m.amount} XLM: ${who(m.from)} -> ${who(m.to)}`).join("");
+  const line = t.what + (t.call === "slash" ? "\n        0 XLM paid out" : "") + t.moves.map((m) => `\n        ${m.amount} XLM: ${who(m.from)} -> ${who(m.to)}`).join("");
   checks.push(
     check(line, async () => [
       ...problems(t, file(`evidence/tx/${t.id}.json`)).map((b) => `archived copy: ${b}`),

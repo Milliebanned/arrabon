@@ -160,11 +160,11 @@ npm run check-dist  # rebuild; fails if dist/ differs from git
 
 ## Verified live
 
-On 2026-12-22 and 23, in [a public sandbox](https://github.com/Milliebanned/submission-bond-sandbox) (copies in
-[`evidence/github/`](../evidence/github/)): a pull request and two issues went from no deposit or a posted one to accepted, or to
-marked as spam and closed. That was with the previous contract, which sent a slashed deposit to an address. The runs were
-started by an issue being opened, a comment, a push, the schedule and by hand.
+On 2026-12-23, in [a public sandbox](https://github.com/Milliebanned/submission-bond-sandbox) with the current contract (copies in [`evidence/github/`](../evidence/github/)):
 
-**Not verified live, covered by tests only:** closing an item whose grace period ran out, reopening it once a deposit is
-linked, refusing a deposit used twice, and the current contract's rule that a slashed deposit stays locked.
-The pull request workflow and its policy follow GitHub's documentation and have not been run live.
+- [Pull request #7](https://github.com/Milliebanned/submission-bond-sandbox/pull/7): labelled about 20 seconds after opening by the instant workflow, then paid, then accepted.
+- [Issue #8](https://github.com/Milliebanned/submission-bond-sandbox/issues/8): closed because nobody paid in time, reopened by a late deposit, then marked as spam and closed.
+- [Issue #9](https://github.com/Milliebanned/submission-bond-sandbox/issues/9): a deposit that belongs to #8 was refused, and the issue was closed when no new one came.
+
+For the two closings, `graceHours` was set to 0.05 (3 minutes) and the check was started by hand. It is back at 24. With the
+schedule alone a closing can come hours late: GitHub ran our 15-minute schedule only twice in 12 hours.
