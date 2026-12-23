@@ -27,6 +27,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # No actions/checkout step: the Action reads everything through the API.
-      - uses: OWNER/arrabon/action@REF   # replace OWNER and REF (a tag or commit SHA)
+      - uses: Milliebanned/arrabon/action@v0.2.0   # or pin a commit SHA, so this code cannot change under you
         with:
           dry-run: 'false'        # set 'true' first to see what it would do in the log

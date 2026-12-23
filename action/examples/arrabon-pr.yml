@@ -24,4 +24,4 @@ jobs:
   bond:
     runs-on: ubuntu-latest
     steps:
-      - uses: OWNER/arrabon/action@REF   # the same OWNER and REF as in arrabon.yml
+      - uses: Milliebanned/arrabon/action@v0.2.0   # the same version as in arrabon.yml

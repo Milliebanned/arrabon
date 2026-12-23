@@ -9,7 +9,7 @@ It **only reads the chain**. It never holds, asks for or needs a secret key. Ste
 
 1. Register the repository on the contract with your maintainer key (see [`client/`](../client/)).
 2. Commit `.github/arrabon.json` to the default branch, from [`examples/arrabon.json`](examples/arrabon.json).
-3. Commit the workflow, from [`examples/arrabon.yml`](examples/arrabon.yml). Replace `OWNER` and `REF`.
+3. Commit the workflow, from [`examples/arrabon.yml`](examples/arrabon.yml), as it is.
 
 Set `dry-run: 'true'` first to read the planned actions in the log. `dist/` is committed, so there is no build step.
 
@@ -29,7 +29,7 @@ To check pull requests the moment they are opened, edited or reopened, add a sec
    * restricts events to `pull_request_target`;
    * does not restrict actors, because strangers' pull requests are the ones to check.
 2. **Add the file.** Commit [`examples/arrabon-pr.yml`](examples/arrabon-pr.yml) to
-   `.github/workflows/` on the default branch, with the same `OWNER` and `REF`. Keep `arrabon.yml` as it is.
+   `.github/workflows/` on the default branch. Keep `arrabon.yml` as it is.
 3. **Try it.** Open a pull request and look at the run in the Actions tab. If the trigger is still blocked, the run fails
    without starting. An organization or enterprise policy can also block it.
 
@@ -49,7 +49,7 @@ JSON
 **Why this is safe here.** `pull_request_target` is dangerous when a workflow runs the pull request's code with the
 repository's write token. This one never does: the workflow file comes from your default branch, has no checkout and no
 shell step, and the Action reads the pull request only through GitHub's API, as data. The token can read files and write
-issues and pull requests, nothing else. Pin `REF` to a commit SHA so that the Action's own code cannot change under you.
+issues and pull requests, nothing else. Pin the version to a commit SHA so that the Action's own code cannot change under you.
 
 **Why a second file.** A policy is an allowlist for every event of the files it covers. With the trigger in its own file, the
 exception covers that file and nothing else, and `arrabon.yml` keeps working whether or not the policy exists.
@@ -142,6 +142,9 @@ Setting `trusted` or `trustedAssociations` replaces the default list. Inputs and
 * **Changing `maintainer` in the config** makes bonds held by the old address invalid here. They get a new notice and
   grace period. Settle open bonds first.
 * **Several accounts.** The growing deposit counts per GitHub account. Someone with ten accounts pays the usual deposit ten times.
+* **A deposit must leave time to decide.** When the bot first sees it, at least half of its decision time must be left, and it
+  must not have been paid back already. Otherwise someone could pay early, wait, and submit when it is too late to call it spam.
+  Someone who paid on time is caught by this only if the bot could not run for half the window; they post again and get the old deposit back.
 * **Slow maintainers make it grow for honest people too.** The amount falls again as earlier submissions are decided, never rises
   after the notice, and stops for good after someone's first merge.
 * **Merged work elsewhere can be faked** by someone who controls a project with enough stars. Raise `minStars` if you see it.
