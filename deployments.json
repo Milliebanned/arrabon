@@ -29,7 +29,7 @@
     {
       "id": "pr7-post",
       "hash": "33cf4a196f335bede588522a5af044b3a13c382e406d70d99875c114f6ab5344",
-      "what": "Pull request #7: deposit posted by a Claude agent through the MCP server (evidence/agent-run.md)",
+      "what": "Pull request #7: deposit posted by an AI agent through the MCP server (evidence/agent-run.md)",
       "call": "post_bond",
       "moves": [
         {
@@ -252,7 +252,7 @@
   "superseded": [
     {
       "contract": "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO",
-      "why": "A deposit marked as spam went to an address the maintainer chose, which could have been a friend. Now nobody receives it. Sandbox #4, #5 and #6 used it; their records are in commit caf33b3."
+      "why": "A deposit marked as spam went to an address the maintainer chose, which could have been a friend. Now nobody receives it. Sandbox #4, #5 and #6 used it; their records are in commit da0a4a2."
     },
     {
       "contract": "CCLE24GV4Z5INZZJKHCB5LDXOQBDU7SW5PX33QQU65UERHKJD23OIOOE",
