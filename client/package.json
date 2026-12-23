@@ -43,5 +43,8 @@
     "@types/node": "^26.6.12",
     "tsx": "^4.23.16",
     "typescript": "~5.9.0"
+  },
+  "overrides": {
+    "axios": "^1.21.1"
   }
 }

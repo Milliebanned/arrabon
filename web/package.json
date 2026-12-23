@@ -18,5 +18,8 @@
     "esbuild": "^0.28.2",
     "tsx": "^4.23.16",
     "typescript": "~5.9.0"
+  },
+  "overrides": {
+    "semver": "^7.8.6"
   }
 }

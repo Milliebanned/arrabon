@@ -18,7 +18,7 @@ const npm = (dir, ...args) => execFileSync("npm", args, { cwd: join(root, dir), 
 for (const dir of ["client", "web"]) {
   if (existsSync(join(root, dir, "node_modules"))) continue;
   console.log(`Installing ${dir}/ (first run only)...`);
-  npm(dir, "ci", "--no-audit", "--no-fund");
+  npm(dir, "ci", "--no-audit", "--no-fund", "--loglevel=error");
 }
 console.log("Building the page...");
 npm("web", "run", "build");
