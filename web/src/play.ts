@@ -86,7 +86,7 @@ export function startPlayground(): void {
     delete track.dataset.stage;
     show(actions);
     draw();
-    stage.textContent = "Setting up two free test accounts and a practice project. This takes about 20 seconds.";
+    stage.textContent = "Setting up two free test accounts and a practice project. This takes about 15 seconds.";
     you = testSigner("you");
     maintainer = testSigner("maintainer");
     await step("Getting free test money for both accounts…", "Both test accounts are ready.", () => Promise.all([fund(you.publicKey), fund(maintainer.publicKey)]));
