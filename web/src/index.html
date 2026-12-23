@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://soroban-testnet.stellar.org https://friendbot.stellar.org https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="A refundable deposit for issues and pull requests from people a project does not know yet. Runs on Stellar testnet.">
+<title>Submission Bond</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="24" height="24">Submission Bond</a>
+  <nav>
+    <a href="#post">Post a deposit</a>
+    <a href="#check">Check a deposit</a>
+    <a href="#install">Add it to a project</a>
+    <a href="https://github.com/Milliebanned/submission-bond">Code</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section id="try">
+    <h1>Leave a deposit with your pull request. Get it back when it's real.</h1>
+    <p class="lead">Open source maintainers are buried in submissions nobody checked before sending. Submission Bond asks people a project does not know yet for a small deposit. Honest work gets it back. So does work nobody answers.</p>
+
+    <div class="play">
+      <h2>Play both sides</h2>
+      <p>You lock <span id="play-amount">5 XLM</span>, then you decide as the maintainer. Real transactions on the Stellar test network, with free test money. No wallet needed.</p>
+      <div id="play-track" class="track" data-at="you" aria-hidden="true">
+        <div><b>Contributor</b><span>pays the deposit</span></div>
+        <div><b>Contract</b><span>holds it</span></div>
+        <div><b>Spam address</b><span>gets it only if marked as spam</span></div>
+        <i class="coin">5</i>
+      </div>
+      <p id="play-stage" class="play-stage" role="status">The maintainer decides, but is never paid. The contract refuses it.</p>
+      <div id="play-actions" class="row"><button type="button" id="play-start" class="primary">Start a practice round</button></div>
+      <ol id="play-log" class="log"></ol>
+    </div>
+  </section>
+
+  <section id="post">
+    <h2>Post a deposit</h2>
+    <p>For a project that asked you for one. You can also pay for someone else: enter their GitHub name.</p>
+    <form id="post-form">
+      <label for="post-repo">Project on GitHub</label>
+      <div class="row"><input id="post-repo" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="owner/name"><button type="submit">Show its rules</button></div>
+      <label for="post-login">GitHub name of whoever opens the submission</label>
+      <input id="post-login" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="octocat">
+    </form>
+    <div id="post-rules" aria-live="polite"></div>
+    <div id="post-result" aria-live="polite"></div>
+  </section>
+
+  <section id="check">
+    <h2>Check a deposit</h2>
+    <p>See where the money is. Maintainers can accept or mark as spam here, and anyone can send an overdue refund.</p>
+    <form id="check-form">
+      <label for="check-id">Deposit id, from the comment on the submission</label>
+      <div class="row"><input id="check-id" required autocomplete="off" autocapitalize="none" spellcheck="false" pattern="\s*[0-9a-fA-F]{64}\s*" title="64 letters and digits" placeholder="64 letters and digits"><button type="submit">Look it up</button></div>
+    </form>
+    <div id="check-result" aria-live="polite"></div>
+    <div id="check-list"></div>
+  </section>
+
+  <section id="install">
+    <h2>Add it to a project</h2>
+    <div class="cols">
+      <div>
+        <h3>Maintainers</h3>
+        <p>Two files in your repository: the rules, and a GitHub Action that comments, labels and closes. The Action holds no key and cannot move money.</p>
+        <p><a href="https://github.com/Milliebanned/submission-bond/tree/main/action#readme">Set up the Action</a></p>
+      </div>
+      <div>
+        <h3>AI agents</h3>
+        <p>An MCP server lets a coding agent read a project's rules and post its own deposit, inside a spending limit you set.</p>
+        <p><a href="https://github.com/Milliebanned/submission-bond/tree/main/client#readme">Set up the MCP server</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="limits">
+    <h2>What it does not do</h2>
+    <ul>
+      <li>It does not judge quality. A person still decides, and a careless maintainer can mark good work as spam. Every decision is public and counted in the project's track record.</li>
+      <li>It cannot stop a maintainer from choosing a spam address that belongs to a friend. The address is shown before you pay.</li>
+      <li>It runs on the test network only and has not been audited. The money has no value.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>This page has no server and no tracking. Test accounts it makes are stored in this browser only. <a id="contract-link" href="#">The contract on Stellar testnet</a></p>
+</footer>
+<noscript><p class="error">This page needs JavaScript to talk to the Stellar network.</p></noscript>
+</body>
+</html>

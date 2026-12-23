@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { duration, newIssueUrl, prefillFrom, record, stageOf, xlm } from "../src/format.js";
+import { Store } from "../src/store.js";
+
+const kv = () => {
+  const m = new Map<string, string>();
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+};
+const ID = "ab".repeat(32);
+
+test("amounts and durations read naturally", () => {
+  assert.deepEqual([xlm(50_000_000n), xlm(12_500_000n), xlm(1n), xlm(99_999_000_000_0n)], ["5", "1.25", "0.0000001", "99,999"]);
+  assert.deepEqual([duration(1), duration(60), duration(3600), duration(86_400), duration(259_200), duration(-5)], ["1 second", "60 seconds", "60 minutes", "24 hours", "3 days", "0 seconds"]);
+});
+
+test("an open deposit past its deadline is due, exactly at the deadline too", () => {
+  const b = { status: "Open" as const, deadline: 100n };
+  assert.deepEqual([stageOf(b, 99.9), stageOf(b, 100), stageOf({ ...b, status: "Slashed" }, 200)], ["waiting", "due", "slashed"]);
+});
+
+test("the track record counts open deposits", () => {
+  assert.equal(record({ posted: 5, accepted: 2, slashed: 1, timedOut: 1 }), "5 deposits: 2 accepted, 1 marked as spam, 1 refunded after no answer, 1 open");
+});
+
+test("links can only prefill well-formed values", () => {
+  assert.deepEqual(prefillFrom("?repo=Acme/Widgets&login=Octocat&item=4"), { repo: "acme/widgets", login: "Octocat", item: 4 });
+  assert.deepEqual(prefillFrom(`?bond=${ID.toUpperCase()}`), { bond: ID });
+  assert.deepEqual(prefillFrom("?repo=a/b/c&login=<img>&item=-1&bond=zz"), {});
+  assert.deepEqual(prefillFrom("?item=4"), {}, "an item without its project means nothing");
+});
+
+test("the new issue link escapes the marker into the body", () => {
+  const u = new URL(newIssueUrl("acme/widgets", "Bond-Nonce: 00"));
+  assert.equal(u.origin + u.pathname, "https://github.com/acme/widgets/issues/new");
+  assert.match(u.searchParams.get("body")!, /\nBond-Nonce: 00\n$/);
+});
+
+test("a pending nonce is kept per contract, payer, project and login, until cleared", () => {
+  const s = new Store(kv());
+  s.pending("C", "G", "a/b", "Octocat").set("n1");
+  assert.equal(s.pending("C", "G", "a/b", "octocat").get(), "n1");
+  assert.equal(s.pending("C2", "G", "a/b", "octocat").get(), undefined);
+  s.pending("C", "G", "a/b", "octocat").clear();
+  assert.equal(s.pending("C", "G", "a/b", "octocat").get(), undefined);
+});
+
+test("damaged storage is ignored, deposits are not listed twice", () => {
+  const bad = kv();
+  bad.setItem("submission-bond.deposits", '{"x":');
+  assert.deepEqual(new Store(bad).deposits(), []);
+  const s = new Store(kv());
+  const d = { bondId: ID, repo: "a/b", login: "o", nonce: "n", at: 1 };
+  s.addDeposit(d);
+  s.addDeposit({ ...d, at: 2 });
+  assert.deepEqual(s.deposits().map((x) => x.at), [2]);
+});
+
+test("the page allows no inline code and only the three hosts it needs", () => {
+  const html = readFileSync(new URL("../src/index.html", import.meta.url), "utf8");
+  const csp = /Content-Security-Policy" content="([^"]+)"/.exec(html)![1]!;
+  assert.doesNotMatch(csp, /unsafe|\*/);
+  assert.equal(csp.match(/https:\/\//g)!.length, 3);
+  assert.doesNotMatch(html, /\son\w+=|style=/);
+});
