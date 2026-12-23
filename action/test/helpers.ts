@@ -15,7 +15,6 @@ export const MAINTAINER = StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 1));
 export const OTHER_MAINTAINER = StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 2));
 export const PAYER = StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 3));
 export const TOKEN = StrKey.encodeContract(Buffer.alloc(32, 9));
-export const SLASH_TO = StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 4));
 export const REPO = 'acme/widgets';
 export const NONCE = '00112233445566778899aabbccddeeff';
 export const NOW = new Date('2026-03-10T12:00:00Z');
@@ -47,7 +46,6 @@ export function repoInfo(over: Partial<RepoInfo> = {}): RepoInfo {
     minAmount: 10_000_000n,
     timeoutSecs: 86_400n,
     active: true,
-    slashTo: SLASH_TO,
     ...over,
   };
 }
@@ -62,7 +60,6 @@ export function bondInfo(over: Partial<BondInfo> = {}): BondInfo {
     createdAt: BigInt(Math.floor(NOW.getTime() / 1000) - 3600),
     deadline: BigInt(Math.floor(NOW.getTime() / 1000) + 82_800),
     status: 'Open',
-    slashTo: SLASH_TO,
     ...over,
   };
 }

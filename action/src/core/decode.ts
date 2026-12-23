@@ -16,10 +16,6 @@ function str(o: Record<string, unknown>, k: string): string {
   return v;
 }
 
-function optionalStr(o: Record<string, unknown>, k: string): string | undefined {
-  return o[k] === undefined ? undefined : str(o, k);
-}
-
 function big(o: Record<string, unknown>, k: string): bigint {
   const v = o[k];
   if (typeof v === 'bigint') return v;
@@ -50,7 +46,6 @@ export function decodeRepo(native: unknown): RepoInfo {
     minAmount: big(o, 'min_amount'),
     timeoutSecs: big(o, 'timeout_secs'),
     active: bool(o, 'active'),
-    slashTo: optionalStr(o, 'slash_to'),
   };
 }
 
@@ -65,6 +60,5 @@ export function decodeBond(native: unknown): BondInfo {
     createdAt: big(o, 'created_at'),
     deadline: big(o, 'deadline'),
     status: decodeStatus(o.status),
-    slashTo: optionalStr(o, 'slash_to'),
   };
 }

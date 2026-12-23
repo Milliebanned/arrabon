@@ -15,17 +15,49 @@ Set `dry-run: 'true'` first to read the planned actions in the log. `dist/` is c
 
 ### Pull requests
 
-New and edited issues are checked at once. Pull requests are checked by any comment on them (a person's, or another
-app's), by every push to the default branch, and by the schedule. No special permission is needed.
+With the workflow above, a pull request is checked by any comment on it (a person's, or another app's), by every push to
+the default branch, and by the schedule. **Do not count on the schedule alone.** The example asks for every 15 minutes,
+but in our sandbox GitHub ran it twice in the first 12 hours. It also stops in public repositories after 60 days without activity.
 
-**Do not count on the schedule alone.** The example asks for every 15 minutes, but GitHub gives no guarantee: in our
-sandbox it ran twice in the first 12 hours. It also stops in public repositories after 60 days without activity.
+To check pull requests the moment they are opened, edited or reopened, add a second small workflow:
 
-For instant checks, add the `pull_request_target` trigger. Since 2 December 2026 GitHub
-[blocks that event in public repositories by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target):
-runs end in `startup_failure` with no jobs. An admin can allow it under Settings > Actions > Policies. The policy is an
-allowlist, so limit it to this workflow file and list `issues`, `issue_comment`, `push`, `schedule`, `workflow_dispatch` and `pull_request_target`.
-The plain `pull_request` event is no substitute: for forks its token is read-only.
+1. **Allow the trigger** (public repositories only; needs a repository admin). GitHub
+   [blocks `pull_request_target` there by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target).
+   Open Settings > Actions > Policies and create a policy that:
+   * is **Active**;
+   * targets only the workflow file `.github/workflows/submission-bond-pr.yml` (under target workflows, include by pattern);
+   * restricts events to `pull_request_target`;
+   * does not restrict actors, because strangers' pull requests are the ones to check.
+2. **Add the file.** Commit [`examples/submission-bond-pr.yml`](examples/submission-bond-pr.yml) to
+   `.github/workflows/` on the default branch, with the same `OWNER` and `REF`. Keep `submission-bond.yml` as it is.
+3. **Try it.** Open a pull request and look at the run in the Actions tab. If the trigger is still blocked, the run fails
+   without starting. An organization or enterprise policy can also block it.
+
+Step 1 from the command line, as an admin:
+
+```sh
+gh api -X POST repos/OWNER/REPO/actions/policies --input - <<'JSON'
+{
+  "name": "Submission Bond pull request check",
+  "enforcement": "active",
+  "conditions": { "workflow_path": { "include": [".github/workflows/submission-bond-pr.yml"], "exclude": [] } },
+  "rules": [{ "type": "restrict_action_events", "parameters": { "allowed_events": ["pull_request_target"] } }]
+}
+JSON
+```
+
+**Why this is safe here.** `pull_request_target` is dangerous when a workflow runs the pull request's code with the
+repository's write token. This one never does: the workflow file comes from your default branch, has no checkout and no
+shell step, and the Action reads the pull request only through GitHub's API, as data. The token can read files and write
+issues and pull requests, nothing else. Pin `REF` to a commit SHA so that the Action's own code cannot change under you.
+
+**Why a second file.** A policy is an allowlist for every event of the files it covers. With the trigger in its own file, the
+exception covers that file and nothing else, and `submission-bond.yml` keeps working whether or not the policy exists.
+Both files use the same concurrency group per pull request, so a check started by a comment and one started by an edit
+never run on it at the same time.
+
+New commits do not start a check, because they do not change the deposit. The plain `pull_request` event is no
+substitute: for forks its token is read-only.
 
 ## What it does
 
@@ -35,7 +67,7 @@ The plain `pull_request` event is no substitute: for forks its token is read-onl
 | No valid bond | `bond:required` | one comment with instructions; closed `graceHours` after that notice |
 | Bond open | `bond:posted` | waits for the maintainer; reopened if this Action had closed it for lack of a bond |
 | Bond accepted | `bond:accepted` | deposit refunded |
-| Bond slashed | `bond:slashed` | closed; the deposit went to the contract's `slash_to` address |
+| Bond slashed | `bond:slashed` | closed; the deposit is locked in the contract for good, and nobody receives it |
 | Bond timed out | `bond:expired` | deposit refunded |
 
 * The submitter adds `Bond-Nonce: <32 hex>` to the description. The bond id is a hash of repo, GitHub login and nonce
@@ -67,7 +99,7 @@ notify a whole backlog.
 | GitHub cannot list the author's other items | The same, for a new bond. A bond already linked keeps its status. |
 | Config missing | Warning; nothing is changed. |
 | Config invalid, or for another repository | The job fails and lists the problems. |
-| Not registered, or on-chain token or `slash_to` differs from the config | Warning: not protected; nothing is changed. |
+| Not registered, or on-chain token differs from the config | Warning: not protected; nothing is changed. |
 
 ## Config: `.github/submission-bond.json`
 
@@ -80,7 +112,6 @@ Read from the default branch, so only people who can push there can change it.
 | `repo` | yes | `owner/name` in lowercase, at most 128 characters |
 | `maintainer` | yes | `G...` address that registered the repo |
 | `token` | yes | deposit token (`C...`); must match the chain |
-| `slashTo` | no | where slashed deposits go; if set, it must match the chain |
 | `enforceFrom` | no, recommended | date such as `2026-12-22`; older submissions never need a bond |
 | `graceHours` | no | hours between notice and closing, default `24` |
 | `trusted` | no | logins that need no bond, default `dependabot[bot]`, `renovate[bot]`, `github-actions[bot]` |
@@ -94,8 +125,8 @@ Setting `trusted` or `trustedAssociations` replaces the default list. Inputs and
 ## Security
 
 * **No submitted code runs.** There is no checkout, and login, association, state, labels and body are only treated as data. That
-  is what makes the optional `pull_request_target` safe. Never add a checkout of PR code or `${{ github.event... }}`
-  text in a `run:` step to this workflow.
+  is what makes the optional `pull_request_target` safe. Never add a checkout of PR code, or a `run:` step that uses
+  `${{ github.event... }}` text, to these workflows.
 * Text from a submission is never repeated in the comment. State is read only from the first lines of a comment written by
   `bot-login`. Another workflow running as `github-actions[bot]` that posts user text verbatim could imitate it.
 * `rpcUrl` is trusted: a lying server could invent bonds.
@@ -108,10 +139,12 @@ Setting `trusted` or `trustedAssociations` replaces the default list. Inputs and
 * **Changing `maintainer` in the config** makes bonds held by the old address invalid here. They get a new notice and
   grace period. Settle open bonds first.
 * A private organisation member may appear to GitHub as a stranger. Add them to `trusted`.
-* A submitter whose bond expired and who adds a new one to a **pull request** is noticed only by a
-  `pull_request_target` run; the schedule skips settled items.
+* A submitter whose bond expired and who adds a new one to a **pull request** is noticed only with the second workflow
+  installed; the other checks skip settled items.
 * A closed pull request is checked for a newly added bond for 7 days after its last update.
 * Bonds are added by editing the description; comments are not read.
+* A scheduled or push run covers many items and can overlap with a run for one of them. Each item is read again right
+  before a comment, close or reopen, which leaves only a very small window for a duplicate comment.
 
 ## Develop
 
@@ -129,7 +162,9 @@ npm run check-dist  # rebuild; fails if dist/ differs from git
 
 On 2026-12-22 and 23, in [a public sandbox](https://github.com/Milliebanned/submission-bond-sandbox) (copies in
 [`evidence/github/`](../evidence/github/)): a pull request and two issues went from no deposit or a posted one to accepted, or to
-marked as spam and closed. The runs were started by an issue being opened, a comment, a push, the schedule and by hand.
+marked as spam and closed. That was with the previous contract, which sent a slashed deposit to an address. The runs were
+started by an issue being opened, a comment, a push, the schedule and by hand.
 
 **Not verified live, covered by tests only:** closing an item whose grace period ran out, reopening it once a deposit is
-linked, and refusing a deposit used twice.
+linked, refusing a deposit used twice, and the current contract's rule that a slashed deposit stays locked.
+The pull request workflow and its policy follow GitHub's documentation and have not been run live.

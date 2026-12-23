@@ -8,8 +8,6 @@ export interface RepoInfo {
   minAmount: bigint;
   timeoutSecs: bigint;
   active: boolean;
-  /** Where slashed deposits go. Absent on contracts older than this field. */
-  slashTo?: string;
 }
 
 export interface BondInfo {
@@ -22,7 +20,6 @@ export interface BondInfo {
   /** Unix seconds. */
   deadline: bigint;
   status: BondStatus;
-  slashTo?: string;
 }
 
 /** Result of one chain read. `error` means "could not find out", never "no". */
@@ -52,8 +49,6 @@ export interface RepoConfigFile {
   trusted: string[];
   trustedAssociations: string[];
   graceHours: number;
-  /** Expected on-chain destination of slashed deposits. When set and different, the repo counts as unprotected. */
-  slashTo?: string;
   /** ISO date. Submissions created before it never need a bond. */
   enforceFrom?: string;
   /** Page that helps a submitter post a bond. Linked first in the comment. */
@@ -136,7 +131,7 @@ export type RequiredReason =
 
 export type ExemptReason = 'exempt_login' | 'exempt_association' | 'exempt_before_start';
 
-export type UnprotectedReason = 'repo_not_registered' | 'token_mismatch' | 'slash_to_mismatch';
+export type UnprotectedReason = 'repo_not_registered' | 'token_mismatch';
 
 export type CloseReason = 'slashed' | 'grace_expired';
 

@@ -5,7 +5,7 @@ import { decide } from '../src/core/decide';
 import { PROJECT_URL, TESTNET_XLM, formatAmount, formatDuration } from '../src/core/render';
 import { COMMENT_MARKER, EMPTY_STATE, hasCommentMarker, readState, withoutClosedFlag, writeHeader } from '../src/core/state';
 import type { DecideInput } from '../src/core/types';
-import { CONTRACT, MAINTAINER, SLASH_TO, TOKEN, bondInfo, input, okConfig, repoInfo, submission } from './helpers';
+import { TOKEN, bondInfo, input, okConfig, repoInfo, submission } from './helpers';
 
 const bodyOf = (over: Partial<DecideInput>) => {
   const a = decide(input(over)).actions.find((x) => x.type === 'create_comment');
@@ -69,14 +69,15 @@ test('H6 native XLM is named and its free source given', () => {
   assert.match(b, /free testnet XLM from Stellar's faucet/);
 });
 
-test('slash_to: the comments name where a lost deposit goes, and never claim it without the field', () => {
-  const b = bodyOf(unbonded);
-  assert.match(b, /never goes to the maintainer's address/);
-  assert.ok(b.includes(SLASH_TO));
-  assert.doesNotMatch(bodyOf({ ...unbonded, repoLookup: { kind: 'ok', value: repoInfo({ slashTo: undefined }) } }), /never goes to/);
-  const s = bodyOf({ bondLookup: { kind: 'ok', value: bondInfo({ status: 'Slashed' }) } });
-  assert.ok(s.includes(`went to \`${SLASH_TO}\``));
-  assert.doesNotMatch(s, /to the maintainer/);
+test('a lost deposit: the comments say it is locked for good, before and after', () => {
+  assert.ok(
+    bodyOf(unbonded).includes(
+      '**You lose it** only if a maintainer marks this submission as spam. That is their judgement, and there is no appeal. It is then locked in the contract for good: nobody receives it, including the maintainer.',
+    ),
+  );
+  const slashed = bodyOf({ bondLookup: { kind: 'ok', value: bondInfo({ status: 'Slashed' }) } });
+  assert.match(slashed, /is locked in the contract for good: nobody received it, including the maintainer\./);
+  assert.doesNotMatch(slashed, /went to|refunded/);
 });
 
 test('an empty Bond-Nonce line gets a readable explanation', () => {

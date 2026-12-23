@@ -13,7 +13,7 @@ export const TESTNET = {
  * change it here after a redeploy. Another contract is used only when the operator says so
  * (--contract, BOND_CONTRACT or an explicit library option), never because a repo's file names it.
  */
-export const OFFICIAL_CONTRACT_ID = "CDPFOHHTMLJPZ7EFXBB2MYO545N3XDM5EYW76RFXRNYVW4RHUVW5U6MO";
+export const OFFICIAL_CONTRACT_ID = "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F";
 
 export const DEFAULT_NETWORK = "testnet";
 /** Token amounts have 7 decimals: 10000000 == 1.0000000. */
@@ -24,6 +24,8 @@ export const MIN_TIMEOUT_SECS = 60n;
 export const MAX_TIMEOUT_SECS = 30n * 24n * 60n * 60n;
 export const MIN_REPO_LEN = 3;
 export const MAX_REPO_LEN = 128;
+/** What a slash does, in the words every interface shows before a deposit is made. */
+export const SLASH_NOTICE = "If the maintainer marks it as spam, the deposit is locked in the contract for good. Nobody receives it.";
 /** Largest value the contract's i128 amounts can hold. */
 export const MAX_I128 = (1n << 127n) - 1n;
 

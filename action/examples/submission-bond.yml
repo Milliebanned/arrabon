@@ -11,22 +11,15 @@ on:
   schedule:
     - cron: '*/15 * * * *'        # checks everything; GitHub often runs this hours apart, hence the two triggers above
   workflow_dispatch:
-  # Optional: instant pull request checks. Without this, PRs are picked up by the schedule above.
-  # Since 2 December 2026 GitHub blocks pull_request_target in public repositories by default: runs end in
-  # "startup_failure" until you allow it in Settings > Actions > Policies. That policy is an allowlist, so limit it to
-  # this file and allow all of: issues, issue_comment, push, schedule, workflow_dispatch, pull_request_target.
-  # https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target
-  # Never add a checkout of the pull request's code to this workflow.
-  # pull_request_target:
-  #   types: [opened, edited, reopened]
+  # Instant pull request checks are a separate file: submission-bond-pr.yml.
 
 permissions:
   contents: read                  # read .github/submission-bond.json from the default branch
   issues: write                   # labels, comments, closing and reopening issues
   pull-requests: write            # the same for pull requests
 
-concurrency:
-  group: submission-bond-${{ github.event.issue.number || github.event.pull_request.number || 'sweep' }}
+concurrency:                      # one run at a time per issue or pull request, shared with submission-bond-pr.yml
+  group: submission-bond-${{ github.event.issue.number || 'sweep' }}
   cancel-in-progress: false
 
 jobs:

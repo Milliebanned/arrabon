@@ -5,15 +5,14 @@
 //!
 //! ```text
 //!   post_bond ──► Open ──┬─ accept        (before deadline, maintainer)  ► refund to payer
-//!                        ├─ slash         (before deadline, maintainer)  ► deposit to `slash_to`
+//!                        ├─ slash         (before deadline, maintainer)  ► locked for good
 //!                        └─ claim_timeout (at/after deadline, anyone)    ► refund to payer
 //! ```
 //!
 //! Design rules:
-//! * No decision pays the maintainer. A slashed deposit goes to `slash_to`, an address the
-//!   maintainer declares in public and which cannot be the maintainer's own address. The
-//!   contract cannot tell whether it is a second wallet of the same person, so the payer's
-//!   signature pins it and every slash event names it.
+//! * Nobody can gain from calling a submission spam. A slashed deposit stays in this contract
+//!   for good: no function pays it out, to anyone, and there is no admin and no upgrade. Any
+//!   recipient the maintainer could name might be a friend or a second wallet, so there is none.
 //! * The maintainer can only decide *before* the deadline. After it, the only possible
 //!   outcome is a refund, which anyone can trigger.
 //! * All terms are copied into the bond when it is posted, so later rule changes cannot
@@ -72,8 +71,6 @@ pub enum Error {
     TokenMismatch = 11,
     LockupTooLong = 12,
     UnsupportedToken = 13,
-    SlashToMismatch = 14,
-    RecipientCannotReceive = 15,
 }
 
 /// Per-repo rules set by the maintainer.
@@ -83,8 +80,6 @@ pub struct RepoConfig {
     pub maintainer: Address,
     /// Token contract used for bonds (a Stellar Asset Contract, e.g. native XLM).
     pub token: Address,
-    /// Where slashed deposits go. Never the maintainer.
-    pub slash_to: Address,
     /// Smallest accepted deposit, in the token's smallest unit.
     pub min_amount: i128,
     /// How long the maintainer has to decide, in seconds.
@@ -109,7 +104,6 @@ pub struct Bond {
     pub payer: Address,
     pub maintainer: Address,
     pub token: Address,
-    pub slash_to: Address,
     pub amount: i128,
     pub created_at: u64,
     pub deadline: u64,
@@ -136,7 +130,7 @@ enum DataKey {
 }
 
 // Every event has the maintainer as a topic, so anyone can list one maintainer's decisions
-// and see how often they slash and where the money went.
+// and see how often they slash.
 
 #[contractevent(topics = ["repo_registered"])]
 pub struct RepoRegistered {
@@ -145,7 +139,6 @@ pub struct RepoRegistered {
     #[topic]
     pub repo: String,
     pub token: Address,
-    pub slash_to: Address,
     pub min_amount: i128,
     pub timeout_secs: u64,
 }
@@ -156,7 +149,6 @@ pub struct RepoUpdated {
     pub maintainer: Address,
     #[topic]
     pub repo: String,
-    pub slash_to: Address,
     pub min_amount: i128,
     pub timeout_secs: u64,
     pub active: bool,
@@ -171,7 +163,6 @@ pub struct BondPosted {
     pub repo: String,
     pub payer: Address,
     pub token: Address,
-    pub slash_to: Address,
     pub amount: i128,
     pub deadline: u64,
 }
@@ -197,7 +188,6 @@ pub struct BondSlashed {
     pub repo: String,
     pub payer: Address,
     pub token: Address,
-    pub slash_to: Address,
     pub amount: i128,
 }
 
@@ -226,7 +216,6 @@ impl SubmissionBond {
         repo: String,
         maintainer: Address,
         token: Address,
-        slash_to: Address,
         min_amount: i128,
         timeout_secs: u64,
     ) -> Result<(), Error> {
@@ -237,11 +226,10 @@ impl SubmissionBond {
         if env.storage().persistent().has(&key) {
             return Err(Error::RepoAlreadyRegistered);
         }
-        Self::check_slash_to(&env, &maintainer, &token, &slash_to)?;
+        Self::check_token(&env, &token)?;
         let config = RepoConfig {
             maintainer: maintainer.clone(),
             token: token.clone(),
-            slash_to: slash_to.clone(),
             min_amount,
             timeout_secs,
             active: true,
@@ -252,7 +240,6 @@ impl SubmissionBond {
             maintainer,
             repo,
             token,
-            slash_to,
             min_amount,
             timeout_secs,
         }
@@ -266,7 +253,6 @@ impl SubmissionBond {
         env: Env,
         repo: String,
         maintainer: Address,
-        slash_to: Address,
         min_amount: i128,
         timeout_secs: u64,
         active: bool,
@@ -279,8 +265,6 @@ impl SubmissionBond {
             .persistent()
             .get(&key)
             .ok_or(Error::RepoNotFound)?;
-        Self::check_slash_to(&env, &maintainer, &config.token, &slash_to)?;
-        config.slash_to = slash_to.clone();
         config.min_amount = min_amount;
         config.timeout_secs = timeout_secs;
         config.active = active;
@@ -289,7 +273,6 @@ impl SubmissionBond {
         RepoUpdated {
             maintainer,
             repo,
-            slash_to,
             min_amount,
             timeout_secs,
             active,
@@ -303,7 +286,6 @@ impl SubmissionBond {
     /// The payer's signature covers every term they rely on:
     /// * `maintainer` and `repo`: whose rules apply (a squatter's entry cannot be substituted);
     /// * `token`: which asset moves (must equal the repo's token, so a hostile token cannot be swapped in);
-    /// * `slash_to`: who gets the deposit if it is slashed;
     /// * `max_timeout_secs`: the longest lock-up they accept (the maintainer may raise the window
     ///   between simulation and inclusion).
     ///
@@ -315,7 +297,6 @@ impl SubmissionBond {
         repo: String,
         maintainer: Address,
         token: Address,
-        slash_to: Address,
         payer: Address,
         amount: i128,
         max_timeout_secs: u64,
@@ -332,9 +313,6 @@ impl SubmissionBond {
         }
         if config.token != token {
             return Err(Error::TokenMismatch);
-        }
-        if config.slash_to != slash_to {
-            return Err(Error::SlashToMismatch);
         }
         if config.timeout_secs > max_timeout_secs {
             return Err(Error::LockupTooLong);
@@ -354,7 +332,6 @@ impl SubmissionBond {
             payer: payer.clone(),
             maintainer: maintainer.clone(),
             token: token.clone(),
-            slash_to: slash_to.clone(),
             amount,
             created_at: now,
             deadline,
@@ -383,7 +360,6 @@ impl SubmissionBond {
             repo,
             payer,
             token,
-            slash_to,
             amount,
             deadline,
         }
@@ -397,7 +373,8 @@ impl SubmissionBond {
         let bond = Self::open_bond(&env, &bond_id)?;
         bond.maintainer.require_auth();
         Self::require_before_deadline(&env, &bond)?;
-        Self::settle(&env, &bond_id, &bond, BondStatus::Accepted, &bond.payer);
+        Self::settle(&env, &bond_id, &bond, BondStatus::Accepted);
+        Self::refund(&env, &bond);
         BondAccepted {
             maintainer: bond.maintainer,
             bond_id,
@@ -410,20 +387,20 @@ impl SubmissionBond {
         Ok(())
     }
 
-    /// The maintainer judges the submission to be spam: the deposit goes to `slash_to`.
-    /// Only possible before the deadline. The maintainer receives nothing.
+    /// The maintainer judges the submission to be spam: the deposit is never paid out again.
+    /// Only possible before the deadline. No money moves, so this cannot fail for lack of a
+    /// willing recipient, and nobody receives anything.
     pub fn slash(env: Env, bond_id: BytesN<32>) -> Result<(), Error> {
         let bond = Self::open_bond(&env, &bond_id)?;
         bond.maintainer.require_auth();
         Self::require_before_deadline(&env, &bond)?;
-        Self::settle(&env, &bond_id, &bond, BondStatus::Slashed, &bond.slash_to);
+        Self::settle(&env, &bond_id, &bond, BondStatus::Slashed);
         BondSlashed {
             maintainer: bond.maintainer,
             bond_id,
             repo: bond.repo,
             payer: bond.payer,
             token: bond.token,
-            slash_to: bond.slash_to,
             amount: bond.amount,
         }
         .publish(&env);
@@ -438,7 +415,8 @@ impl SubmissionBond {
         if env.ledger().timestamp() < bond.deadline {
             return Err(Error::DecisionWindowStillOpen);
         }
-        Self::settle(&env, &bond_id, &bond, BondStatus::TimedOut, &bond.payer);
+        Self::settle(&env, &bond_id, &bond, BondStatus::TimedOut);
+        Self::refund(&env, &bond);
         BondTimedOut {
             maintainer: bond.maintainer,
             bond_id,
@@ -539,20 +517,12 @@ impl SubmissionBond {
         Ok(())
     }
 
-    /// Slashing must not pay the maintainer, and must be able to succeed. Reading the balance
-    /// fails if `token` is not a token contract or if `slash_to` has no trustline for it.
-    fn check_slash_to(
-        env: &Env,
-        maintainer: &Address,
-        token: &Address,
-        slash_to: &Address,
-    ) -> Result<(), Error> {
-        if slash_to == maintainer || *slash_to == env.current_contract_address() {
-            return Err(Error::InvalidConfig);
-        }
-        match token::Client::new(env, token).try_balance(slash_to) {
+    /// Refuse an address that is not a token contract, so that nobody is asked for a deposit
+    /// they cannot make.
+    fn check_token(env: &Env, token: &Address) -> Result<(), Error> {
+        match token::Client::new(env, token).try_balance(&env.current_contract_address()) {
             Ok(Ok(_)) => Ok(()),
-            _ => Err(Error::RecipientCannotReceive),
+            _ => Err(Error::UnsupportedToken),
         }
     }
 
@@ -581,8 +551,8 @@ impl SubmissionBond {
         Self::keep_repo_alive(env, &key);
     }
 
-    /// Record the final status, then pay the deposit out. The only place funds leave the contract.
-    fn settle(env: &Env, bond_id: &BytesN<32>, bond: &Bond, status: BondStatus, to: &Address) {
+    /// Record the final status. A settled bond can never be settled again.
+    fn settle(env: &Env, bond_id: &BytesN<32>, bond: &Bond, status: BondStatus) {
         let done = Bond {
             status,
             ..bond.clone()
@@ -591,9 +561,13 @@ impl SubmissionBond {
             .persistent()
             .set(&DataKey::Bond(bond_id.clone()), &done);
         Self::count(env, &bond.repo, &bond.maintainer, status);
+    }
+
+    /// The only place funds leave the contract, and they can only go to whoever paid them in.
+    fn refund(env: &Env, bond: &Bond) {
         token::Client::new(env, &bond.token).transfer(
             &env.current_contract_address(),
-            to,
+            &bond.payer,
             &bond.amount,
         );
     }

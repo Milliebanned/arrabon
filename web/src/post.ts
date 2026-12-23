@@ -1,10 +1,8 @@
-import { contractExplorerUrl, loadRepoPolicy, TESTNET, toBondError, txExplorerUrl, type RepoPolicy, type RepoRecord, type Signer } from "../../client/src/browser.js";
+import { loadRepoPolicy, toBondError, txExplorerUrl, type RepoPolicy, type RepoRecord, type Signer } from "../../client/src/browser.js";
 import { client, errorText, freighterSigner, fund, nowSecs, store, testSigner } from "./app.js";
 import { $, busy, copyButton, h, link, show } from "./dom.js";
-import { duration, itemUrl, newIssueUrl, record, short, when, xlm, type Prefill } from "./format.js";
+import { duration, itemUrl, newIssueUrl, record, when, xlm, type Prefill } from "./format.js";
 import { SANDBOX, XLM_TOKEN } from "./config.js";
-
-const accountUrl = (a: string) => (a.startsWith("C") ? contractExplorerUrl(a) : `${TESTNET.explorerBase}/account/${a}`);
 
 export function startPost(prefill: Prefill, onPosted: () => void): void {
   const form = $<HTMLFormElement>("post-form");
@@ -48,7 +46,7 @@ export function startPost(prefill: Prefill, onPosted: () => void): void {
         h("dt", {}, "You get it back"),
         h("dd", {}, `When the maintainer accepts, or if there is no decision in ${duration(window)} (${when(nowSecs() + window)} if you lock it now).`),
         h("dt", {}, "You lose it"),
-        h("dd", {}, "Only if the maintainer marks it as spam. There is no appeal. It goes to ", link(accountUrl(rules.slashTo), short(rules.slashTo)), ", never to the maintainer's own address."),
+        h("dd", {}, "Only if the maintainer marks it as spam. There is no appeal. It is then locked in the contract for good, so nobody gains from it."),
         h("dt", {}, "Track record"),
         h("dd", {}, record(rec)),
       ),
@@ -82,7 +80,6 @@ export function startPost(prefill: Prefill, onPosted: () => void): void {
         maintainer,
         githubLogin: login,
         expectedToken: rules.token,
-        expectedSlashTo: rules.slashTo,
         amount: rules.minAmount,
         cap: rules.minAmount,
         maxLockupSecs: rules.timeoutSecs,

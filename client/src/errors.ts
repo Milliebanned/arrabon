@@ -1,4 +1,4 @@
-/** Contract error codes 1-15 (docs/SPEC.md section 2, contracts/bond/src/lib.rs). */
+/** Contract error codes 1-13 (docs/SPEC.md section 2, contracts/bond/src/lib.rs). */
 export const CONTRACT_ERRORS = {
   1: { name: "RepoAlreadyRegistered", message: "This repository is already registered by this maintainer address." },
   2: { name: "RepoNotFound", message: "No such repository entry on the contract. Rules are keyed by (repo, maintainer): check the lowercase repo name and the maintainer address." },
@@ -8,13 +8,11 @@ export const CONTRACT_ERRORS = {
   6: { name: "AmountTooLow", message: "The amount is below the repository's minimum bond." },
   7: { name: "DecisionWindowClosed", message: "The maintainer's decision window has closed. Accept and slash are no longer possible; anyone can claim a timeout refund for the payer." },
   8: { name: "DecisionWindowStillOpen", message: "The decision window is still open, so the timeout refund cannot be claimed yet." },
-  9: { name: "InvalidConfig", message: "Invalid configuration: the repo name must be 3-128 characters, the minimum positive, the window between 60 seconds and 30 days, and the slash recipient must be neither the maintainer nor the bond contract." },
+  9: { name: "InvalidConfig", message: "Invalid configuration: the repo name must be a lowercase owner/name of 3-128 characters, the minimum positive and the window between 60 seconds and 30 days." },
   10: { name: "RepoInactive", message: "The maintainer has switched this repository off; new bonds are refused." },
   11: { name: "TokenMismatch", message: "The token named in the call is not the token this repository uses." },
   12: { name: "LockupTooLong", message: "The repository's decision window is longer than the maximum lock-up you allowed, so your deposit could be locked longer than you accepted. Raise --max-lockup only if you accept that." },
-  13: { name: "UnsupportedToken", message: "The contract did not end up holding exactly the deposit amount (for example a token that takes a transfer fee). This token cannot be used for bonds." },
-  14: { name: "SlashToMismatch", message: "The repository's slash recipient is not the one named in the call or in its config file. The rules may have just changed; check them before posting." },
-  15: { name: "RecipientCannotReceive", message: "The slash recipient cannot hold this token (for example it has no trustline), or the token address is not a token contract." },
+  13: { name: "UnsupportedToken", message: "This token cannot be used for bonds: the address is not a token contract, or the contract did not end up holding exactly the deposit amount (for example a token that takes a transfer fee)." },
 } as const;
 
 export type ContractErrorCode = keyof typeof CONTRACT_ERRORS;

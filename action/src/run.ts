@@ -108,7 +108,7 @@ export async function run(overrides: RunOverrides = {}): Promise<void> {
       core.warning(`Could not read this repository's rules from the chain (${rules?.message ?? 'no result'}). No item was checked; the next run tries again.`);
     } else if (rules.kind === 'not_found' || !rulesMatch(cfg, rules.value)) {
       repoProblem = 'unprotected';
-      core.warning(`The on-chain rules for ${cfg.repo} are missing or differ from ${configPath} (maintainer, token or slashTo); it is not protected. Nothing was changed.`);
+      core.warning(`The on-chain rules for ${cfg.repo} are missing or differ from ${configPath} (maintainer or token); it is not protected. Nothing was changed.`);
     } else {
       let open: Submission[];
       let closed: Submission[] = [];

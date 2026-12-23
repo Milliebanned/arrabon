@@ -107,14 +107,12 @@ function requiredBody(c: RenderContext): string {
   const why = problem(c);
   const parts = [
     '### A small refundable deposit is needed',
-    `Hi @${c.submission.author.login}, thanks for contributing. This repository asks people it does not know yet for a refundable deposit of ${amount}, so that maintainers can keep up with real submissions.`,
+    `Hi @${c.submission.author.login}, thanks for contributing. This repository asks people it does not know yet for a refundable deposit of ${amount} before their submission is reviewed.`,
     ...(why ? [why] : []),
     [
       '- **You get it back** when a maintainer accepts this submission.',
       `- **If nobody decides${window}** of the deposit, it can only go back to you.`,
-      `- **You lose it** only if a maintainer marks this submission as spam. That is their judgement, and there is no appeal.${
-        c.repoInfo?.slashTo ? ` It never goes to the maintainer's address, which the contract refuses. It goes to \`${c.repoInfo.slashTo}\`.` : ''
-      }`,
+      '- **You lose it** only if a maintainer marks this submission as spam. That is their judgement, and there is no appeal. It is then locked in the contract for good: nobody receives it, including the maintainer.',
     ].join('\n'),
     howTo(c),
   ];
@@ -160,7 +158,7 @@ function text(c: RenderContext): string | null {
     case 'accepted':
       return `### Bond accepted\n\nA maintainer accepted this submission and the deposit (\`${c.bondId}\`) was refunded.${closedNote(c)}`;
     case 'slashed':
-      return `### Bond slashed\n\nA maintainer marked this submission as spam and the deposit (\`${c.bondId}\`) went to ${c.bond?.slashTo ? `\`${c.bond.slashTo}\`` : 'the address set in the repository rules'}.${c.isClosed ? ' This submission is closed. A maintainer can reopen it.' : ''}`;
+      return `### Bond slashed\n\nA maintainer marked this submission as spam. The deposit (\`${c.bondId}\`) is locked in the contract for good: nobody received it, including the maintainer.${c.isClosed ? ' This submission is closed. A maintainer can reopen it.' : ''}`;
     case 'expired':
       return `### Bond expired\n\nNo maintainer decided in time, so the deposit (\`${c.bondId}\`) was refunded.${closedNote(c)}`;
     case 'exempt':
@@ -169,8 +167,8 @@ function text(c: RenderContext): string | null {
       return '### Bond check paused\n\nThis repository is not taking deposits at the moment, so none is needed for now.';
     case 'unprotected':
       return `### Bond check inactive\n\n${
-        c.reason === 'token_mismatch' || c.reason === 'slash_to_mismatch'
-          ? `The ${c.reason === 'token_mismatch' ? 'token' : 'destination of lost deposits'} registered on-chain for \`${c.config.repo}\` differs from the one in the repository's config file`
+        c.reason === 'token_mismatch'
+          ? `The token registered on-chain for \`${c.config.repo}\` differs from the one in the repository's config file`
           : `\`${c.config.repo}\` is not registered on the Submission Bond contract under the maintainer address in its config file`
       }, so this repository is **not protected** and no deposit is required.`;
     default:

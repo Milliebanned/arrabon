@@ -42,15 +42,9 @@ export function bondFits(config: RepoConfigFile, bond: BondInfo): boolean {
   return bond.repo.toLowerCase() === config.repo.toLowerCase() && bond.maintainer === config.maintainer;
 }
 
-/** Why the on-chain rules are not the ones the config file promises, or null when they are. */
-function rulesMismatch(config: RepoConfigFile, repo: RepoInfo): UnprotectedReason | null {
-  if (repo.token !== config.token) return 'token_mismatch';
-  if (config.slashTo !== undefined && repo.slashTo !== config.slashTo) return 'slash_to_mismatch';
-  return null;
-}
-
+/** Are the on-chain rules the ones the config file promises? */
 export function rulesMatch(config: RepoConfigFile, repo: RepoInfo): boolean {
-  return rulesMismatch(config, repo) === null;
+  return repo.token === config.token;
 }
 
 function noop(verdict: Verdict): Decision {
@@ -106,15 +100,11 @@ export function decide(input: DecideInput): Decision {
     return onlyIfExists ? [] : [{ type: 'create_comment', body }];
   };
 
-  const unprotected = repoLookup.kind === 'not_found' ? 'repo_not_registered' : rulesMismatch(config, repoLookup.value);
-  if (repoLookup.kind === 'not_found' || unprotected) {
-    const reason = unprotected ?? 'repo_not_registered';
-    const note =
+  if (repoLookup.kind === 'not_found' || !rulesMatch(config, repoLookup.value)) {
+    const [reason, note]: [UnprotectedReason, string] =
       repoLookup.kind === 'not_found'
-        ? `${config.repo} is not registered on the contract for maintainer ${config.maintainer}`
-        : reason === 'token_mismatch'
-          ? `On-chain token for ${config.repo} (${repoLookup.value.token}) differs from the config file (${config.token})`
-          : `On-chain slash_to for ${config.repo} (${repoLookup.value.slashTo ?? 'none'}) differs from the config file (${config.slashTo})`;
+        ? ['repo_not_registered', `${config.repo} is not registered on the contract for maintainer ${config.maintainer}`]
+        : ['token_mismatch', `On-chain token for ${config.repo} (${repoLookup.value.token}) differs from the config file (${config.token})`];
     return {
       verdict: { status: 'unprotected', reason, notes: [`${note}; not protected. Nothing was changed.`] },
       actions: input.commentWhenUnprotected ? upsert({ ...base, status: 'unprotected', reason }) : [],

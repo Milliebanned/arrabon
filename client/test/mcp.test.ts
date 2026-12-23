@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { SLASH_NOTICE } from "../src/index.js";
 import { AgentLedger } from "../src/node/agent-ledger.js";
 import { createMcpServer } from "../src/node/mcp-server.js";
 import { CLASSIC_TOKEN, RpcServerDouble, githubDouble } from "./rpc-server-double.js";
@@ -39,18 +40,19 @@ test("tools: post_bond is marked destructive and no tool accepts a maintainer, t
   const shape = Object.fromEntries(tools.map((t) => [t.name, Object.keys(t.inputSchema.properties ?? {}).sort()]));
   assert.deepEqual(shape, { get_repo_rule: ["repo"], post_bond: ["amount", "github_login", "nonce", "repo"], check_bond: ["github_login", "nonce", "repo"] });
   assert.equal(tools.find((t) => t.name === "post_bond")!.annotations!.destructiveHint, true);
+  for (const t of tools) assert.ok(t.description!.includes(SLASH_NOTICE), t.name);
 });
 
 test("rule, post, check: happy path, with the maintainer taken from the repo's file", async () => {
   const { call, post } = await connect();
   const rule = await call("get_repo_rule", { repo: "Acme/Widgets" });
-  assert.deepEqual([rule["maintainer"], rule["tokenSymbol"], rule["slashTo"]], [s.maintainer, "XLM", s.slashTo]);
+  assert.deepEqual([rule["maintainer"], rule["tokenSymbol"], rule["if_slashed"]], [s.maintainer, "XLM", SLASH_NOTICE]);
   assert.deepEqual(rule["record"], { posted: 4, accepted: 1, slashed: 2, timedOut: 1 });
   const r = await post();
   assert.equal(r["ok"], true, JSON.stringify(r));
-  assert.deepEqual([r["amount"], r["slash_to"]], ["10.0000000 XLM", s.slashTo]);
+  assert.deepEqual([r["amount"], r["if_slashed"]], ["10.0000000 XLM", SLASH_NOTICE]);
   const c = await call("check_bond", { repo: "acme/widgets", github_login: "octocat", nonce: r["nonce"] });
-  assert.deepEqual([c["valid"], c["label"], c["bond"].slashTo], [true, "bond:posted", s.slashTo]);
+  assert.deepEqual([c["valid"], c["label"], c["if_slashed"]], [true, "bond:posted", SLASH_NOTICE]);
 });
 
 test("without BOND_MAX_AMOUNT nothing is spent; the repo's minimum never sets the cap", async () => {

@@ -12,7 +12,7 @@ import { deriveBondId } from '../src/core/bondId';
 import { run } from '../src/run';
 import { TestDoubleChain } from './doubles/test-double-chain';
 import { BOT, TestDoubleGitHubApi } from './doubles/test-double-github-api';
-import { CONTRACT, MAINTAINER, NONCE, NOW, REPO, SLASH_TO, TOKEN, bondInfo, repoInfo } from './helpers';
+import { CONTRACT, MAINTAINER, NONCE, NOW, REPO, TOKEN, bondInfo, repoInfo } from './helpers';
 
 const HOUR = 3_600_000;
 const id = (login: string, nonce = NONCE) => deriveBondId(REPO, login, nonce);
@@ -420,19 +420,17 @@ test('v0.1.0 comments keep their bond after the upgrade', async () => {
   assert.equal((await w.issue(1)).outputs.status, 'accepted');
 });
 
-// ---- slashTo -------------------------------------------------------------------------------------------------------
-test('slashTo: a different on-chain destination makes the repo unprotected, for events and sweeps', async () => {
-  const w = world({ slashTo: SLASH_TO });
+// ---- on-chain rules that differ from the config -----------------------------------------------------------------------
+test('a different on-chain token makes the repo unprotected, for events and sweeps', async () => {
+  const w = world();
   w.api.add({ number: 1 });
-  w.rules({ slashTo: TOKEN });
+  w.rules({ token: CONTRACT });
   assert.equal((await w.issue(1)).outputs.status, 'unprotected');
   const s = await w.sweep();
   assert.equal(s.outputs.status, 'unprotected');
   assert.match(s.summary, /not protected/);
   assert.deepEqual(w.labels(1), []);
-  w.rules({ slashTo: undefined });
-  assert.equal((await w.issue(1)).outputs.status, 'unprotected');
-  w.rules({ slashTo: SLASH_TO });
+  w.rules();
   assert.equal((await w.issue(1)).outputs.status, 'required');
 });
 

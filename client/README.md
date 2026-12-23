@@ -18,6 +18,9 @@ bondctl setup                                          # makes a testnet key fil
 bondctl post --repo owner/name --login your-github-login
 ```
 
+The deposit comes back if the maintainer accepts, or if nobody decides in time. If the maintainer marks it as spam, the
+deposit is locked in the contract for good. Nobody receives it.
+
 `post` shows the terms, asks before it signs, and prints a line such as
 `Bond-Nonce: 00112233445566778899aabbccddeeff` to paste into the description of your issue or pull request.
 
@@ -33,12 +36,14 @@ The key lives in `~/.submission-bond/testnet.key`, readable only by you. To use 
 ## Run a repo
 
 ```sh
-bondctl register --repo owner/name --slash-to G... --min-amount 5 --timeout 3d
+bondctl register --repo owner/name --min-amount 5 --timeout 3d
 ```
 
-Slashed deposits go to `--slash-to`, which cannot be your own maintainer address. The deposit token is XLM unless you
-pass `--token C...`. Then commit `.github/submission-bond.json` (format: [SPEC](../docs/SPEC.md), section 5) to your
-default branch, and settle bonds with `bondctl accept <bond-id>` or `bondctl slash <bond-id>`.
+The deposit token is XLM unless you pass `--token C...`. Then commit `.github/submission-bond.json` (format:
+[SPEC](../docs/SPEC.md), section 5) to your default branch, and settle bonds with `bondctl accept <bond-id>` or `bondctl slash <bond-id>`.
+
+`slash` marks a submission as spam. The deposit is locked in the contract for good. Nobody receives it, not even you, and
+it cannot be undone, so at a terminal `slash` asks before it signs. `--yes` or `--json` skips the question.
 
 `bondctl --help` lists every command and option. `--json` prints one object. Exit codes: 0 ok, 1 error, 2 usage,
 3 when `check` finds no usable bond.
@@ -95,8 +100,8 @@ const { file, rules } = await loadRepoPolicy(client, "owner/name"); // the repo'
 const signer = externalSigner(address, wallet.signTransaction);      // Freighter-style
 const bond = await client.postBond(signer, {
   repo: file.repo, maintainer: file.maintainer, githubLogin: "octocat",
-  expectedToken: rules.token, expectedSlashTo: rules.slashTo, cap: rules.minAmount,
-  onPrepared: (p) => showTerms(p), // before signing: amount, fee, slashTo, nonce, hash; throw to cancel
+  expectedToken: rules.token, cap: rules.minAmount,
+  onPrepared: (p) => showTerms(p), // before signing: amount, fee, nonce, hash; throw to cancel
 });
 console.log(bond.marker);
 ```
@@ -111,10 +116,10 @@ An error from `postBond` may carry `error.recovery` with the nonce, bond id, has
   copy a few minutes old.
 * **Authority.** The simulated authorization must be exactly the intended call and, for a deposit, one transfer of that
   amount to the contract. Anything more is refused.
-* **Terms.** The signature pins the token, slash recipient, amount and longest lock-up. The fee is shown and capped.
+* **Terms.** The signature pins the token, amount and longest lock-up. The fee is shown and capped.
 
-It cannot judge whether a maintainer is fair, or whether `slashTo` is a second wallet of the same person. Look at the
-record in `bondctl status` first.
+It cannot judge whether a maintainer is fair. A maintainer gains nothing by slashing, but can still do it for no good
+reason, and the deposit is then gone. Look at the record in `bondctl status` first.
 
 ## Development
 

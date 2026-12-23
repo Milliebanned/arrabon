@@ -19,12 +19,28 @@ const failsWith = async (p: Promise<unknown>): Promise<BondError> => {
 
 test("post: signs one transaction for exactly the intended call and reports hash, fee and contract", async () => {
   let prepared = "";
-  const r = await s.client().postBond(s.signer(), opts({ onPrepared: (p) => void (prepared = `${p.contract} ${p.hash} ${p.slashTo} ${p.maxFeeStroops}`) }));
+  const r = await s.client().postBond(s.signer(), opts({ onPrepared: (p) => void (prepared = `${p.contract} ${p.hash} ${p.maxFeeStroops}`) }));
   assert.equal(s.sent.length, 1);
   assert.equal(r.hash, Buffer.from(s.sent[0]!.hash()).toString("hex"));
-  assert.equal(prepared, `${BOND_CONTRACT} ${r.hash} ${s.slashTo} ${r.maxFeeStroops}`, "everything is known before signing");
+  assert.equal(prepared, `${BOND_CONTRACT} ${r.hash} ${r.maxFeeStroops}`, "everything is known before signing");
   assert.ok(s.payer.verify(s.sent[0]!.hash(), s.sent[0]!.signatures[0]!.signature));
-  assert.equal(s.bonds.get(r.bondId)!.slashTo, s.slashTo);
+  assert.deepEqual(s.lastCall(), {
+    method: "post_bond",
+    types: ["scvBytes", "scvString", "scvAddress", "scvAddress", "scvAddress", "scvI128", "scvU64"],
+    values: [new Uint8Array(Buffer.from(r.bondId, "hex")), "acme/widgets", s.maintainer, XLM, s.payer.publicKey(), s.minAmount, 259_200n],
+  });
+});
+
+test("register, update and slash send exactly the contract's arguments, in order", async () => {
+  const me = s.payer.publicKey();
+  await s.client().registerRepo(s.signer(), { repo: "Acme/Widgets", token: XLM, minAmount: 5n, timeoutSecs: 60n });
+  assert.deepEqual(s.lastCall(), { method: "register_repo", types: ["scvString", "scvAddress", "scvAddress", "scvI128", "scvU64"], values: ["acme/widgets", me, XLM, 5n, 60n] });
+  await s.client().updateRepo(s.signer(), { repo: "Acme/Widgets", minAmount: 6n, timeoutSecs: 61n, active: false });
+  assert.deepEqual(s.lastCall(), { method: "update_repo", types: ["scvString", "scvAddress", "scvI128", "scvU64", "scvBool"], values: ["acme/widgets", me, 6n, 61n, false] });
+  const { bondId } = await s.client().postBond(s.signer(), opts());
+  s.bonds.get(bondId)!.maintainer = me;
+  await s.client().slash(s.signer(), bondId);
+  assert.deepEqual(s.lastCall(), { method: "slash", types: ["scvBytes"], values: [new Uint8Array(Buffer.from(bondId, "hex"))] });
 });
 
 // --- finding 1: hostile auth trees -----------------------------------------------------------------------------
@@ -54,12 +70,20 @@ for (const [name, tamper] of Object.entries(hostile)) {
   });
 }
 
-test("functions that need no authority refuse to grant any; accept may not move tokens", async () => {
+test("functions that need no authority refuse to grant any; register, accept and slash may not move tokens", async () => {
   s.tamperAuth = () => expectedAuth({ contract: BOND_CONTRACT, method: "accept", args: [], transfer: { token: XLM, from: s.payer.publicKey(), to: s.attacker, amount: 1n } });
   assert.equal((await failsWith(s.client().claimTimeout(s.signer(), "ab".repeat(32)))).name, "AuthMismatch");
   assert.equal((await failsWith(s.client().bumpRepo(s.signer(), "acme/widgets", s.maintainer))).name, "AuthMismatch");
-  assert.equal((await failsWith(s.client().registerRepo(s.signer(), { repo: "a/b", token: XLM, slashTo: s.slashTo, minAmount: 1n, timeoutSecs: 60n }))).name, "AuthMismatch");
+  assert.equal((await failsWith(s.client().registerRepo(s.signer(), { repo: "a/b", token: XLM, minAmount: 1n, timeoutSecs: 60n }))).name, "AuthMismatch");
   assert.equal(s.sent.length, 0);
+
+  s.tamperAuth = (a) => a;
+  const { bondId } = await s.client().postBond(s.signer(), opts());
+  s.bonds.get(bondId)!.maintainer = s.payer.publicKey();
+  s.tamperAuth = (e) => withSubs(e, [transferTo(s.attacker, 1n)]);
+  assert.equal((await failsWith(s.client().accept(s.signer(), bondId))).name, "AuthMismatch");
+  assert.equal((await failsWith(s.client().slash(s.signer(), bondId))).name, "AuthMismatch");
+  assert.equal(s.sent.length, 1, "only the deposit was sent");
 });
 
 // --- finding 8: fee --------------------------------------------------------------------------------------------
@@ -226,5 +250,6 @@ test("unknown extra fields from a newer contract are ignored", async () => {
   const r = await s.client().postBond(s.signer(), opts());
   const c = await s.client().checkBond("acme/widgets", "octocat", r.nonce, s.maintainer);
   assert.equal(c.valid, true);
-  assert.equal(c.bond!.slashTo, s.slashTo);
+  assert.deepEqual(Object.keys(c.bond!).sort(), ["amount", "createdAt", "deadline", "maintainer", "payer", "repo", "status", "token"]);
+  assert.deepEqual(Object.keys(c.repoConfig!).sort(), ["active", "maintainer", "minAmount", "timeoutSecs", "token"]);
 });

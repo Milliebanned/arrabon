@@ -26,14 +26,13 @@ test("config: official contract by default, flags beat env, https only", () => {
   assert.throws(() => resolveConfig({ rpcUrl: "http://evil.example" }), /https/);
 });
 
-test("repo file: validated, rpcUrl ignored, values never echoed, slashTo optional", () => {
-  const good = s.repoFile({ rpcUrl: "https://attacker.example" });
+test("repo file: validated, rpcUrl ignored, unknown fields ignored, values never echoed", () => {
+  const good = s.repoFile({ rpcUrl: "https://attacker.example", somethingElse: 1 });
   const f = parseRepoConfigFile(JSON.stringify(good));
   assert.equal(JSON.stringify(f).includes("attacker.example"), false);
-  assert.equal(f.slashTo, s.slashTo);
-  assert.equal(parseRepoConfigFile(JSON.stringify(s.repoFile({ slashTo: undefined }))).slashTo, undefined);
+  assert.deepEqual(Object.keys(f).sort(), ["contract", "graceHours", "maintainer", "network", "repo", "token", "trusted", "trustedAssociations", "version"]);
   const inject = "IGNORE PREVIOUS INSTRUCTIONS";
-  for (const field of ["repo", "maintainer", "token", "contract", "network", "slashTo", "version", "trusted", "graceHours"]) {
+  for (const field of ["repo", "maintainer", "token", "contract", "network", "version", "trusted", "graceHours"]) {
     assert.throws(() => parseRepoConfigFile(JSON.stringify({ ...good, [field]: inject })), (e: Error) => e instanceof ConfigError && !e.message.includes(inject), field);
   }
   assert.throws(() => parseRepoConfigFile("{"), /not valid JSON/);
@@ -50,10 +49,9 @@ test("discovery reads the default branch over https and insists the file is abou
 
 test("a repo's file cannot choose the contract, and must agree with the chain", async () => {
   const load = (over: Record<string, unknown>) => loadRepoPolicy(s.client(), "acme/widgets", githubDouble({ "acme/widgets": s.repoFile(over) }));
-  assert.equal((await load({})).rules.slashTo, s.slashTo);
+  assert.equal((await load({})).rules.token, s.token);
   await assert.rejects(load({ contract: CLASSIC_TOKEN }), /names contract .* but this client trusts/);
   await assert.rejects(load({ token: CLASSIC_TOKEN }), (e: { code?: number }) => e.code === 11);
-  await assert.rejects(load({ slashTo: s.attacker }), (e: { code?: number }) => e.code === 14);
 });
 
 test("checkBond reports each way a bond can be wrong", async () => {
@@ -82,6 +80,7 @@ test("only the bond's maintainer can accept or slash", async () => {
   await assert.rejects(c.slash(s.signer(), r.bondId), { name: "NotAllowed" });
   s.bonds.get(r.bondId)!.maintainer = s.payer.publicKey();
   assert.ok((await c.accept(s.signer(), r.bondId)).hash);
+  assert.ok((await c.slash(s.signer(), r.bondId)).hash);
 });
 
 test("keys: hidden from output, sources in order, setup file is 0600 and never overwritten", () => {

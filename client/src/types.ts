@@ -3,8 +3,6 @@ export type BondStatus = "Open" | "Accepted" | "Slashed" | "TimedOut";
 export interface RepoConfig {
   maintainer: string;
   token: string;
-  /** Receives slashed deposits. The contract refuses a repo where this is the maintainer. */
-  slashTo: string;
   minAmount: bigint;
   timeoutSecs: bigint;
   active: boolean;
@@ -23,7 +21,6 @@ export interface Bond {
   payer: string;
   maintainer: string;
   token: string;
-  slashTo: string;
   amount: bigint;
   createdAt: bigint;
   deadline: bigint;
@@ -60,8 +57,6 @@ export interface RepoConfigFile {
   repo: string;
   maintainer: string;
   token: string;
-  /** Informational; when present it must equal the on-chain value. */
-  slashTo?: string;
   trusted: string[];
   trustedAssociations: string[];
   graceHours: number;

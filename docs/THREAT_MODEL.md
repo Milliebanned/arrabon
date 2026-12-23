@@ -1,9 +1,8 @@
 # Threat model
 
 Who can do what to whom, what the contract prevents, and what it deliberately does not.
-Every row in the first table names a test in `contracts/bond/src/test.rs`. We checked the tests by breaking the contract on purpose,
-one defence at a time (33 changes that compiled, covering authorisation, payouts, deadlines, pins, the balance check, storage lifetime and the public record):
-the suite failed for every one.
+Every row in the first table names a test in `contracts/bond/src/test.rs`. To check that the tests really guard these defences, `python3 scripts/break-the-contract.py` breaks the contract on purpose,
+one defence at a time (33 ways), and the tests must fail every time.
 
 ## Actors
 
@@ -20,10 +19,8 @@ the suite failed for every one.
 
 | Risk | Defence | Test |
 |---|---|---|
-| Maintainer profits from calling good work spam | A slashed deposit goes to `slash_to`, which cannot be the maintainer's address and is pinned by the payer's signature | `slash_pays_slash_to_and_never_the_maintainer`, `the_maintainer_cannot_name_themselves_as_the_slash_recipient`, `payer_pins_the_slash_recipient` |
-| Maintainer redirects slashed deposits after bonds are posted | The recipient is copied into the bond | `redirecting_slashes_does_not_touch_open_bonds` |
-| Maintainer slashes unfairly and nobody notices | `get_record` counts every outcome per repo, and events name the maintainer and recipient | `the_public_record_counts_each_decision_once_per_repo_and_maintainer`, `events_say_who_decided_and_where_the_money_went` |
-| Slashing always fails, so spammers are always refunded | Registration refuses a recipient that cannot hold the token | `a_recipient_that_cannot_hold_the_token_is_refused_up_front` |
+| Maintainer, or anyone they know, profits from calling good work spam | A slashed deposit is never paid out again. There is no recipient to name, no admin and no upgrade | `slash_pays_nobody_and_the_deposit_stays_in_the_contract`, `a_slashed_deposit_can_never_leave_the_contract` |
+| Maintainer slashes unfairly and nobody notices | `get_record` counts every outcome per repo, and every event names the maintainer | `the_public_record_counts_each_decision_once_per_repo_and_maintainer`, `events_say_who_decided_and_what_happened` |
 | Maintainer ignores a submission to keep the money | After the deadline `accept`/`slash` are refused; the only exit is a refund to the payer | `maintainer_cannot_slash_after_the_deadline` |
 | Funds stuck if nobody acts | Anyone can call `claim_timeout` once the deadline has passed; it refunds the payer | `claim_timeout_works_with_no_signature_at_all`, `timeout_is_refused_before_the_deadline` |
 | Maintainer slashes twice, or refunds then slashes | Each bond is decided once (`BondNotOpen`) | `a_bond_can_only_be_decided_once`, `slashed_bond_cannot_be_refunded_by_timeout` |
@@ -36,7 +33,7 @@ the suite failed for every one.
 | Look-alike names (`Owner/Repo` vs `owner/repo`) | Only canonical lowercase `owner/name` is accepted | `repo_names_must_be_canonical_lowercase_owner_slash_name` |
 | Token that charges a fee or does not move funds | The contract compares its balance before and after the transfer and refuses a shortfall (`UnsupportedToken`) | `a_token_that_does_not_really_move_funds_is_refused`, `a_token_that_takes_a_fee_is_refused_even_when_the_contract_already_holds_some` |
 | Reusing a bond id | Second `post_bond` with the same id fails, even after the first bond is finished | `bond_id_cannot_be_reused`, `bond_id_cannot_be_reused_even_after_the_bond_is_finished` |
-| Funds held for no reason | The contract only holds funds for `Open` bonds; every final state moves them out | `many_bonds_do_not_interfere`, `two_repos_with_different_tokens_stay_separate` |
+| Funds held for no reason | Every open bond has exactly one way out per outcome; only slashed deposits stay | `many_bonds_do_not_interfere`, `two_repos_with_different_tokens_stay_separate` |
 | Someone else edits repo rules | `update_repo` needs the registered maintainer | `only_the_maintainer_can_change_rules`, `registering_a_repo_needs_the_maintainers_own_signature` |
 | Failed payment leaves a ghost bond | The whole call reverts | `payer_without_funds_cannot_post_and_leaves_no_record` |
 | A bond expires from storage before it can be settled | Posting extends the bond to its deadline plus 2 days; anyone can `bump_bond`; an archived entry is restored, not lost | `bond_lifetime_covers_the_decision_window_plus_the_settle_margin`, `bump_really_extends_the_lifetime` |
@@ -47,10 +44,10 @@ the suite failed for every one.
    Squatting is harmless by construction (see the table), and the checker ignores an on-chain config unless its
    maintainer address equals the address written in the repo's own `.github/submission-bond.json`, which only people
    with write access can change.
-2. **Unfair slashing, and a recipient who is a friend.** The contract cannot judge quality, and it cannot tell whether
-   `slash_to` is a second wallet of the maintainer. What it does guarantee: the recipient is not the registered
-   maintainer address, it is visible before anyone pays, it cannot change for a posted bond, and every slash is counted
-   in public. There is no appeal in this version.
+2. **Unfair slashing.** The contract cannot judge quality. A maintainer can still mark good work as spam, out of spite or
+   by mistake, or threaten to. They gain nothing from it, and it is counted in public, but the contributor loses the deposit.
+   There is no appeal in this version. The price of removing every incentive is that the money helps nobody: it could have
+   gone to a charity, but then someone would have to be trusted to choose it.
 3. **Bond reuse across submissions.** The bond id includes the author's GitHub login, so it cannot be borrowed. The
    Action records which item a bond belongs to and refuses it on the same author's other items. This check is off-chain.
 4. **Identity.** The GitHub login inside the bond id is a claim the submitter makes. Claiming someone else's login only
@@ -88,7 +85,7 @@ A repo's file, issue text and the RPC server are all untrusted. The client (CLI,
 * trusts one contract id of its own, and stops if a repo's file names another;
 * compares the authorization it is asked to sign, byte for byte, with the one it built itself: this call and one transfer of
   this amount. An extra transfer hidden in a hostile server's answer is refused;
-* pins token, spam address, amount and longest lock-up in the signature, and caps the network fee;
+* pins token, amount and longest lock-up in the signature, and caps the network fee;
 * saves the nonce before signing, so a retry after a lost connection finds the first deposit instead of paying twice;
 * for agents, keeps per-deposit and total limits in the server's environment, where text the agent reads cannot reach them.
 

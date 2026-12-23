@@ -39,7 +39,6 @@ export function decodeRepoConfig(raw: unknown): RepoConfig {
   return {
     maintainer: String(field(o, "maintainer")),
     token: String(field(o, "token")),
-    slashTo: String(field(o, "slash_to")),
     minAmount: BigInt(field<bigint>(o, "min_amount")),
     timeoutSecs: BigInt(field<bigint>(o, "timeout_secs")),
     active: Boolean(field(o, "active")),
@@ -58,7 +57,6 @@ export function decodeBond(raw: unknown): Bond {
     payer: String(field(o, "payer")),
     maintainer: String(field(o, "maintainer")),
     token: String(field(o, "token")),
-    slashTo: String(field(o, "slash_to")),
     amount: BigInt(field<bigint>(o, "amount")),
     createdAt: BigInt(field<bigint>(o, "created_at")),
     deadline: BigInt(field<bigint>(o, "deadline")),
@@ -82,8 +80,6 @@ export interface PreparedBond extends Review {
   payer: string;
   maintainer: string;
   token: string;
-  /** Who receives the deposit if the maintainer slashes it. */
-  slashTo: string;
   amount: bigint;
   windowSecs: bigint;
   maxTimeoutSecs: bigint;
@@ -95,8 +91,6 @@ export interface PostBondOptions {
   maintainer: string;
   /** If set, refuse unless the repo's on-chain token equals this. */
   expectedToken?: string | undefined;
-  /** If set, refuse unless the repo's on-chain slash recipient equals this. */
-  expectedSlashTo?: string | undefined;
   /** Longest lock-up (seconds) the payer accepts. Defaults to the window just read from the contract. */
   maxLockupSecs?: bigint | undefined;
   githubLogin: string;
@@ -125,7 +119,6 @@ export interface PostBondResult extends TxResult {
   amount: bigint;
   maintainer: string;
   token: string;
-  slashTo: string;
   payer: string;
   /** True when this nonce's bond was already ours, so nothing (more) was locked. */
   alreadyPosted: boolean;
@@ -218,17 +211,17 @@ export class BondClient {
 
   // ---- writes ---------------------------------------------------------------
 
-  async registerRepo(signer: Signer, p: { repo: string; token: string; slashTo: string; minAmount: bigint; timeoutSecs: bigint }, opts: WriteCallOptions = {}): Promise<TxResult> {
-    return this.#write("register_repo", [str(canonicalRepo(p.repo)), addr(signer.publicKey), addr(p.token), addr(p.slashTo), i128(p.minAmount), u64(p.timeoutSecs)], signer, opts);
+  async registerRepo(signer: Signer, p: { repo: string; token: string; minAmount: bigint; timeoutSecs: bigint }, opts: WriteCallOptions = {}): Promise<TxResult> {
+    return this.#write("register_repo", [str(canonicalRepo(p.repo)), addr(signer.publicKey), addr(p.token), i128(p.minAmount), u64(p.timeoutSecs)], signer, opts);
   }
 
-  async updateRepo(signer: Signer, p: { repo: string; slashTo: string; minAmount: bigint; timeoutSecs: bigint; active: boolean }, opts: WriteCallOptions = {}): Promise<TxResult> {
-    return this.#write("update_repo", [str(canonicalRepo(p.repo)), addr(signer.publicKey), addr(p.slashTo), i128(p.minAmount), u64(p.timeoutSecs), bool(p.active)], signer, opts);
+  async updateRepo(signer: Signer, p: { repo: string; minAmount: bigint; timeoutSecs: bigint; active: boolean }, opts: WriteCallOptions = {}): Promise<TxResult> {
+    return this.#write("update_repo", [str(canonicalRepo(p.repo)), addr(signer.publicKey), i128(p.minAmount), u64(p.timeoutSecs), bool(p.active)], signer, opts);
   }
 
   /**
-   * Lock a deposit. Reads the rules for (repo, maintainer), then signs post_bond naming the token, the slash recipient
-   * and the longest lock-up it just read, so the signature pins what the payer saw.
+   * Lock a deposit. Reads the rules for (repo, maintainer), then signs post_bond naming the token and the
+   * longest lock-up it just read, so the signature pins what the payer saw.
    * Any error after a nonce exists carries `recovery`.
    */
   async postBond(signer: Signer, o: PostBondOptions): Promise<PostBondResult> {
@@ -257,7 +250,7 @@ export class BondClient {
       const bond = await this.#findBond(bondId);
       if (!bond) return undefined;
       if (bond.payer !== payer || bond.repo !== repo || bond.maintainer !== o.maintainer) throw new ContractError(3);
-      return { ...base, contract: this.contractId, maxFeeStroops: 0n, amount: bond.amount, maintainer: bond.maintainer, token: bond.token, slashTo: bond.slashTo, alreadyPosted: true, status: bond.status };
+      return { ...base, contract: this.contractId, maxFeeStroops: 0n, amount: bond.amount, maintainer: bond.maintainer, token: bond.token, alreadyPosted: true, status: bond.status };
     };
 
     if (mayExist) {
@@ -266,10 +259,9 @@ export class BondClient {
     }
 
     const rules = await this.getRepo(repo, o.maintainer);
-    const { token, slashTo, timeoutSecs: windowSecs } = rules;
+    const { token, timeoutSecs: windowSecs } = rules;
     if (!rules.active) throw new ContractError(10);
     if (o.expectedToken !== undefined && o.expectedToken !== token) throw new ContractError(11);
-    if (o.expectedSlashTo !== undefined && o.expectedSlashTo !== slashTo) throw new ContractError(14);
     const maxTimeoutSecs = o.maxLockupSecs ?? windowSecs;
     if (windowSecs > maxTimeoutSecs) throw new ContractError(12);
     const amount = o.amount ?? rules.minAmount;
@@ -282,19 +274,19 @@ export class BondClient {
     try {
       const tx = await this.#write(
         "post_bond",
-        [bytes32(bondId), str(repo), addr(o.maintainer), addr(token), addr(slashTo), addr(payer), i128(amount), u64(maxTimeoutSecs)],
+        [bytes32(bondId), str(repo), addr(o.maintainer), addr(token), addr(payer), i128(amount), u64(maxTimeoutSecs)],
         signer,
         {
           dryRun: base.dryRun,
           onReview: async (r) => {
             await this.#requireFunds(payer, token, amount, r.maxFeeStroops);
-            await o.onPrepared?.({ ...base, ...r, maintainer: o.maintainer, token, slashTo, amount, windowSecs, maxTimeoutSecs });
+            await o.onPrepared?.({ ...base, ...r, maintainer: o.maintainer, token, amount, windowSecs, maxTimeoutSecs });
             hash = r.hash;
           },
         },
         { token, from: payer, to: this.contractId, amount },
       );
-      return { ...base, ...tx, amount, maintainer: o.maintainer, token, slashTo, alreadyPosted: false };
+      return { ...base, ...tx, amount, maintainer: o.maintainer, token, alreadyPosted: false };
     } catch (e) {
       let err = this.#fundsFromToken(toBondError(e), payer, token, amount);
       let idTaken = false;
@@ -319,6 +311,7 @@ export class BondClient {
     return this.#write("accept", [bytes32(bondId)], signer, opts);
   }
 
+  /** Cannot be undone: the deposit stays locked in the contract for good and nobody receives it. */
   async slash(signer: Signer, bondId: string, opts: WriteCallOptions = {}): Promise<TxResult> {
     await this.#requireMaintainer(signer, bondId);
     return this.#write("slash", [bytes32(bondId)], signer, opts);

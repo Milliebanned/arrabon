@@ -15,14 +15,13 @@ const address = (a: string) => new Address(a).toScVal();
 const struct = (o: Record<string, xdr.ScVal>) =>
   xdr.ScVal.scvMap(Object.keys(o).sort().map((k) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val: o[k]! })));
 
-interface StoredBond { repo: string; payer: string; maintainer: string; token: string; slashTo: string; amount: bigint; deadline: bigint; status: string }
+interface StoredBond { repo: string; payer: string; maintainer: string; token: string; amount: bigint; deadline: bigint; status: string }
 
 export type Fault = "ok" | "drop" | "http500";
 
 export class RpcServerDouble {
   readonly payer = Keypair.random(); // throwaway; exists only in this process
   readonly maintainer = Keypair.random().publicKey();
-  readonly slashTo = Keypair.random().publicKey();
   readonly attacker = Keypair.random().publicKey();
 
   token = XLM;
@@ -104,12 +103,18 @@ export class RpcServerDouble {
     return { contract: Address.fromScAddress(c.contractAddress).toString(), method: c.functionName.toString(), args: c.args };
   }
 
+  /** The most recently sent call: function name, argument types and values. */
+  lastCall() {
+    const { method, args } = this.#call(this.sent.at(-1)!);
+    return { method, types: args.map((a) => a.type), values: args.map((a) => scValToNative(a) as unknown) };
+  }
+
   #apply(tx: Transaction, hash: string) {
     this.landed.add(hash);
     const { method, args } = this.#call(tx);
     if (method !== "post_bond" || this.includedStatus === "FAILED") return;
-    const [id, repo, maintainer, token, slashTo, payer, amount] = args.map((a) => scValToNative(a)) as [Uint8Array, string, string, string, string, string, bigint];
-    this.bonds.set(Buffer.from(id).toString("hex"), { repo, maintainer, token, slashTo, payer, amount, deadline: 1_900_000_000n, status: "Open" });
+    const [id, repo, maintainer, token, payer, amount] = args.map((a) => scValToNative(a)) as [Uint8Array, string, string, string, string, bigint];
+    this.bonds.set(Buffer.from(id).toString("hex"), { repo, maintainer, token, payer, amount, deadline: 1_900_000_000n, status: "Open" });
   }
 
   #failure(code: number, by: string) {
@@ -133,19 +138,19 @@ export class RpcServerDouble {
 
     if (method === "balance") return this.simError?.by === contract ? this.#failure(this.simError.code, contract) : ok(native(this.tokenBalance, "i128"));
     if (method === "get_repo") {
-      return ok(struct({ maintainer: address(this.maintainer), token: address(this.token), slash_to: address(this.slashTo), min_amount: native(this.minAmount, "i128"), timeout_secs: native(259_200n, "u64"), active: xdr.ScVal.scvBool(true), ...extra }));
+      return ok(struct({ maintainer: address(this.maintainer), token: address(this.token), min_amount: native(this.minAmount, "i128"), timeout_secs: native(259_200n, "u64"), active: xdr.ScVal.scvBool(true), ...extra }));
     }
     if (method === "get_record") return ok(struct({ posted: native(4, "u32"), accepted: native(1, "u32"), slashed: native(2, "u32"), timed_out: native(1, "u32"), ...extra }));
     if (method === "get_bond") {
       const b = this.bonds.get(Buffer.from(scValToNative(args[0]!) as Uint8Array).toString("hex"));
       if (!b) return this.#failure(4, contract);
-      return ok(struct({ repo: native(b.repo, "string"), payer: address(b.payer), maintainer: address(b.maintainer), token: address(b.token), slash_to: address(b.slashTo), amount: native(b.amount, "i128"), created_at: native(1n, "u64"), deadline: native(b.deadline, "u64"), status: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(b.status)]), ...extra }));
+      return ok(struct({ repo: native(b.repo, "string"), payer: address(b.payer), maintainer: address(b.maintainer), token: address(b.token), amount: native(b.amount, "i128"), created_at: native(1n, "u64"), deadline: native(b.deadline, "u64"), status: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(b.status)]), ...extra }));
     }
     if (method === "post_bond") {
       if (this.simError) return this.#failure(this.simError.code, this.simError.by);
       if (this.bonds.has(Buffer.from(scValToNative(args[0]!) as Uint8Array).toString("hex"))) return this.#failure(3, contract);
     }
-    const transfer = method === "post_bond" ? { token: scValToNative(args[3]!) as string, from: scValToNative(args[5]!) as string, to: contract, amount: scValToNative(args[6]!) as bigint } : undefined;
+    const transfer = method === "post_bond" ? { token: scValToNative(args[3]!) as string, from: scValToNative(args[4]!) as string, to: contract, amount: scValToNative(args[5]!) as bigint } : undefined;
     return ok(xdr.ScVal.scvVoid(), this.tamperAuth(expectedAuth({ contract, method, args, transfer }), { method, args }));
   }
 
@@ -167,7 +172,7 @@ export class RpcServerDouble {
     return signerFromSecret(this.payer.secret());
   }
   repoFile(over: Record<string, unknown> = {}) {
-    return { version: 1, network: "testnet", contract: BOND_CONTRACT, repo: "acme/widgets", maintainer: this.maintainer, token: this.token, slashTo: this.slashTo, ...over };
+    return { version: 1, network: "testnet", contract: BOND_CONTRACT, repo: "acme/widgets", maintainer: this.maintainer, token: this.token, ...over };
   }
 }
 

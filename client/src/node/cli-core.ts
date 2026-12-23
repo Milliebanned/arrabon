@@ -3,11 +3,11 @@ import { StrKey } from "@stellar/stellar-sdk";
 import { formatAmount, parseAmount, parseDuration, resolveCap } from "../amount.js";
 import type { BondClient, WriteCallOptions } from "../client.js";
 import type { ConfigInput, Env } from "../config.js";
-import { MAX_TIMEOUT_SECS, MIN_TIMEOUT_SECS, OFFICIAL_CONTRACT_ID } from "../constants.js";
+import { MAX_TIMEOUT_SECS, MIN_TIMEOUT_SECS, OFFICIAL_CONTRACT_ID, SLASH_NOTICE } from "../constants.js";
 import { BondError, ConfigError, TransactionError, ValidationError, toBondError } from "../errors.js";
 import { txExplorerUrl } from "../explorer.js";
 import { assertTrustedContract, fetchRepoConfigFile, type FetchLike } from "../github.js";
-import { canonicalRepo, isAddress, validateBondId, validateLogin, validateNonce } from "../id.js";
+import { canonicalRepo, validateBondId, validateLogin, validateNonce } from "../id.js";
 import { serializeBond, serializeRepo } from "../serialize.js";
 import { publicKeyOnly, type Signer } from "../signer.js";
 import { describeAmount, nativeTokenId } from "../tokens.js";
@@ -47,10 +47,11 @@ Submitters:
   claim-timeout <bond-id>   refund the payer after the deadline (anyone may call it)
 
 Maintainers:
-  register        --repo owner/name --slash-to <G... or C...> --min-amount 10 --timeout 7d [--token XLM]
-  update-repo     --repo owner/name --slash-to <G... or C...> --min-amount 10 --timeout 7d [--inactive]
+  register        --repo owner/name --min-amount 10 --timeout 7d [--token XLM]
+  update-repo     --repo owner/name --min-amount 10 --timeout 7d [--inactive]
   accept <bond-id>          refund the payer
-  slash <bond-id>           send the deposit to the repo's --slash-to address
+  slash <bond-id>           mark it as spam: the deposit is locked in the contract for good.
+                            Nobody receives it. This cannot be undone.
   bump            --repo owner/name | --bond <bond-id>   extend storage lifetime
 
 Finding a repo's rules (post, status, check, bump):
@@ -64,7 +65,6 @@ Options for post:
   --nonce <32 hex>     retry an earlier attempt without risking a second deposit
   --max-lockup <dur>   longest lock-up you accept (default: the repo's current window)
   --public-key <G...>  with --dry-run: preview without a key
-  -y, --yes            do not ask for confirmation
 
 Other options:
   --key-file <path>    otherwise BOND_SECRET_KEY, BOND_KEY_FILE, then the key made by "setup"
@@ -72,6 +72,7 @@ Other options:
   --contract <C...>    trust a contract other than the official one (env BOND_CONTRACT)
   --rpc-url <url>      Soroban RPC (env BOND_RPC_URL)
   --dry-run            simulate and check; sign nothing
+  -y, --yes            post, slash: do not ask for confirmation
   --json               one JSON object on stdout
   -h, --help, -v, --version
 
@@ -87,7 +88,6 @@ const OPTIONS = {
   nonce: { type: "string" },
   amount: { type: "string" },
   token: { type: "string" },
-  "slash-to": { type: "string" },
   "min-amount": { type: "string" },
   timeout: { type: "string" },
   bond: { type: "string" },
@@ -185,11 +185,6 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
     if (positionals.length !== 2 || !positionals[1]) throw new ValidationError(`Usage: bondctl ${command} <bond-id>`);
     return validateBondId(positionals[1]);
   };
-  const addressArg = (value: string | undefined, flag: string): string => {
-    const a = need(value, flag);
-    if (!isAddress(a)) throw new ValidationError(`${flag} must be a G... account or C... contract address.`);
-    return a;
-  };
   const accountArg = (value: string, name: string): string => {
     if (!StrKey.isValidEd25519PublicKey(value)) throw new ValidationError(`${name} is not a valid G... address.`);
     return value;
@@ -241,14 +236,24 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
     dryRun,
     onReview: (r) => warn([`contract:    ${r.contract}`, `function:    ${r.method}`, `max fee:     ${fee(r.maxFeeStroops)}`].join("\n")),
   };
+  const confirmed = async (question: string): Promise<void> => {
+    if (!dryRun && !v.yes && !json && ctx.confirm && !(await ctx.confirm(question))) throw new BondError("Cancelled", "Cancelled; nothing was signed.");
+  };
+  const slashReview: WriteCallOptions = {
+    dryRun,
+    onReview: async (r) => {
+      await review.onReview?.(r);
+      warn("warning:     This marks the bond as spam. The deposit is locked in the contract for good. Nobody receives it. This cannot be undone.");
+      await confirmed("Slash this bond for good? [y/N] ");
+    },
+  };
   const txLines = (r: TxResult): string[] =>
     r.dryRun ? ["dry run: every check passed, nothing was signed or sent"] : r.hash ? [`transaction: ${r.hash}`, `explorer:    ${r.explorerUrl}`] : [];
   const rulesArgs = () => {
-    const slashTo = addressArg(v["slash-to"], "--slash-to");
     const minAmount = parseAmount(need(v["min-amount"], "--min-amount"));
     const timeoutSecs = parseDuration(need(v.timeout, "--timeout"));
     if (timeoutSecs < MIN_TIMEOUT_SECS || timeoutSecs > MAX_TIMEOUT_SECS) throw new ValidationError("--timeout must be between 60 seconds and 30 days.");
-    return { slashTo, minAmount, timeoutSecs };
+    return { minAmount, timeoutSecs };
   };
 
   try {
@@ -278,9 +283,8 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
         const token = v.token === undefined || v.token.toUpperCase() === "XLM" ? nativeTokenId(c.passphrase) : v.token;
         if (!StrKey.isValidContract(token)) throw new ValidationError('--token must be "XLM" or a C... token contract.');
         const s = signer();
-        if (rules.slashTo === s.publicKey) throw new ValidationError("--slash-to must not be your own maintainer address: a slashed deposit may not pay the maintainer.");
         const r = await c.registerRepo(s, { repo, token, ...rules }, review);
-        out([`${r.dryRun ? "would register" : "registered"} ${repo}`, `maintainer:  ${s.publicKey}`, `minimum:     ${describeAmount(rules.minAmount, token, c.passphrase)}`, `slash to:    ${rules.slashTo}`, ...txLines(r)], { repo, maintainer: s.publicKey, token, ...rules, ...r });
+        out([`${r.dryRun ? "would register" : "registered"} ${repo}`, `maintainer:  ${s.publicKey}`, `minimum:     ${describeAmount(rules.minAmount, token, c.passphrase)}`, ...txLines(r)], { repo, maintainer: s.publicKey, token, ...rules, ...r });
         return EXIT.OK;
       }
       case "update-repo": {
@@ -288,9 +292,8 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
         const repo = canonicalRepo(need(v.repo ?? v.github, "--repo"));
         const rules = rulesArgs();
         const s = signer();
-        if (rules.slashTo === s.publicKey) throw new ValidationError("--slash-to must not be your own maintainer address: a slashed deposit may not pay the maintainer.");
         const r = await client().updateRepo(s, { repo, ...rules, active: !v.inactive }, review);
-        out([`${r.dryRun ? "would update" : "updated"} ${repo}`, `slash to:    ${rules.slashTo}`, ...txLines(r)], { repo, ...rules, active: !v.inactive, ...r });
+        out([`${r.dryRun ? "would update" : "updated"} ${repo}`, ...txLines(r)], { repo, ...rules, active: !v.inactive, ...r });
         return EXIT.OK;
       }
       case "status": {
@@ -298,20 +301,20 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
         const t = await target(positionals[1]);
         const c = client();
         const [r, record] = await Promise.all([c.getRepo(t.repo, t.maintainer), c.getRecord(t.repo, t.maintainer)]);
-        const problem = t.file && t.file.token !== r.token ? "token" : t.file?.slashTo !== undefined && t.file.slashTo !== r.slashTo ? "slashTo" : undefined;
+        const tokenDiffers = t.file !== undefined && t.file.token !== r.token;
         out(
           [
             `repo:        ${t.repo}`,
             `minimum:     ${describeAmount(r.minAmount, r.token, c.passphrase)}`,
             `window:      ${r.timeoutSecs} seconds`,
             `maintainer:  ${r.maintainer}`,
-            `slash to:    ${r.slashTo}`,
             `token:       ${r.token}`,
             `active:      ${r.active}`,
             `record:      ${record.posted} posted, ${record.accepted} accepted, ${record.slashed} slashed, ${record.timedOut} timed out`,
-            ...(problem ? [`problem:     "${problem}" in the repo's file differs from the contract; posting is refused`] : []),
+            `if slashed:  ${SLASH_NOTICE}`,
+            ...(tokenDiffers ? [`problem:     "token" in the repo's file differs from the contract; posting is refused`] : []),
           ],
-          { repo: t.repo, config: serializeRepo(r, c.passphrase), record, ...(problem ? { problem: `${problem} mismatch` } : {}) },
+          { repo: t.repo, config: serializeRepo(r, c.passphrase), record, ...(tokenDiffers ? { problem: "token mismatch" } : {}) },
         );
         return EXIT.OK;
       }
@@ -326,7 +329,7 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
         const t = await target();
         const c = client();
         const r = await c.postBond(s, {
-          repo: t.repo, maintainer: t.maintainer, githubLogin: login, amount, nonce, cap, dryRun, maxLockupSecs, expectedToken: t.file?.token, expectedSlashTo: t.file?.slashTo,
+          repo: t.repo, maintainer: t.maintainer, githubLogin: login, amount, nonce, cap, dryRun, maxLockupSecs, expectedToken: t.file?.token,
           onPrepared: async (p) => {
             // Always on stderr, also with --json: if the process is killed after this, the nonce is not lost.
             warn(
@@ -337,12 +340,12 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
                 `max fee:     ${fee(p.maxFeeStroops)}`,
                 `locked for:  up to ${p.windowSecs} seconds (you accept at most ${p.maxTimeoutSecs})`,
                 `maintainer:  ${p.maintainer}`,
-                `if slashed:  goes to ${p.slashTo}`,
+                `if slashed:  ${SLASH_NOTICE}`,
                 `payer:       ${p.payer}`,
                 ...(dryRun ? [] : [`nonce:       ${p.nonce} (keep it: it finds or retries this bond)`]),
               ].join("\n"),
             );
-            if (!dryRun && !v.yes && !json && ctx.confirm && !(await ctx.confirm("Sign and lock this deposit? [y/N] "))) throw new BondError("Cancelled", "Cancelled; nothing was signed.");
+            await confirmed("Sign and lock this deposit? [y/N] ");
           },
         });
         out(
@@ -368,7 +371,8 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
         const c = client();
         const r = await c.checkBond(t.repo, login, nonce, t.maintainer);
         const human = [`bond id:  ${r.bondId}`, `label:    ${r.label}`];
-        if (r.bond) human.push(`status:   ${r.bond.status}`, `amount:   ${describeAmount(r.bond.amount, r.bond.token, c.passphrase)}`, `deadline: ${new Date(Number(r.bond.deadline) * 1000).toISOString()}`, `slash to: ${r.bond.slashTo}`);
+        if (r.bond) human.push(`status:   ${r.bond.status}`, `amount:   ${describeAmount(r.bond.amount, r.bond.token, c.passphrase)}`, `deadline: ${new Date(Number(r.bond.deadline) * 1000).toISOString()}`);
+        if (r.bond?.status === "Slashed") human.push("slashed:  the deposit is locked in the contract for good; nobody received it");
         for (const p of r.problems) human.push(`problem:  ${p}`);
         human.push("note: only the GitHub Action can tell whether an earlier issue already used this nonce.");
         out(human, { bondId: r.bondId, found: r.found, valid: r.valid, label: r.label, problems: r.problems, ...(r.bond ? { bond: serializeBond(r.bond, c.passphrase) } : {}) });
@@ -380,8 +384,8 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
         const id = bondIdArg();
         const c = client();
         const s = signer();
-        const r = command === "accept" ? await c.accept(s, id, review) : command === "slash" ? await c.slash(s, id, review) : await c.claimTimeout(s, id, review);
-        const what = { accept: "accepted: deposit refunded to the payer", slash: "slashed: deposit sent to the repo's slash-to address", "claim-timeout": "timed out: deposit refunded to the payer" }[command];
+        const r = command === "accept" ? await c.accept(s, id, review) : command === "slash" ? await c.slash(s, id, slashReview) : await c.claimTimeout(s, id, review);
+        const what = { accept: "accepted: deposit refunded to the payer", slash: "slashed: deposit locked in the contract for good, nobody receives it", "claim-timeout": "timed out: deposit refunded to the payer" }[command];
         out([`bond ${id}`, `${r.dryRun ? "would be " : ""}${what}`, ...txLines(r)], { bondId: id, ...r });
         return EXIT.OK;
       }

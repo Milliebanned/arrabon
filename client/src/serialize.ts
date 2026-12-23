@@ -10,14 +10,14 @@ const symbol = (token: string, passphrase: string) => {
 /** JSON-safe copy: big integers become strings (amounts in smallest units). */
 export function serializeRepo(r: RepoConfig, passphrase: string) {
   return {
-    maintainer: r.maintainer, token: r.token, ...symbol(r.token, passphrase), slashTo: r.slashTo,
+    maintainer: r.maintainer, token: r.token, ...symbol(r.token, passphrase),
     minAmount: r.minAmount.toString(), minAmountFormatted: formatAmount(r.minAmount), timeoutSecs: r.timeoutSecs.toString(), active: r.active,
   };
 }
 
 export function serializeBond(b: Bond, passphrase: string) {
   return {
-    repo: b.repo, payer: b.payer, maintainer: b.maintainer, token: b.token, ...symbol(b.token, passphrase), slashTo: b.slashTo,
+    repo: b.repo, payer: b.payer, maintainer: b.maintainer, token: b.token, ...symbol(b.token, passphrase),
     amount: b.amount.toString(), amountFormatted: formatAmount(b.amount),
     createdAt: b.createdAt.toString(), deadline: b.deadline.toString(),
     deadlineIso: new Date(Number(b.deadline) * 1000).toISOString(), status: b.status,

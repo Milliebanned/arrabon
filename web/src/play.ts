@@ -2,7 +2,7 @@ import { newNonce, txExplorerUrl, type Bond, type Signer } from "../../client/sr
 import { client, errorText, fund, nowSecs, testSigner } from "./app.js";
 import { $, busy, h, link, show } from "./dom.js";
 import { duration, STAGE_TEXT, stageOf, xlm } from "./format.js";
-import { XLM_TOKEN, SPAM_ADDRESS } from "./config.js";
+import { XLM_TOKEN } from "./config.js";
 
 const DEPOSIT = 50_000_000n;
 const WINDOW = 60n;
@@ -47,7 +47,7 @@ export function startPlayground(): void {
       return;
     }
     const s = stageOf(bond, nowSecs());
-    track.dataset.at = s === "waiting" || s === "due" ? "contract" : s === "slashed" ? "spam" : "you";
+    track.dataset.at = s === "waiting" || s === "due" ? "contract" : s === "slashed" ? "locked" : "you";
     track.dataset.stage = s;
     const left = Number(bond.deadline) - nowSecs();
     stage.textContent = s === "waiting" ? `The maintainer has ${duration(left)} left to decide.` : STAGE_TEXT[s];
@@ -93,19 +93,19 @@ export function startPlayground(): void {
     if (!repo) {
       const name = `practice/${newNonce().slice(0, 12)}`;
       await step("The maintainer writes the rules…", "Rules saved: 5 XLM deposit, 60 seconds to decide.", () =>
-        client.registerRepo(maintainer, { repo: name, token: XLM_TOKEN, slashTo: SPAM_ADDRESS, minAmount: DEPOSIT, timeoutSecs: WINDOW }),
+        client.registerRepo(maintainer, { repo: name, token: XLM_TOKEN, minAmount: DEPOSIT, timeoutSecs: WINDOW }),
       );
       repo = name;
     }
     const posted = await step("The contributor locks 5 XLM…", "5 XLM is locked in the contract.", () =>
-      client.postBond(you, { repo, maintainer: maintainer.publicKey, githubLogin: "practice", expectedToken: XLM_TOKEN, expectedSlashTo: SPAM_ADDRESS, cap: DEPOSIT }),
+      client.postBond(you, { repo, maintainer: maintainer.publicKey, githubLogin: "practice", expectedToken: XLM_TOKEN, cap: DEPOSIT }),
     );
     bondId = posted.bondId;
     bond = await client.getBond(bondId);
     show(
       actions,
       h("button", { type: "button", "data-kind": "accept", class: "good", onclick: act("The maintainer accepts", "Accepted. The 5 XLM went back to the contributor.", () => client.accept(maintainer, bondId)) }, "Accept it"),
-      h("button", { type: "button", "data-kind": "slash", class: "bad", onclick: act("The maintainer marks it as spam", "Marked as spam. The 5 XLM went to the project's spam address, not to the maintainer.", () => client.slash(maintainer, bondId)) }, "Mark as spam"),
+      h("button", { type: "button", "data-kind": "slash", class: "bad", onclick: act("The maintainer marks it as spam", "Marked as spam. The 5 XLM is locked in the contract for good. Nobody gets it.", () => client.slash(maintainer, bondId)) }, "Mark as spam"),
       h("button", { type: "button", "data-kind": "silence", onclick: act("Asking for the refund", "Refunded. Nobody had to approve it.", () => client.claimTimeout(you, bondId)) }, "Say nothing"),
       h("button", { type: "button", "data-kind": "again", class: "quiet", onclick: () => void begin() }, "Play again"),
     );

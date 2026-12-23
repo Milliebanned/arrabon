@@ -18,19 +18,19 @@ Every part must follow this file exactly, because they are built separately.
 
 | Function | Auth | Result |
 |---|---|---|
-| `register_repo(repo: String, maintainer: Address, token: Address, slash_to: Address, min_amount: i128, timeout_secs: u64)` | maintainer | stores rules under the key (repo, maintainer) |
-| `update_repo(repo, maintainer, slash_to, min_amount, timeout_secs, active: bool)` | maintainer | changes rules for future bonds (the token cannot change) |
-| `post_bond(bond_id: BytesN<32>, repo: String, maintainer: Address, token: Address, slash_to: Address, payer: Address, amount: i128, max_timeout_secs: u64)` | payer | locks funds; the payer's signature pins repo, maintainer, token, slash recipient and the longest lock-up they accept |
+| `register_repo(repo: String, maintainer: Address, token: Address, min_amount: i128, timeout_secs: u64)` | maintainer | stores rules under the key (repo, maintainer) |
+| `update_repo(repo, maintainer, min_amount, timeout_secs, active: bool)` | maintainer | changes rules for future bonds (the token cannot change) |
+| `post_bond(bond_id: BytesN<32>, repo: String, maintainer: Address, token: Address, payer: Address, amount: i128, max_timeout_secs: u64)` | payer | locks funds; the payer's signature pins repo, maintainer, token and the longest lock-up they accept |
 | `accept(bond_id)` | bond's maintainer, before the deadline | refund payer |
-| `slash(bond_id)` | bond's maintainer, before the deadline | funds go to `slash_to`; the maintainer receives nothing |
+| `slash(bond_id)` | bond's maintainer, before the deadline | the deposit stays in the contract for good: no function pays it out, to anyone |
 | `claim_timeout(bond_id)` | nobody (anyone may call), at/after the deadline | refund payer |
-| `get_repo(repo, maintainer) -> RepoConfig` | none | `{maintainer, token, slash_to, min_amount, timeout_secs, active}` |
+| `get_repo(repo, maintainer) -> RepoConfig` | none | `{maintainer, token, min_amount, timeout_secs, active}` |
 | `get_record(repo, maintainer) -> Record` | none | `{posted, accepted, slashed, timed_out}` as `u32`; all zero if nothing was posted |
-| `get_bond(bond_id) -> Bond` | none | `{repo, payer, maintainer, token, slash_to, amount, created_at, deadline, status}` |
+| `get_bond(bond_id) -> Bond` | none | `{repo, payer, maintainer, token, amount, created_at, deadline, status}` |
 | `bump_bond(bond_id)`, `bump_repo(repo, maintainer)` | none | extends storage lifetime: a bond to its deadline plus 2 days; repo rules to about 30 days (posting a bond does this too) |
 
 `status` is one of `Open`, `Accepted`, `Slashed`, `TimedOut`.
-Limits: decision window 60 seconds to 30 days; repo name 3 to 128 characters; `slash_to` must differ from the maintainer and from the contract, and must be able to hold the token.
+Limits: decision window 60 seconds to 30 days; repo name 3 to 128 characters. The contract has no admin and no upgrade function.
 
 | Code | Error | Meaning |
 |---|---|---|
@@ -42,13 +42,11 @@ Limits: decision window 60 seconds to 30 days; repo name 3 to 128 characters; `s
 | 6 | AmountTooLow | below the repo's minimum |
 | 7 | DecisionWindowClosed | too late to accept or slash |
 | 8 | DecisionWindowStillOpen | too early to claim the timeout refund |
-| 9 | InvalidConfig | bad name, amount, window or slash recipient |
+| 9 | InvalidConfig | bad name, amount or window |
 | 10 | RepoInactive | the maintainer paused new bonds |
 | 11 | TokenMismatch | the payer named a token other than the repo's |
 | 12 | LockupTooLong | the repo's window exceeds the payer's `max_timeout_secs` |
-| 13 | UnsupportedToken | the contract did not receive exactly `amount` |
-| 14 | SlashToMismatch | the payer named a slash recipient other than the repo's |
-| 15 | RecipientCannotReceive | `slash_to` cannot hold the token (no trustline), or `token` is not a token contract |
+| 13 | UnsupportedToken | `token` is not a token contract, or the contract did not receive exactly `amount` |
 
 Token contracts have their own error numbers, which overlap with these. Decode a code only when it comes from the bond contract.
 
@@ -99,7 +97,6 @@ Only people with write access can change this file, which is what ties a GitHub 
   "repo": "owner/name",
   "maintainer": "G...",
   "token": "C...",
-  "slashTo": "G...",
   "trusted": ["login-one", "login-two"],
   "trustedAssociations": ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"],
   "graceHours": 24,
@@ -108,13 +105,13 @@ Only people with write access can change this file, which is what ties a GitHub 
 }
 ```
 
-`slashTo`, `enforceFrom` and `helpUrl` are optional. Clients that sign never take `contract` or `rpcUrl` from this file: they
+`enforceFrom` and `helpUrl` are optional. Clients that sign never take `contract` or `rpcUrl` from this file: they
 trust one contract of their own and stop if the file names another. The full list of defaults is in the
 [Action's README](../action/README.md#config-githubsubmission-bondjson).
 
 Rules the checker applies, in order:
 1. The file's `repo` must equal the real repository (`owner/name`, case-insensitive) and must be written in lowercase. Always call the contract with the lowercase name.
-2. `get_repo(repo, maintainer)` on the contract (with the file's `maintainer`) must succeed, and its `token` (and `slash_to`, if the file has `slashTo`) must equal the file's.
+2. `get_repo(repo, maintainer)` on the contract (with the file's `maintainer`) must succeed, and its `token` must equal the file's.
    If there is no such entry, the repo is **not protected**: say so, do nothing else. Another party registering the same name
    cannot interfere, because rules are keyed by (repo, maintainer).
 3. Author is exempt (no bond needed) if their login is in `trusted` (case-insensitive), or their GitHub

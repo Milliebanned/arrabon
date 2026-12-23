@@ -2,6 +2,7 @@ import { z } from "zod";
 import { enforceCap, formatAmount, parseAmount } from "../amount.js";
 import type { BondClient } from "../client.js";
 import type { Env } from "../config.js";
+import { SLASH_NOTICE } from "../constants.js";
 import { ConfigError, ContractError, TransactionError, toBondError } from "../errors.js";
 import { loadRepoPolicy, type FetchLike, type RepoPolicy } from "../github.js";
 import { canonicalRepo, validateLogin, validateNonce } from "../id.js";
@@ -63,7 +64,8 @@ export async function getRepoRule(deps: AgentToolDeps, args: { repo: string }): 
       repo: file.repo,
       ...serializeRepo(rules, deps.client.passphrase),
       record,
-      note: "record counts how this maintainer settled earlier bonds for this repo; many slashes mean a higher risk of losing the deposit. The deposit is refunded if the maintainer accepts, or if nobody decides before the window (timeoutSecs) ends. If the maintainer judges the submission spam it goes to slashTo. Testnet tokens have no value.",
+      if_slashed: SLASH_NOTICE,
+      note: "record counts how this maintainer settled earlier bonds for this repo; many slashes mean a higher risk of losing the deposit. The deposit is refunded if the maintainer accepts, or if nobody decides before the window (timeoutSecs) ends. Testnet tokens have no value.",
     };
   } catch (e) {
     return failure(e);
@@ -105,7 +107,7 @@ export async function postBondTool(deps: AgentToolDeps, args: { repo: string; gi
     };
     try {
       const r = await client.postBond(signer, {
-        repo: file.repo, maintainer: file.maintainer, githubLogin: login, amount, nonce, cap: limits.cap, expectedToken: file.token, expectedSlashTo: rules.slashTo, maxLockupSecs: rules.timeoutSecs,
+        repo: file.repo, maintainer: file.maintainer, githubLogin: login, amount, nonce, cap: limits.cap, expectedToken: file.token, maxLockupSecs: rules.timeoutSecs,
         onPrepared: async (p) => {
           await release();
           await ledger.reserve({ bondId: p.bondId, contract: p.contract, repo: p.repo, login: login.toLowerCase(), nonce: p.nonce, token: p.token, amount: p.amount, maxFeeStroops: p.maxFeeStroops, hash: p.hash }, limits);
@@ -129,7 +131,7 @@ export async function postBondTool(deps: AgentToolDeps, args: { repo: string; gi
         contract: r.contract,
         maintainer: r.maintainer,
         token: r.token,
-        slash_to: r.slashTo,
+        if_slashed: SLASH_NOTICE,
         transaction_hash: r.hash,
         explorer_url: r.explorerUrl,
       };
@@ -159,6 +161,7 @@ export async function checkBondTool(deps: AgentToolDeps, args: { repo: string; g
       label: c.label,
       problems: c.problems,
       ...(c.bond ? { bond: serializeBond(c.bond, client.passphrase) } : {}),
+      ...(c.bond?.status === "Open" || c.bond?.status === "Slashed" ? { if_slashed: SLASH_NOTICE } : {}),
     };
   } catch (e) {
     return failure(e);

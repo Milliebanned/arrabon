@@ -45,7 +45,7 @@ test('defaults: network, rpcUrl, trusted, associations, graceHours', () => {
     assert.equal(r.config.rpcUrl, 'https://soroban-testnet.stellar.org');
     assert.deepEqual(r.config.trustedAssociations, ['OWNER', 'MEMBER', 'COLLABORATOR', 'CONTRIBUTOR']);
     assert.deepEqual(r.config.trusted, ['dependabot[bot]', 'renovate[bot]', 'github-actions[bot]']);
-    assert.ok(!('helpUrl' in r.config) && !('enforceFrom' in r.config) && !('slashTo' in r.config));
+    assert.ok(!('helpUrl' in r.config) && !('enforceFrom' in r.config));
   }
 });
 
@@ -119,14 +119,12 @@ test('enforceFrom must be a real UTC date', () => {
   for (const bad of ['yesterday', '22/12/2026', '2026-13-01', 5, '2026-12-22T09:00:00']) assert.match(errs(j({ ...good, enforceFrom: bad })), /enforceFrom/);
 });
 
-test('slashTo must be an address other than the maintainer', () => {
-  assert.equal(parseConfig(j({ ...good, slashTo: CONTRACT })).kind, 'ok');
-  assert.match(errs(j({ ...good, slashTo: 'G123' })), /slashTo/);
-  assert.match(errs(j({ ...good, slashTo: MAINTAINER })), /must not be the maintainer/);
+test('unknown fields are ignored', () => {
+  assert.deepEqual(parseConfig(j({ ...good, someOtherField: 'x' })), parseConfig(j(good)));
 });
 
 test('the shipped example is valid once its placeholders are filled in', () => {
   const o = JSON.parse(readFileSync('examples/submission-bond.json', 'utf8')) as Record<string, unknown>;
   assert.deepEqual(['contract', 'repo', 'maintainer', 'token'].filter((k) => !(k in o)), []);
-  assert.equal(parseConfig(j({ ...o, contract: CONTRACT, repo: 'acme/widgets', maintainer: MAINTAINER, token: TOKEN, slashTo: CONTRACT })).kind, 'ok');
+  assert.equal(parseConfig(j({ ...o, contract: CONTRACT, repo: 'acme/widgets', maintainer: MAINTAINER, token: TOKEN })).kind, 'ok');
 });

@@ -102,12 +102,7 @@ export function parseConfig(text: string | null): ConfigResult {
     errors.push(`"graceHours" must be a number greater than 0 and at most ${MAX_GRACE_HOURS}`);
   }
 
-  const { slashTo, enforceFrom } = o;
-  if (slashTo !== undefined && (typeof slashTo !== 'string' || !(ACCOUNT_RE.test(slashTo) || CONTRACT_RE.test(slashTo)))) {
-    errors.push('"slashTo" must be a Stellar address starting with G or C (56 characters)');
-  } else if (slashTo !== undefined && slashTo === o.maintainer) {
-    errors.push('"slashTo" must not be the maintainer address; the contract refuses that');
-  }
+  const { enforceFrom } = o;
   if (enforceFrom !== undefined && (typeof enforceFrom !== 'string' || !ISO_DATE_RE.test(enforceFrom) || Number.isNaN(Date.parse(enforceFrom)))) {
     errors.push('"enforceFrom" must be a UTC date such as "2026-12-22" or "2026-12-22T09:00:00Z"');
   }
@@ -136,7 +131,6 @@ export function parseConfig(text: string | null): ConfigResult {
     trusted: (trusted as string[]).map((s) => s.trim()),
     trustedAssociations: (assoc as string[]).map((s) => s.toUpperCase()),
     graceHours: grace as number,
-    ...(slashTo !== undefined ? { slashTo: slashTo as string } : {}),
     ...(enforceFrom !== undefined ? { enforceFrom: enforceFrom as string } : {}),
     ...(helpUrl !== undefined ? { helpUrl } : {}),
   };

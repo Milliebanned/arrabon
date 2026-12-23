@@ -80657,12 +80657,7 @@ function parseConfig(text2) {
   if (typeof grace !== "number" || !Number.isFinite(grace) || grace <= 0 || grace > MAX_GRACE_HOURS) {
     errors.push(`"graceHours" must be a number greater than 0 and at most ${MAX_GRACE_HOURS}`);
   }
-  const { slashTo, enforceFrom } = o;
-  if (slashTo !== void 0 && (typeof slashTo !== "string" || !(ACCOUNT_RE.test(slashTo) || CONTRACT_RE.test(slashTo)))) {
-    errors.push('"slashTo" must be a Stellar address starting with G or C (56 characters)');
-  } else if (slashTo !== void 0 && slashTo === o.maintainer) {
-    errors.push('"slashTo" must not be the maintainer address; the contract refuses that');
-  }
+  const { enforceFrom } = o;
   if (enforceFrom !== void 0 && (typeof enforceFrom !== "string" || !ISO_DATE_RE.test(enforceFrom) || Number.isNaN(Date.parse(enforceFrom)))) {
     errors.push('"enforceFrom" must be a UTC date such as "2026-12-22" or "2026-12-22T09:00:00Z"');
   }
@@ -80687,7 +80682,6 @@ function parseConfig(text2) {
     trusted: trusted.map((s) => s.trim()),
     trustedAssociations: assoc.map((s) => s.toUpperCase()),
     graceHours: grace,
-    ...slashTo !== void 0 ? { slashTo } : {},
     ...enforceFrom !== void 0 ? { enforceFrom } : {},
     ...helpUrl !== void 0 ? { helpUrl } : {}
   };
@@ -80732,7 +80726,7 @@ var LABEL_META = {
   "bond:required": { color: "d93f0b", description: "A refundable bond is required before this is reviewed" },
   "bond:posted": { color: "fbca04", description: "Bond posted, waiting for the maintainer" },
   "bond:accepted": { color: "0e8a16", description: "Maintainer accepted; deposit refunded" },
-  "bond:slashed": { color: "b60205", description: "Maintainer judged this spam; deposit forfeited" },
+  "bond:slashed": { color: "b60205", description: "Maintainer judged this spam; deposit locked for good" },
   "bond:expired": { color: "c5def5", description: "No decision in time; deposit refunded" }
 };
 function isBondLabel(label) {
@@ -80859,12 +80853,12 @@ function requiredBody(c) {
   const why = problem(c);
   const parts = [
     "### A small refundable deposit is needed",
-    `Hi @${c.submission.author.login}, thanks for contributing. This repository asks people it does not know yet for a refundable deposit of ${amount}, so that maintainers can keep up with real submissions.`,
+    `Hi @${c.submission.author.login}, thanks for contributing. This repository asks people it does not know yet for a refundable deposit of ${amount} before their submission is reviewed.`,
     ...why ? [why] : [],
     [
       "- **You get it back** when a maintainer accepts this submission.",
       `- **If nobody decides${window}** of the deposit, it can only go back to you.`,
-      `- **You lose it** only if a maintainer marks this submission as spam. That is their judgement, and there is no appeal.${c.repoInfo?.slashTo ? ` It never goes to the maintainer's address, which the contract refuses. It goes to \`${c.repoInfo.slashTo}\`.` : ""}`
+      "- **You lose it** only if a maintainer marks this submission as spam. That is their judgement, and there is no appeal. It is then locked in the contract for good: nobody receives it, including the maintainer."
     ].join("\n"),
     howTo(c)
   ];
@@ -80907,7 +80901,7 @@ A maintainer accepted this submission and the deposit (\`${c.bondId}\`) was refu
     case "slashed":
       return `### Bond slashed
 
-A maintainer marked this submission as spam and the deposit (\`${c.bondId}\`) went to ${c.bond?.slashTo ? `\`${c.bond.slashTo}\`` : "the address set in the repository rules"}.${c.isClosed ? " This submission is closed. A maintainer can reopen it." : ""}`;
+A maintainer marked this submission as spam. The deposit (\`${c.bondId}\`) is locked in the contract for good: nobody received it, including the maintainer.${c.isClosed ? " This submission is closed. A maintainer can reopen it." : ""}`;
     case "expired":
       return `### Bond expired
 
@@ -80919,7 +80913,7 @@ No maintainer decided in time, so the deposit (\`${c.bondId}\`) was refunded.${c
     case "unprotected":
       return `### Bond check inactive
 
-${c.reason === "token_mismatch" || c.reason === "slash_to_mismatch" ? `The ${c.reason === "token_mismatch" ? "token" : "destination of lost deposits"} registered on-chain for \`${c.config.repo}\` differs from the one in the repository's config file` : `\`${c.config.repo}\` is not registered on the Submission Bond contract under the maintainer address in its config file`}, so this repository is **not protected** and no deposit is required.`;
+${c.reason === "token_mismatch" ? `The token registered on-chain for \`${c.config.repo}\` differs from the one in the repository's config file` : `\`${c.config.repo}\` is not registered on the Submission Bond contract under the maintainer address in its config file`}, so this repository is **not protected** and no deposit is required.`;
     default:
       return null;
   }
@@ -80944,13 +80938,8 @@ function bondIdFromBody(config2, submission) {
 function bondFits(config2, bond) {
   return bond.repo.toLowerCase() === config2.repo.toLowerCase() && bond.maintainer === config2.maintainer;
 }
-function rulesMismatch(config2, repo) {
-  if (repo.token !== config2.token) return "token_mismatch";
-  if (config2.slashTo !== void 0 && repo.slashTo !== config2.slashTo) return "slash_to_mismatch";
-  return null;
-}
 function rulesMatch(config2, repo) {
-  return rulesMismatch(config2, repo) === null;
+  return repo.token === config2.token;
 }
 function noop3(verdict) {
   return { verdict, actions: [] };
@@ -80993,10 +80982,8 @@ function decide(input) {
     if (existingComment) return existingComment.body === body ? [] : [{ type: "update_comment", id: existingComment.id, body }];
     return onlyIfExists ? [] : [{ type: "create_comment", body }];
   };
-  const unprotected = repoLookup.kind === "not_found" ? "repo_not_registered" : rulesMismatch(config2, repoLookup.value);
-  if (repoLookup.kind === "not_found" || unprotected) {
-    const reason = unprotected ?? "repo_not_registered";
-    const note = repoLookup.kind === "not_found" ? `${config2.repo} is not registered on the contract for maintainer ${config2.maintainer}` : reason === "token_mismatch" ? `On-chain token for ${config2.repo} (${repoLookup.value.token}) differs from the config file (${config2.token})` : `On-chain slash_to for ${config2.repo} (${repoLookup.value.slashTo ?? "none"}) differs from the config file (${config2.slashTo})`;
+  if (repoLookup.kind === "not_found" || !rulesMatch(config2, repoLookup.value)) {
+    const [reason, note] = repoLookup.kind === "not_found" ? ["repo_not_registered", `${config2.repo} is not registered on the contract for maintainer ${config2.maintainer}`] : ["token_mismatch", `On-chain token for ${config2.repo} (${repoLookup.value.token}) differs from the config file (${config2.token})`];
     return {
       verdict: { status: "unprotected", reason, notes: [`${note}; not protected. Nothing was changed.`] },
       actions: input.commentWhenUnprotected ? upsert({ ...base, status: "unprotected", reason }) : []
@@ -81327,9 +81314,6 @@ function str(o, k) {
   if (typeof v !== "string") throw new Error(`field ${k}: expected string`);
   return v;
 }
-function optionalStr(o, k) {
-  return o[k] === void 0 ? void 0 : str(o, k);
-}
 function big(o, k) {
   const v = o[k];
   if (typeof v === "bigint") return v;
@@ -81354,8 +81338,7 @@ function decodeRepo(native) {
     token: str(o, "token"),
     minAmount: big(o, "min_amount"),
     timeoutSecs: big(o, "timeout_secs"),
-    active: bool2(o, "active"),
-    slashTo: optionalStr(o, "slash_to")
+    active: bool2(o, "active")
   };
 }
 function decodeBond(native) {
@@ -81368,8 +81351,7 @@ function decodeBond(native) {
     amount: big(o, "amount"),
     createdAt: big(o, "created_at"),
     deadline: big(o, "deadline"),
-    status: decodeStatus(o.status),
-    slashTo: optionalStr(o, "slash_to")
+    status: decodeStatus(o.status)
   };
 }
 
@@ -81838,7 +81820,7 @@ async function run(overrides = {}) {
       warning(`Could not read this repository's rules from the chain (${rules?.message ?? "no result"}). No item was checked; the next run tries again.`);
     } else if (rules.kind === "not_found" || !rulesMatch(cfg, rules.value)) {
       repoProblem = "unprotected";
-      warning(`The on-chain rules for ${cfg.repo} are missing or differ from ${configPath} (maintainer, token or slashTo); it is not protected. Nothing was changed.`);
+      warning(`The on-chain rules for ${cfg.repo} are missing or differ from ${configPath} (maintainer or token); it is not protected. Nothing was changed.`);
     } else {
       let open2;
       let closed = [];

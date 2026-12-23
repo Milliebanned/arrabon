@@ -6,7 +6,6 @@
   "repo": "owner/name",
   "maintainer": "G... (the address that registered the repo on the contract)",
   "token": "C... (the deposit token you registered)",
-  "slashTo": "G... or C... (where lost deposits go, as registered; never the maintainer)",
   "enforceFrom": "2026-12-22",
   "trusted": ["dependabot[bot]", "renovate[bot]", "github-actions[bot]"],
   "trustedAssociations": ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"],

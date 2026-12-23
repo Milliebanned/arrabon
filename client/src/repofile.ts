@@ -1,6 +1,6 @@
 import { StrKey } from "@stellar/stellar-sdk";
 import { ConfigError } from "./errors.js";
-import { isAddress, validateRepo } from "./id.js";
+import { validateRepo } from "./id.js";
 import type { RepoConfigFile } from "./types.js";
 
 function str(o: Record<string, unknown>, k: string): string {
@@ -45,8 +45,6 @@ export function parseRepoConfigFile(text: string): RepoConfigFile {
   if (!StrKey.isValidContract(token)) throw new ConfigError('submission-bond.json: "token" is not a valid C... contract id.');
   const contract = str(o, "contract");
   if (!StrKey.isValidContract(contract)) throw new ConfigError('submission-bond.json: "contract" is not a valid C... contract id.');
-  const slashTo = o.slashTo === undefined ? undefined : str(o, "slashTo");
-  if (slashTo !== undefined && !isAddress(slashTo)) throw new ConfigError('submission-bond.json: "slashTo" is not a valid G... or C... address.');
   const grace = o.graceHours === undefined ? 24 : o.graceHours;
   if (typeof grace !== "number" || !Number.isFinite(grace) || grace < 0) throw new ConfigError('submission-bond.json: "graceHours" must be a non-negative number.');
   return {
@@ -56,7 +54,6 @@ export function parseRepoConfigFile(text: string): RepoConfigFile {
     repo,
     maintainer,
     token,
-    ...(slashTo !== undefined ? { slashTo } : {}),
     trusted: strList(o, "trusted", []),
     trustedAssociations: strList(o, "trustedAssociations", ["OWNER", "MEMBER", "COLLABORATOR"]),
     graceHours: grace,

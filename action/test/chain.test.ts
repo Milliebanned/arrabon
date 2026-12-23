@@ -39,7 +39,7 @@ test('decodes a Bond struct as the contract returns it', () => {
   const b = decodeBond(out.native);
   assert.deepEqual(
     { ...b },
-    { repo: 'acme/widgets', payer: PAYER, maintainer: MAINTAINER, token: TOKEN, amount: 10_000_000n, createdAt: 100n, deadline: 86_500n, status: 'Slashed', slashTo: undefined },
+    { repo: 'acme/widgets', payer: PAYER, maintainer: MAINTAINER, token: TOKEN, amount: 10_000_000n, createdAt: 100n, deadline: 86_500n, status: 'Slashed' },
   );
 });
 
@@ -101,21 +101,23 @@ test('a response with no result is an error', () => {
   assert.equal(r.kind, 'error');
 });
 
-test('contract errors 11 to 15 (writer-only) and unknown codes are errors, never "not found"', () => {
-  for (const code of [11, 12, 13, 14, 15, 99]) {
+test('contract errors 11 to 13 (writer-only) and unknown codes are errors, never "not found"', () => {
+  for (const code of [11, 12, 13, 99]) {
     const r = toResult(interpretSimulation(failure(`HostError: Error(Contract, #${code})`)), 4, decodeBond);
     assert.equal(r.kind, 'error', String(code));
   }
 });
 
-test('slash_to is decoded when present, and unknown extra fields are ignored', () => {
-  const extra = { slash_to: addr(PAYER), some_future_field: u64(1n) };
+test('unknown extra fields in a struct are ignored', () => {
+  const extra = { some_future_field: u64(1n) };
   const native = (sc: xdr.ScVal) => { const o = interpretSimulation(success(sc)); return o.kind === 'value' ? o.native : null; };
   const bond = structScVal({
     repo: nativeToScVal('a/b', { type: 'string' }), payer: addr(PAYER), maintainer: addr(MAINTAINER), token: addr(TOKEN), amount: i128(1n),
     created_at: u64(1n), deadline: u64(2n), status: status('Open'), ...extra,
   });
-  assert.equal(decodeBond(native(bond)).slashTo, PAYER);
+  assert.deepEqual(decodeBond(native(bond)), {
+    repo: 'a/b', payer: PAYER, maintainer: MAINTAINER, token: TOKEN, amount: 1n, createdAt: 1n, deadline: 2n, status: 'Open',
+  });
   const repo = structScVal({ maintainer: addr(MAINTAINER), token: addr(TOKEN), min_amount: i128(5n), timeout_secs: u64(60n), active: xdr.ScVal.scvBool(true), ...extra });
-  assert.equal(decodeRepo(native(repo)).slashTo, PAYER);
+  assert.deepEqual(decodeRepo(native(repo)), { maintainer: MAINTAINER, token: TOKEN, minAmount: 5n, timeoutSecs: 60n, active: true });
 });

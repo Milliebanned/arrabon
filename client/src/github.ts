@@ -58,6 +58,5 @@ export async function loadRepoPolicy(client: BondClient, repo: string, opts: { f
   assertTrustedContract(file, client.contractId);
   const rules = await client.getRepo(file.repo, file.maintainer);
   if (rules.token !== file.token) throw new ContractError(11);
-  if (file.slashTo !== undefined && rules.slashTo !== file.slashTo) throw new ContractError(14);
   return { file, rules };
 }

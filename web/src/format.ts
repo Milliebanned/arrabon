@@ -41,7 +41,7 @@ export const STAGE_TEXT: Record<Stage, string> = {
   waiting: "Waiting for the maintainer",
   due: "No answer in time: refund is due",
   accepted: "Accepted: paid back",
-  slashed: "Marked as spam: not paid back",
+  slashed: "Marked as spam: locked for good",
   refunded: "No answer in time: paid back",
 };
 

@@ -5,18 +5,19 @@ import {
   parseAmount, parseDuration, resolveCap, toBondError, txExplorerUrl, contractExplorerUrl, TESTNET, describeAmount, nativeTokenId,
 } from "../src/index.js";
 
-test("all contract error codes 1-15 map to named, readable messages", () => {
-  const names = ["RepoAlreadyRegistered", "RepoNotFound", "BondAlreadyExists", "BondNotFound", "BondNotOpen", "AmountTooLow", "DecisionWindowClosed", "DecisionWindowStillOpen", "InvalidConfig", "RepoInactive", "TokenMismatch", "LockupTooLong", "UnsupportedToken", "SlashToMismatch", "RecipientCannotReceive"];
-  for (let code = 1; code <= 15; code++) {
+test("all contract error codes 1-13 map to named, readable messages", () => {
+  const names = ["RepoAlreadyRegistered", "RepoNotFound", "BondAlreadyExists", "BondNotFound", "BondNotOpen", "AmountTooLow", "DecisionWindowClosed", "DecisionWindowStillOpen", "InvalidConfig", "RepoInactive", "TokenMismatch", "LockupTooLong", "UnsupportedToken"];
+  for (let code = 1; code <= 13; code++) {
     const e = new ContractError(code);
     assert.equal(e.name, names[code - 1]);
     assert.equal(e.code, code);
     assert.ok(e.message.length > 20);
   }
-  assert.equal(Object.keys(CONTRACT_ERRORS).length, 15);
+  assert.equal(Object.keys(CONTRACT_ERRORS).length, 13);
 });
 
 test("unknown codes are reported, not hidden", () => {
+  assert.match(new ContractError(14).message, /unknown error code 14/);
   assert.match(new ContractError(99).message, /unknown error code 99/);
 });
 
@@ -63,6 +64,7 @@ test("amounts beyond the contract's i128 are rejected", () => {
 
 test("the InvalidConfig text states the contract's real limits", () => {
   assert.match(new ContractError(9).message, /3-128 characters.*30 days/);
+  assert.match(new ContractError(13).message, /not a token contract/);
 });
 
 test("XLM is named only for the real native token contract", () => {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createStellarClient } from "../src/index.js";
+import { SLASH_NOTICE, createStellarClient } from "../src/index.js";
 import { EXIT, runCli, type CliContext } from "../src/node/cli-core.js";
 import { BOND_CONTRACT, CLASSIC_TOKEN, RpcServerDouble, XLM, githubDouble } from "./rpc-server-double.js";
 
@@ -62,10 +62,10 @@ test("secret keys on the command line are refused and never echoed", async () =>
   }
 });
 
-test("status shows terms, slash recipient and the maintainer's record", async () => {
+test("status shows terms, what a slash does and the maintainer's record", async () => {
   const r = await run(["status", "Acme/Widgets"]);
   assert.equal(r.code, 0, r.err);
-  for (const line of ["10.0000000 XLM", `slash to:    ${s.slashTo}`, "record:      4 posted, 1 accepted, 2 slashed, 1 timed out"]) assert.ok(r.out.includes(line), line);
+  for (const line of ["10.0000000 XLM", `if slashed:  ${SLASH_NOTICE}`, "record:      4 posted, 1 accepted, 2 slashed, 1 timed out"]) assert.ok(r.out.includes(line), line);
   const j = (await run(["status", "acme/widgets", "--json"])).json();
   assert.deepEqual([j["config"].minAmount, j["record"].slashed], ["100000000", 2]);
 });
@@ -76,7 +76,7 @@ test("post needs only repo and login: the maintainer comes from the repo's file 
   assert.equal(r.urls.length, 1);
   assert.match(r.out, /^Bond-Nonce: [0-9a-f]{32}$/m);
   assert.match(r.out, /10\.0000000 XLM/);
-  for (const line of [`contract:    ${BOND_CONTRACT}`, "max fee:     0.0", `if slashed:  goes to ${s.slashTo}`, `maintainer:  ${s.maintainer}`, "nonce:       "]) assert.ok(r.err.includes(line), line);
+  for (const line of [`contract:    ${BOND_CONTRACT}`, "max fee:     0.0", `if slashed:  ${SLASH_NOTICE}`, `maintainer:  ${s.maintainer}`, "nonce:       "]) assert.ok(r.err.includes(line), line);
   assert.equal((await run(["post", "--github", "acme/widgets", "--login", "octocat"], { env: { BOND_MAINTAINER: s.attacker } })).code, 0);
 });
 
@@ -100,8 +100,7 @@ test("a hostile --config cannot pick the contract or the RPC server", async () =
   assert.equal((await run(["bump", "--config", path])).code, 0, "bump takes the repo from --config");
 });
 
-test("a slashTo or token in the file that differs from the chain stops the post", async () => {
-  assert.match((await run(POST, { file: { slashTo: s.attacker } })).err, /slash recipient/);
+test("a token in the file that differs from the chain stops the post", async () => {
   assert.match((await run(POST, { file: { token: CLASSIC_TOKEN } })).err, /not the token/);
   assert.equal(s.sends, 0);
 });
@@ -157,20 +156,24 @@ test("check exit codes: 0 open or accepted; 3 missing, slashed, timed out", asyn
     s.bonds.get(id)!.status = status;
     assert.equal((await run(check)).code, code, status);
   }
-  assert.ok((await run(check)).out.includes(`slash to: ${s.slashTo}`));
+  assert.doesNotMatch((await run(check)).out, /locked in the contract/);
+  s.bonds.get(id)!.status = "Slashed";
+  assert.match((await run(check)).out, /locked in the contract for good; nobody received it/);
   s.bonds.clear();
   assert.equal((await run(check)).code, EXIT.NEGATIVE);
 });
 
-test("register: slash-to is required and not the maintainer, XLM by default, 30 day limit", async () => {
-  const reg = (slashTo: string[], timeout = "7d") => run(["register", "--repo", "acme/widgets", "--min-amount", "10", "--timeout", timeout, ...slashTo, "--json"]);
-  assert.equal((await reg([])).code, EXIT.USAGE);
-  assert.match((await reg(["--slash-to", s.payer.publicKey()])).out, /may not pay the maintainer/);
-  assert.equal((await reg(["--slash-to", s.slashTo], "31d")).code, EXIT.USAGE);
-  const ok = await reg(["--slash-to", s.slashTo], "30d");
+test("register and update-repo: XLM by default, 30 day limit, no recipient option", async () => {
+  const reg = (timeout: string, ...more: string[]) => run(["register", "--repo", "acme/widgets", "--min-amount", "10", "--timeout", timeout, ...more, "--json"]);
+  assert.equal((await reg("31d")).code, EXIT.USAGE);
+  const unknown = await reg("7d", "--slash-to", s.attacker);
+  assert.equal(unknown.code, EXIT.USAGE);
+  assert.match(unknown.json()["error"].message, /Unknown option '--slash-to'/);
+  assert.equal(s.sends, 0);
+  const ok = await reg("30d");
   assert.equal(ok.code, 0, ok.out);
   assert.equal(ok.json()["token"], XLM);
-  assert.equal((await run(["update-repo", "--repo", "acme/widgets", "--slash-to", s.slashTo, "--min-amount", "1", "--timeout", "1d"])).code, 0);
+  assert.equal((await run(["update-repo", "--repo", "acme/widgets", "--min-amount", "1", "--timeout", "1d"])).code, 0);
 });
 
 test("a wrong maintainer key is an error (1), a malformed bond id is usage (2)", async () => {
@@ -181,6 +184,25 @@ test("a wrong maintainer key is an error (1), a malformed bond id is usage (2)",
   const r = await run(["slash", id]);
   assert.equal(r.code, 0);
   assert.match(r.err, /contract: .*\n.*slash\nmax fee: /);
+});
+
+test("slash says what happens to the deposit and that it is final, and asks first at a terminal", async () => {
+  const id = (await run([...POST, "--json"])).json()["bondId"];
+  s.bonds.get(id)!.maintainer = s.payer.publicKey();
+  const asked: string[] = [];
+  const no = await run(["slash", id], { confirm: async (q) => (asked.push(q), false) });
+  assert.equal(no.code, EXIT.FAILURE);
+  assert.match(no.err, /locked in the contract for good\. Nobody receives it\. This cannot be undone\.[\s\S]*nothing was signed/);
+  assert.equal(asked.length, 1);
+  assert.equal(s.sends, 1, "only the deposit was sent");
+  const dry = await run(["slash", id, "--dry-run"], { confirm: async () => assert.fail("a dry run signs nothing, so it asks nothing") });
+  assert.match(dry.out, /would be slashed: deposit locked/);
+  assert.equal(s.sends, 1);
+  const yes = await run(["slash", id, "--yes"], { confirm: async () => assert.fail("--yes skips the question") });
+  assert.equal(yes.code, 0, yes.err);
+  assert.match(yes.err, /cannot be undone/);
+  assert.match(yes.out, /slashed: deposit locked in the contract for good, nobody receives it/);
+  assert.equal(s.lastCall().method, "slash");
 });
 
 test("setup creates a private key file, funds it once, never prints the secret; post then finds the key", async () => {
