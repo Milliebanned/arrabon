@@ -18,7 +18,7 @@ export interface ExpectedCall {
 }
 
 /** Contract functions that need the signer's authority. Every other function must ask for none. */
-const SIGNED_METHODS = new Set(["register_repo", "update_repo", "post_bond", "accept", "slash"]);
+const SIGNED_METHODS = new Set(["register_repo", "update_repo", "post_bond", "accept", "slash", "trust"]);
 
 const invocation = (contract: string, method: string, args: xdr.ScVal[], subInvocations: xdr.SorobanAuthorizedInvocation[]) =>
   new xdr.SorobanAuthorizedInvocation({

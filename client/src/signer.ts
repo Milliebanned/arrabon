@@ -3,7 +3,7 @@ import { ConfigError } from "./errors.js";
 
 export type SignResult = string | { signedTxXdr: string; signerAddress?: string | undefined; error?: unknown };
 
-/** Same shape as Freighter's and Stellar Wallets Kit's signTransaction. */
+/** Same shape as Varial's and Stellar Wallets Kit's signTransaction. */
 export type SignTransaction = (xdr: string, opts: { networkPassphrase: string; address: string }) => Promise<SignResult>;
 
 /** Something that can sign a transaction for one account: a local key or a wallet. */
@@ -17,7 +17,7 @@ function checkAddress(publicKey: string): string {
   return publicKey;
 }
 
-/** Signer backed by a wallet, e.g. `externalSigner(address, freighter.signTransaction)`. */
+/** Signer backed by a wallet, e.g. `externalSigner(address, varial.signTransaction)`. */
 export function externalSigner(publicKey: string, signTransaction: SignTransaction): Signer {
   return { publicKey: checkAddress(publicKey), signTransaction };
 }

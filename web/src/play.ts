@@ -1,9 +1,9 @@
-import { newNonce, txExplorerUrl, type Bond, type Signer } from "../../client/src/browser.js";
+import { nativeTokenId, newNonce, TESTNET, txExplorerUrl, type Bond, type Signer } from "../../client/src/browser.js";
 import { client, errorText, fund, nowSecs, testSigner } from "./app.js";
 import { $, busy, h, link, show } from "./dom.js";
-import { duration, STAGE_TEXT, stageOf, xlm } from "./format.js";
-import { XLM_TOKEN } from "./config.js";
+import { duration, STAGE_TEXT, stageOf, decimal } from "./format.js";
 
+const XLM = nativeTokenId(TESTNET.passphrase);
 const DEPOSIT = 50_000_000n;
 const WINDOW = 60n;
 
@@ -93,12 +93,12 @@ export function startPlayground(): void {
     if (!repo) {
       const name = `practice/${newNonce().slice(0, 12)}`;
       await step("The maintainer writes the rules…", "Rules saved: 5 XLM deposit, 60 seconds to decide.", () =>
-        client.registerRepo(maintainer, { repo: name, token: XLM_TOKEN, minAmount: DEPOSIT, timeoutSecs: WINDOW }),
+        client.registerRepo(maintainer, { repo: name, token: XLM, minAmount: DEPOSIT, timeoutSecs: WINDOW }),
       );
       repo = name;
     }
     const posted = await step("The contributor locks 5 XLM…", "5 XLM is locked in the contract.", () =>
-      client.postBond(you, { repo, maintainer: maintainer.publicKey, githubLogin: "practice", expectedToken: XLM_TOKEN, cap: DEPOSIT }),
+      client.postBond(you, { repo, maintainer: maintainer.publicKey, githubLogin: "practice", expectedToken: XLM, cap: DEPOSIT }),
     );
     bondId = posted.bondId;
     bond = await client.getBond(bondId);
@@ -124,5 +124,5 @@ export function startPlayground(): void {
 
   const start = $<HTMLButtonElement>("play-start");
   start.addEventListener("click", () => void begin(start));
-  $("play-amount").textContent = `${xlm(DEPOSIT)} XLM`;
+  $("play-amount").textContent = `${decimal(DEPOSIT)} XLM`;
 }

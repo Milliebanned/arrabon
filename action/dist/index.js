@@ -80833,7 +80833,8 @@ function formatDuration(secs) {
   return `${secs} seconds`;
 }
 var TESTNET_XLM = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
-var amountOf = (units, token) => `${formatAmount(units)} ${token === TESTNET_XLM ? "testnet XLM" : "testnet tokens"}`;
+var TESTNET_USDC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
+var amountOf = (units, token) => `${formatAmount(units)} ${token === TESTNET_XLM ? "testnet XLM" : token === TESTNET_USDC ? "testnet USDC" : "testnet tokens"}`;
 var FOOTER = `
 
 ---
@@ -80873,12 +80874,12 @@ function howTo(c) {
   const lines = ["**How to post it**", ""];
   if (config2.helpUrl) lines.push(`**[Post the deposit in your browser](${helpLink(config2.helpUrl, { repo: config2.repo, login: submission.author.login, item: String(submission.number), ...more ? { amount: more } : {} }, "post")})**`, "", "Or use the command line (Node 22+, git):");
   else lines.push("With the command line (Node 22+, git):");
-  const funding = config2.token === TESTNET_XLM ? "It also gets free testnet XLM from Stellar's faucet (Friendbot), which covers the deposit and fees." : `It also gets free testnet XLM for fees. You need the deposit token as well: \`${config2.token}\`. If you cannot get that token, say so in a comment here and a maintainer can decide.`;
+  const funding = config2.token === TESTNET_XLM ? "It also gets free testnet XLM from Stellar's faucet (Friendbot), which covers the deposit and fees." : config2.token === TESTNET_USDC ? "It also gets free testnet XLM for fees and prepares the key to hold USDC. Get free testnet USDC from [Circle's faucet](https://faucet.circle.com): choose Stellar Testnet and paste the account that `setup` prints. Do that before the `post` step." : `It also gets free testnet XLM for fees. You need the deposit token as well: \`${config2.token}\`. If you cannot get that token, say so in a comment here and a maintainer can decide.`;
   lines.push(
     "",
     "```sh",
     `git clone ${PROJECT_URL} && cd arrabon/client && npm ci && npm run build`,
-    "node dist/cli.js setup",
+    `node dist/cli.js setup${config2.token === TESTNET_XLM ? "" : ` --token ${config2.token === TESTNET_USDC ? "USDC" : config2.token}`}`,
     `node dist/cli.js post --repo ${config2.repo} --login ${submission.author.login}${more ? ` --amount ${more}` : ""}`,
     "```",
     "",

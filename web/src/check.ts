@@ -1,8 +1,8 @@
 import { TESTNET, txExplorerUrl, type Bond, type Signer, type TxResult } from "../../client/src/browser.js";
-import { client, errorText, freighterSigner, fund, nowSecs, store, testSigner } from "./app.js";
+import { client, errorText, walletSigner, fund, nowSecs, store, testSigner } from "./app.js";
 import { $, busy, h, link, show } from "./dom.js";
-import { duration, short, STAGE_TEXT, stageOf, when, xlm, type Prefill } from "./format.js";
-import { XLM_TOKEN } from "./config.js";
+import { duration, short, STAGE_TEXT, stageOf, when, decimal, type Prefill } from "./format.js";
+import { symbolOf } from "./config.js";
 
 export function startCheck(prefill: Prefill): { refreshList: () => void } {
   const form = $<HTMLFormElement>("check-form");
@@ -52,7 +52,7 @@ export function startCheck(prefill: Prefill): { refreshList: () => void } {
         }
         armed = false;
         b.textContent = label;
-        void run(b, "Waiting for Freighter…", async () => act(await freighterSigner()));
+        void run(b, "Waiting for Varial…", async () => act(await walletSigner()));
       });
       return b;
     };
@@ -74,7 +74,7 @@ export function startCheck(prefill: Prefill): { refreshList: () => void } {
         h("dt", {}, "Project"),
         h("dd", {}, bond.repo),
         h("dt", {}, "Amount"),
-        h("dd", {}, bond.token === XLM_TOKEN ? `${xlm(bond.amount)} test XLM` : `${xlm(bond.amount)} of token ${short(bond.token)}`),
+        h("dd", {}, `${decimal(bond.amount)} ${symbolOf(bond.token) ? `test ${symbolOf(bond.token)}` : `of token ${short(bond.token)}`}`),
         h("dt", {}, "Paid by"),
         h("dd", {}, link(`${TESTNET.explorerBase}/account/${bond.payer}`, short(bond.payer))),
         h("dt", {}, "Locked"),
@@ -88,7 +88,7 @@ export function startCheck(prefill: Prefill): { refreshList: () => void } {
         h(
           "div",
           { class: "maintainer" },
-          h("p", {}, `For the maintainer: sign with the Freighter account ${short(bond.maintainer)}. The contract refuses anyone else.`),
+          h("p", {}, `For the maintainer: sign with the Varial account ${short(bond.maintainer)}. The contract refuses anyone else.`),
           h("p", { class: "row" }, decide("Accept", "good", (s) => client.accept(s, id)), decide("Mark as spam", "bad", (s) => client.slash(s, id))),
         ),
       msg,

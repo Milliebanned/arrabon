@@ -1,7 +1,7 @@
 import type { Bond, RepoRecord } from "../../client/src/browser.js";
 
 /** 50000000n -> "5", 12500000n -> "1.25" */
-export function xlm(units: bigint): string {
+export function decimal(units: bigint): string {
   const whole = units / 10_000_000n;
   const frac = (units % 10_000_000n).toString().padStart(7, "0").replace(/0+$/, "");
   return `${whole.toLocaleString("en-US")}${frac ? `.${frac}` : ""}`;

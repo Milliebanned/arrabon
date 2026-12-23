@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   AmountCapError, CONTRACT_ERRORS, ContractError, RpcError, ValidationError, enforceCap, extractContractCode, formatAmount,
-  parseAmount, parseDuration, resolveCap, toBondError, txExplorerUrl, contractExplorerUrl, TESTNET, describeAmount, nativeTokenId,
+  parseAmount, parseDuration, resolveCap, toBondError, txExplorerUrl, contractExplorerUrl, TESTNET, describeAmount, nativeTokenId, parseToken, usdcTokenId,
 } from "../src/index.js";
 
 test("all contract error codes 1-13 map to named, readable messages", () => {
@@ -86,4 +86,12 @@ test("durations", () => {
 test("explorer links use stellar.expert testnet", () => {
   assert.equal(txExplorerUrl("abc"), "https://stellar.expert/explorer/testnet/tx/abc");
   assert.equal(contractExplorerUrl("CXYZ"), "https://stellar.expert/explorer/testnet/contract/CXYZ");
+});
+
+test("XLM and USDC are known by name; any other token is shown by its contract id", () => {
+  const p = TESTNET.passphrase;
+  assert.equal(usdcTokenId(), "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA");
+  assert.deepEqual([parseToken("usdc", p), parseToken(" XLM ", p), parseToken(usdcTokenId(), p)], [usdcTokenId(), nativeTokenId(p), usdcTokenId()]);
+  assert.equal(describeAmount(50_000_000n, usdcTokenId(), p), "5.0000000 USDC");
+  assert.throws(() => parseToken("USDT", p), ValidationError);
 });

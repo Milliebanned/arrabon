@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Arrabon asks strangers for a small refundable deposit before their GitHub pull request or issue is reviewed. Good work gets it back. Spam doesn't. Built on Stellar.">
-<title>Arrabon</title>
+<meta name="description" content="Arrabon protects Stellar's open source projects from spam pull requests. Newcomers lock a small refundable deposit on Stellar. Accepted work gets it back. Spam doesn't.">
+<title>Arrabon: spam protection for Stellar's open source projects</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="landing.css">
@@ -18,6 +18,7 @@
   <header>
     <a class="brand" href="./"><svg viewBox="3 4 26 24" aria-hidden="true"><path d="M12 4h8l9 24h-7.5L16 12.5 10.5 28H3z"/><circle cx="16" cy="24" r="3"/></svg>Arrabon</a>
     <nav>
+      <a href="#why">The problem</a>
       <a href="#how">How it works</a>
       <a href="#pays">Who pays</a>
       <a href="#stellar">Stellar</a>
@@ -28,17 +29,27 @@
       <a class="btn sand" href="app/">Launch app</a>
     </div>
   </header>
-  <h1>A refundable deposit for <em>GitHub pull requests</em></h1>
-  <p class="lead">When a stranger sends work to your project, they first lock a small deposit in a Stellar smart contract. Accepted work gets it back. Spam doesn't.</p>
+  <h1>Spam protection for <em>Stellar's open source projects</em></h1>
+  <p class="lead">When someone new sends your project a pull request, they first lock a small deposit in a Stellar smart contract. Accepted work gets it back. Spam doesn't.</p>
   <p class="cta"><a class="btn blue" href="app/">Launch app</a><a class="btn white" href="#how">See how it works</a></p>
   <div class="ground" id="ground" role="img" aria-label="A coin standing at the centre of a rippling plain"></div>
   <p class="hint">Spin the coin, tap it, or touch the ground</p>
   <ul class="strip">
-    <li>Built on Stellar</li><li>Works on GitHub</li><li>Works for AI agents</li><li>Open source</li>
+    <li>Built on Stellar</li><li>Pay in XLM or USDC</li><li>Works for people and AI agents</li><li>Open source</li>
   </ul>
 </div>
 
 <main>
+<section id="why">
+  <h2>The problem <em>on Stellar</em></h2>
+  <p class="sub">Stellar's code is open, and anyone can send a change. Sending one is free. Checking one takes a maintainer's time.</p>
+  <ul class="grid three tilt">
+    <li><h3>A lot of work arrives at once</h3><p>Stellar Wave pays people to fix issues in Stellar projects. In its first ten days, almost 600 people had over 3,000 pull requests merged.</p><a href="https://www.drips.network/blog/posts/wave-2-changelog">Stellar Wave numbers</a></li>
+    <li><h3>Reviewers are short of time</h3><p>Stellar's own contributing rules say: "Maintainer and reviewer time is limited."</p><a href="https://github.com/stellar/.github/blob/HEAD/CONTRIBUTING.md">Stellar's contributing rules</a></li>
+    <li><h3>So strangers get turned away</h3><p>Those rules close unsolicited pull requests and report them as spam. Arrabon gives a project another choice: let newcomers in, with a deposit.</p><a href="#how">See how it works</a></li>
+  </ul>
+</section>
+
 <section id="what">
   <h2>What happens to <em>the money</em></h2>
   <p class="sub">Press a result and watch where the deposit goes.</p>
@@ -79,7 +90,7 @@
     <div><dt>Your team and past contributors</dt><dd>Nothing</dd></div>
     <div><dt>People you've vouched for in a <a href="https://github.com/mitchellh/vouch">Vouch</a> list</dt><dd>Nothing</dd></div>
     <div><dt>Newcomers with three merged pull requests in other established projects</dt><dd>Nothing</dd></div>
-    <div><dt>Everyone else</dt><dd>Your deposit, such as 5 XLM</dd></div>
+    <div><dt>Everyone else</dt><dd>Your deposit, such as 5 XLM or 5 USDC</dd></div>
     <div><dt>Someone whose earlier work is still undecided</dt><dd>Double each time, up to 16 times</dd></div>
   </dl>
 </section>
@@ -87,14 +98,14 @@
 <section>
   <h2>Who <em>uses it</em></h2>
   <ul class="grid three tilt">
-    <li><h3>Maintainers</h3><p>Set your deposit on Stellar and add the bot to your repository. It comments, labels and closes for you, and never holds money.</p><a href="https://github.com/Milliebanned/arrabon/tree/main/action#readme">Add it to your project</a></li>
+    <li><h3>Stellar project maintainers</h3><p>Set your deposit in XLM or USDC and add the bot to your GitHub repository. It comments, labels and closes for you, and never holds money.</p><a href="https://github.com/Milliebanned/arrabon/tree/main/action#readme">Add it to your project</a></li>
     <li><h3>Contributors</h3><p>See a project's rules and its past decisions before you pay. Then lock the deposit in your browser.</p><a href="app/#post">Pay a deposit</a></li>
     <li><h3>AI agents</h3><p>Your coding agent can read the rules and pay its own deposit, up to a spending limit that you set.</p><a href="https://github.com/Milliebanned/arrabon/tree/main/client#use-it-from-an-ai-agent-mcp">Connect your agent</a></li>
   </ul>
 </section>
 
 <section class="blue" id="stellar">
-  <h2>Why it runs on <em>Stellar</em></h2>
+  <h2>What Stellar <em>does here</em></h2>
   <p class="sub">The money is held by a smart contract on Stellar, not by us and not by the maintainer. The contract can only pay a deposit back to the person who paid it.</p>
   <div class="network" id="network" role="img" aria-label="A turning ball of connected dots: the computers that run the Stellar network"></div>
   <p class="hint">Each dot stands for a computer that runs Stellar. Tap to send a payment.</p>

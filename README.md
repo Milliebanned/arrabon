@@ -1,11 +1,23 @@
 # Arrabon
 
-[![The Arrabon website: a refundable deposit for GitHub pull requests](docs/img/landing.png)](https://milliebanned.github.io/arrabon/)
+[![The Arrabon website: spam protection for Stellar's open source projects](docs/img/landing.png)](https://milliebanned.github.io/arrabon/)
 
-**Before a stranger's pull request or issue gets reviewed, they lock a small deposit in a Stellar smart contract. Accepted work gets it back. Spam doesn't.**
+**Arrabon protects Stellar's open source projects from spam pull requests. Someone new locks a small deposit in a Stellar smart contract before their work is reviewed. Accepted work gets it back. Spam doesn't.**
 
-Open source maintainers are flooded with AI-written submissions that nobody checked. Sending one is free. Reading one takes a
-person's time. Arrabon makes the sender put down a deposit first. It works for people and for AI agents.
+## Who it is for
+
+Maintainers of open source projects on Stellar, and the people and AI agents who send them work.
+
+* **A lot of work arrives at once.** [Stellar Wave](https://www.drips.network/wave/stellar) pays people to fix issues in Stellar
+  projects. In its first ten days, almost 600 people had [over 3,000 pull requests merged](https://www.drips.network/blog/posts/wave-2-changelog).
+  Its organisers have since added limits "to curb spam".
+* **Reviewers are short of time.** [Stellar's contributing rules](https://github.com/stellar/.github/blob/HEAD/CONTRIBUTING.md)
+  say "Maintainer and reviewer time is limited", and that unsolicited pull requests "will be closed without an explanation and reported as spam".
+
+Arrabon gives a project another choice: let newcomers in, with a deposit. It runs on GitHub, where Stellar's code lives, so
+any other GitHub project can use it too.
+
+## What happens to the deposit
 
 There are three ways it can end, and the maintainer's decision is final:
 
@@ -64,7 +76,7 @@ A deposit belongs to one project and one GitHub name, and covers one submission.
 
 * The project's team, anyone with merged work there, and anyone on its [Vouch](https://github.com/mitchellh/vouch) list pay nothing.
 * Newcomers with three merged pull requests in other established projects pay nothing.
-* Everyone else pays the amount the project sets. It doubles for each earlier submission of theirs that is still undecided, up to
+* Everyone else pays the amount the project sets, in XLM or [USDC](https://developers.circle.com/stablecoins/usdc-contract-addresses). It doubles for each earlier submission of theirs that is still undecided, up to
   16 times, so sending in bulk gets expensive.
 
 We ran these rules over [750 pull requests from five well-known projects](study/README.md). They would have asked for a deposit on 122.
@@ -77,6 +89,7 @@ deposit is only ever paid back to the person who paid it. Not the maintainer, no
 * **It is cheap.** Posting a deposit cost at most 0.04 XLM in our runs ([receipts](evidence/tx/)).
 * **It is fast.** A payment is confirmed in seconds.
 * **It is safe for agents.** A signature covers one call and one transfer. Our tools check both and refuse to sign anything more.
+* **It takes XLM or USDC.** USDC tracks the dollar, so a project can set a deposit whose value stays steady.
 * **It is public.** Anyone can look up a deposit and every decision a maintainer has made.
 
 ## Live examples
@@ -106,7 +119,7 @@ cap how many one account can have open. Arrabon puts a price on each one, and wo
 
 ## Tests
 
-51 contract tests, 84 for the command and MCP server, 202 for the GitHub Action, 10 for the web page.
+51 contract tests, 87 for the command and MCP server, 203 for the GitHub Action, 10 for the web page.
 [`break-the-contract.py`](scripts/break-the-contract.py) breaks the contract in 34 ways, one at a time. The tests catch all 34.
 [`AGENTS.md`](AGENTS.md) has the commands.
 

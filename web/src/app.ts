@@ -1,5 +1,5 @@
 import { createBondClient, ensureFunded, externalSigner, newSecret, signerFromSecret, TESTNET, toBondError, type Signer } from "../../client/src/browser.js";
-import { getNetwork, isConnected, requestAccess, signTransaction } from "@stellar/freighter-api";
+import { getNetwork, isConnected, requestAccess, signTransaction } from "@stellar/varial-sdk";
 import { Store } from "./store.js";
 
 export const client = createBondClient();
@@ -11,13 +11,13 @@ export const testSigner = (who: "you" | "maintainer"): Signer => signerFromSecre
 /** Give an account free test XLM if it does not exist yet. */
 export const fund = (address: string) => ensureFunded(client, address);
 
-export async function freighterSigner(): Promise<Signer> {
+export async function walletSigner(): Promise<Signer> {
   const c = await isConnected();
-  if (c.error || !c.isConnected) throw new Error("Freighter was not found in this browser. Install it from freighter.app, or use the free test account.");
+  if (c.error || !c.isConnected) throw new Error("Varial was not found in this browser. Install it from varialwallet.com, or use the free test account.");
   const access = await requestAccess();
-  if (access.error || !access.address) throw new Error("Freighter did not share an address.");
+  if (access.error || !access.address) throw new Error("Varial did not share an address.");
   const net = await getNetwork();
-  if (net.error || net.networkPassphrase !== TESTNET.passphrase) throw new Error("Freighter is set to another network. Switch it to Test Net and try again.");
+  if (net.error || net.networkPassphrase !== TESTNET.passphrase) throw new Error("Varial is set to another network. Switch it to Test Net and try again.");
   return externalSigner(access.address, async (xdr, opts) => {
     const r = await signTransaction(xdr, opts);
     return r.error ? { signedTxXdr: "", error: r.error } : { signedTxXdr: r.signedTxXdr, signerAddress: r.signerAddress };

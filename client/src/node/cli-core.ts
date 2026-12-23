@@ -3,14 +3,14 @@ import { StrKey } from "@stellar/stellar-sdk";
 import { formatAmount, parseAmount, parseDuration, resolveCap } from "../amount.js";
 import type { BondClient, WriteCallOptions } from "../client.js";
 import type { ConfigInput, Env } from "../config.js";
-import { MAX_TIMEOUT_SECS, MIN_TIMEOUT_SECS, OFFICIAL_CONTRACT_ID, SLASH_NOTICE } from "../constants.js";
+import { MAX_TIMEOUT_SECS, MIN_TIMEOUT_SECS, OFFICIAL_CONTRACT_ID, SLASH_NOTICE, TESTNET } from "../constants.js";
 import { BondError, ConfigError, TransactionError, ValidationError, toBondError } from "../errors.js";
 import { txExplorerUrl } from "../explorer.js";
 import { assertTrustedContract, fetchRepoConfigFile, type FetchLike } from "../github.js";
 import { canonicalRepo, validateBondId, validateLogin, validateNonce } from "../id.js";
 import { serializeBond, serializeRepo } from "../serialize.js";
 import { publicKeyOnly, type Signer } from "../signer.js";
-import { describeAmount, nativeTokenId } from "../tokens.js";
+import { describeAmount, nativeTokenId, parseToken, tokenSymbol } from "../tokens.js";
 import type { RepoConfigFile, TxResult } from "../types.js";
 import { VERSION } from "../version.js";
 import { loadRepoConfigFile } from "./config-file.js";
@@ -39,6 +39,7 @@ Usage: arrabon <command> [options]
 
 Start here:
   setup           create a testnet key file (or reuse it) and fund it with free test XLM
+                  --token USDC also lets the account hold test USDC
   post            --repo owner/name --login <github-login>   lock a deposit, print the line to paste
 
 Submitters:
@@ -47,7 +48,7 @@ Submitters:
   claim-timeout <bond-id>   refund the payer after the deadline (anyone may call it)
 
 Maintainers:
-  register        --repo owner/name --min-amount 10 --timeout 14d [--token XLM]
+  register        --repo owner/name --min-amount 10 --timeout 14d [--token XLM|USDC|C...]
   update-repo     --repo owner/name --min-amount 10 --timeout 14d [--inactive]
   accept <bond-id>          refund the payer
   slash <bond-id>           mark it as spam: the deposit is locked in the contract for good.
@@ -263,15 +264,26 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
         const path = v["key-file"] ?? ctx.keyFile ?? defaultKeyFile();
         const { signer: s, created } = loadOrCreateKeyFile(path, warn);
         if (!json) warn(`${created ? "created" : "using"} key file ${path}`);
-        const { account, funded } = await ensureFunded(client(), s.publicKey, { fetch: ctx.fetch });
+        const c = client();
+        const token = parseToken(v.token ?? "XLM", c.passphrase);
+        const { account, funded } = await ensureFunded(c, s.publicKey, { fetch: ctx.fetch });
+        let tokenBalance: bigint | undefined;
+        if (token !== nativeTokenId(c.passphrase)) {
+          const held = await c.tokenBalance(s.publicKey, token);
+          if (held === null) await c.trustToken(s, token, review);
+          tokenBalance = held ?? 0n;
+        }
+        const needsUsdc = tokenBalance === 0n && tokenSymbol(token, c.passphrase) === "USDC";
         out(
           [
             `account:  ${s.publicKey}`,
             `balance:  ${formatAmount(account.balance)} XLM${funded ? " (just funded by Friendbot)" : ""}`,
+            ...(tokenBalance === undefined ? [] : [`          ${describeAmount(tokenBalance, token, c.passphrase)}`]),
+            ...(needsUsdc ? ["", `Get free test USDC at ${TESTNET.usdcFaucetUrl}: choose Stellar Testnet and paste the account above.`] : []),
             "",
             `Next: arrabon post --repo owner/name --login <your-github-login>${v["key-file"] ? ` --key-file ${path}` : ""}`,
           ],
-          { account: s.publicKey, keyFile: path, created, funded, balance: account.balance },
+          { account: s.publicKey, keyFile: path, created, funded, balance: account.balance, ...(tokenBalance === undefined ? {} : { token, tokenBalance }) },
         );
         return EXIT.OK;
       }
@@ -280,8 +292,7 @@ export async function runCli(argv: string[], ctx: CliContext): Promise<number> {
         const repo = canonicalRepo(need(v.repo ?? v.github, "--repo"));
         const rules = rulesArgs();
         const c = client();
-        const token = v.token === undefined || v.token.toUpperCase() === "XLM" ? nativeTokenId(c.passphrase) : v.token;
-        if (!StrKey.isValidContract(token)) throw new ValidationError('--token must be "XLM" or a C... token contract.');
+        const token = parseToken(v.token ?? "XLM", c.passphrase);
         const s = signer();
         const r = await c.registerRepo(s, { repo, token, ...rules }, review);
         out([`${r.dryRun ? "would register" : "registered"} ${repo}`, `maintainer:  ${s.publicKey}`, `minimum:     ${describeAmount(rules.minAmount, token, c.passphrase)}`, ...txLines(r)], { repo, maintainer: s.publicKey, token, ...rules, ...r });

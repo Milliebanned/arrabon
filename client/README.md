@@ -15,8 +15,12 @@ npm link        # optional: puts arrabon and arrabon-mcp on your PATH; otherwise
 
 ```sh
 arrabon setup                                          # makes a testnet key file, funds it with free test XLM
+arrabon setup --token USDC                             # only if the project asks for USDC: lets the account hold it
 arrabon post --repo owner/name --login your-github-login
 ```
+
+Free test USDC comes from [Circle's faucet](https://faucet.circle.com): choose Stellar Testnet and paste the account that
+`setup` prints.
 
 The deposit comes back if the maintainer accepts, or if nobody decides in time. If the maintainer marks it as spam, the
 deposit is locked in the contract for good. Nobody receives it.
@@ -39,7 +43,7 @@ The key lives in `~/.arrabon/testnet.key`, readable only by you. To use another,
 arrabon register --repo owner/name --min-amount 5 --timeout 14d
 ```
 
-The deposit token is XLM unless you pass `--token C...`. Then commit `.github/arrabon.json` (format:
+The deposit token is XLM unless you pass `--token USDC` or another token contract (`--token C...`). It cannot be changed later. Then commit `.github/arrabon.json` (format:
 [SPEC](../docs/SPEC.md), section 5) to your default branch, and settle bonds with `arrabon accept <bond-id>` or `arrabon slash <bond-id>`.
 
 `slash` marks a submission as spam. The deposit is locked in the contract for good. Nobody receives it, not even you, and
@@ -76,7 +80,7 @@ tool call can change them:
 | `BOND_MAX_AMOUNT` | one bond | none: without it `post_bond` refuses |
 | `BOND_BUDGET_TOTAL` | all deposits ever posted, per token; refunds do not restore it | 5 x `BOND_MAX_AMOUNT` |
 | `BOND_MAX_OPEN` | unsettled bonds at once | 3 |
-| `BOND_TOKENS` | tokens it may pay with (`XLM` or `C...`, comma-separated) | `XLM` |
+| `BOND_TOKENS` | tokens it may pay with (`XLM`, `USDC` or `C...`, comma-separated) | `XLM` |
 | `BOND_MAX_FEE` / `BOND_FEE_BUDGET` | network fee of one transaction / of all, in XLM | 100 / 5 x `BOND_MAX_FEE` |
 | `BOND_ALLOW_DUPLICATES` | `1` allows several unsettled bonds for the same repo and login | off |
 | `BOND_MAINTAINER` | only repos run by this maintainer | any |
@@ -97,7 +101,7 @@ import { createBondClient, externalSigner, loadRepoPolicy } from "arrabon-client
 
 const client = createBondClient();
 const { file, rules } = await loadRepoPolicy(client, "owner/name"); // the repo's own file, checked against the chain
-const signer = externalSigner(address, wallet.signTransaction);      // Freighter-style
+const signer = externalSigner(address, wallet.signTransaction);      // Varial-style
 const bond = await client.postBond(signer, {
   repo: file.repo, maintainer: file.maintainer, githubLogin: "octocat",
   expectedToken: rules.token, cap: rules.minAmount,

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { Keypair, Networks, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { expectedAuth } from "../src/auth-check.js";
-import { BondError, TransactionError, externalSigner, publicKeyOnly, type PostBondOptions } from "../src/index.js";
+import { BondError, TransactionError, externalSigner, publicKeyOnly, usdcTokenId, type PostBondOptions } from "../src/index.js";
 import { BOND_CONTRACT, CLASSIC_TOKEN, RpcServerDouble, XLM } from "./rpc-server-double.js";
 
 const NONCE = "00112233445566778899aabbccddeeff";
@@ -252,4 +252,25 @@ test("unknown extra fields from a newer contract are ignored", async () => {
   assert.equal(c.valid, true);
   assert.deepEqual(Object.keys(c.bond!).sort(), ["amount", "createdAt", "deadline", "maintainer", "payer", "repo", "status", "token"]);
   assert.deepEqual(Object.keys(c.repoConfig!).sort(), ["active", "maintainer", "minAmount", "timeoutSecs", "token"]);
+});
+
+test("setting an account up for a token asks the token contract for exactly that, and nothing else gets signed", async () => {
+  const usdc = usdcTokenId();
+  const r = await s.client().trustToken(s.signer(), usdc);
+  assert.equal(r.contract, usdc);
+  assert.deepEqual([s.lastCall().method, s.lastCall().values], ["trust", [s.payer.publicKey()]]);
+  const before = s.sent.length;
+  s.tamperAuth = (auth, { args }) => auth.concat(expectedAuth({ contract: usdc, method: "trust", args }));
+  await assert.rejects(s.client().trustToken(s.signer(), usdc), { name: "AuthMismatch" });
+  assert.equal(s.sent.length, before);
+});
+
+test("a token balance tells an account that is not set up from an empty one", async () => {
+  const usdc = usdcTokenId();
+  s.tokenBalance = 0n;
+  assert.equal(await s.client().tokenBalance(s.payer.publicKey(), usdc), 0n);
+  s.simError = { code: 13, by: usdc };
+  assert.equal(await s.client().tokenBalance(s.payer.publicKey(), usdc), null);
+  s.token = usdc;
+  await assert.rejects(s.client().postBond(s.signer(), opts()), /setup --token USDC/);
 });

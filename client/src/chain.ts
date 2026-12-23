@@ -100,7 +100,7 @@ export class StellarTransport implements Transport {
   }
 
   async write(method: string, args: xdr.ScVal[], signer: Signer, opts: WriteOptions): Promise<WriteOutcome> {
-    const contract = this.#cfg.contractId;
+    const contract = opts.contract ?? this.#cfg.contractId;
     let account: Account;
     try {
       account = await this.#server.getAccount(signer.publicKey);

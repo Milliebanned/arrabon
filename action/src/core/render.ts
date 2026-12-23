@@ -44,9 +44,11 @@ export interface RenderContext {
 
 /** Native XLM as a token contract on testnet. */
 export const TESTNET_XLM = 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC';
+/** Circle's test USDC as a token contract on testnet. */
+export const TESTNET_USDC = 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA';
 
 const amountOf = (units: bigint, token: string): string =>
-  `${formatAmount(units)} ${token === TESTNET_XLM ? 'testnet XLM' : 'testnet tokens'}`;
+  `${formatAmount(units)} ${token === TESTNET_XLM ? 'testnet XLM' : token === TESTNET_USDC ? 'testnet USDC' : 'testnet tokens'}`;
 
 const FOOTER =
   `\n\n---\n<sub>[Arrabon](${PROJECT_URL}) runs on Stellar testnet, where tokens have no monetary value. ` +
@@ -94,12 +96,14 @@ function howTo(c: RenderContext): string {
   const funding =
     config.token === TESTNET_XLM
       ? 'It also gets free testnet XLM from Stellar\'s faucet (Friendbot), which covers the deposit and fees.'
-      : `It also gets free testnet XLM for fees. You need the deposit token as well: \`${config.token}\`. If you cannot get that token, say so in a comment here and a maintainer can decide.`;
+      : config.token === TESTNET_USDC
+        ? 'It also gets free testnet XLM for fees and prepares the key to hold USDC. Get free testnet USDC from [Circle\'s faucet](https://faucet.circle.com): choose Stellar Testnet and paste the account that `setup` prints. Do that before the `post` step.'
+        : `It also gets free testnet XLM for fees. You need the deposit token as well: \`${config.token}\`. If you cannot get that token, say so in a comment here and a maintainer can decide.`;
   lines.push(
     '',
     '```sh',
     `git clone ${PROJECT_URL} && cd arrabon/client && npm ci && npm run build`,
-    'node dist/cli.js setup',
+    `node dist/cli.js setup${config.token === TESTNET_XLM ? '' : ` --token ${config.token === TESTNET_USDC ? 'USDC' : config.token}`}`,
     `node dist/cli.js post --repo ${config.repo} --login ${submission.author.login}${more ? ` --amount ${more}` : ''}`,
     '```',
     '',

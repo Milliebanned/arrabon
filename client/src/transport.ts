@@ -22,6 +22,8 @@ export interface Review {
 
 export interface WriteOptions {
   dryRun: boolean;
+  /** Call this contract instead of the bond contract. Used only to set an account up for a token. */
+  contract?: string | undefined;
   /** The only token movement the signer may authorize. */
   transfer?: ExpectedTransfer | undefined;
   /** Runs after simulation and all checks, before signing. Throwing (or rejecting) cancels. */

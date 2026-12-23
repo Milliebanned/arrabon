@@ -111,7 +111,7 @@ Read from the default branch, so only people who can push there can change it.
 | `contract` | yes | Arrabon contract (`C...`) |
 | `repo` | yes | `owner/name` in lowercase, at most 128 characters |
 | `maintainer` | yes | `G...` address that registered the repo |
-| `token` | yes | deposit token (`C...`); must match the chain |
+| `token` | yes | deposit token contract (`C...`); must match the chain. Test XLM: `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`. Test USDC: `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | `enforceFrom` | no, recommended | date such as `2026-12-22`; older submissions never need a bond |
 | `graceHours` | no | hours between notice and closing, default `24` |
 | `trusted` | no | logins that need no bond, default `dependabot[bot]`, `renovate[bot]`, `github-actions[bot]` |

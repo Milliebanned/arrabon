@@ -63,7 +63,8 @@ one defence at a time (34 ways), and the tests must fail every time.
    ([Stellar docs](https://developers.stellar.org/docs/learn/fundamentals/contract-development/storage/state-archival)).
    Archival can cost a fee; it cannot lose a deposit. A testnet reset would wipe everything.
 8. **Frozen or clawed-back tokens.** If a token issuer freezes the contract's balance or claws it back, the refund
-   fails. Only plain Stellar asset contracts without those flags are supported; native XLM, used by the demo repos, has no issuer and so cannot be frozen.
+   fails. Native XLM, used by the demo repos, has no issuer and so cannot be frozen. Circle's USDC cannot be clawed back, but Circle can freeze a holder, including this contract.
+   A payer who stops holding a token cannot be refunded in it until they set their account up for it again.
    A hostile issuer is the payer's risk to check, which is why the client prints the token before it signs.
 9. **Bond-id squatting.** Anyone who sees an id before it is used can occupy it at almost no cost, by bonding it to a
    repo of their own with a worthless token. No money is at risk: the victim's `post_bond` fails with

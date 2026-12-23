@@ -1,8 +1,8 @@
-import { loadRepoPolicy, toBondError, txExplorerUrl, type RepoPolicy, type RepoRecord, type Signer } from "../../client/src/browser.js";
-import { client, errorText, freighterSigner, fund, nowSecs, store, testSigner } from "./app.js";
+import { loadRepoPolicy, TESTNET, toBondError, txExplorerUrl, type RepoPolicy, type RepoRecord, type Signer } from "../../client/src/browser.js";
+import { client, errorText, walletSigner, fund, nowSecs, store, testSigner } from "./app.js";
 import { $, busy, copyButton, h, link, show } from "./dom.js";
-import { depositToPay, duration, itemUrl, newIssueUrl, record, when, xlm, type Prefill } from "./format.js";
-import { SANDBOX, XLM_TOKEN } from "./config.js";
+import { depositToPay, duration, itemUrl, newIssueUrl, record, when, decimal, type Prefill } from "./format.js";
+import { SANDBOX, symbolOf } from "./config.js";
 
 export function startPost(prefill: Prefill, onPosted: () => void): void {
   const form = $<HTMLFormElement>("post-form");
@@ -32,9 +32,10 @@ export function startPost(prefill: Prefill, onPosted: () => void): void {
   const drawRules = (repo: string, { file, rules }: RepoPolicy, rec: RepoRecord) => {
     const window = Number(rules.timeoutSecs);
     if (!rules.active) return show(rulesBox, h("p", {}, "This project is not taking deposits right now, so you do not need one."));
-    if (rules.token !== XLM_TOKEN) return show(rulesBox, h("p", {}, "This project asks for a token other than test XLM. This page only handles XLM; the command line tool handles other tokens."));
+    const symbol = symbolOf(rules.token);
+    if (!symbol) return show(rulesBox, h("p", {}, "This project asks for a token this page does not know. It handles XLM and USDC. The command line tool handles other tokens."));
     const units = depositToPay(rules.minAmount, repo === prefill.repo ? prefill.amount : undefined);
-    const amount = `${xlm(units)} XLM`;
+    const amount = `${decimal(units)} ${symbol}`;
     const wallet = h("input", { type: "radio", name: "payer", value: "wallet" });
     const lock = h("button", { type: "button", class: "primary" }, `Lock ${amount}`);
     show(
@@ -43,7 +44,7 @@ export function startPost(prefill: Prefill, onPosted: () => void): void {
         "dl",
         { class: "facts" },
         h("dt", {}, "Deposit"),
-        h("dd", {}, `${amount}, free test money${units > rules.minAmount ? `. The usual deposit is ${xlm(rules.minAmount)} XLM. The bot's comment asked for more on #${prefill.item}, because nobody has decided yet on earlier submissions from the same person` : ""}`),
+        h("dd", {}, `${amount}, free test money${units > rules.minAmount ? `. The usual deposit is ${decimal(rules.minAmount)} ${symbol}. The bot's comment asked for more on #${prefill.item}, because nobody has decided yet on earlier submissions from the same person` : ""}`),
         h("dt", {}, "You get it back"),
         h("dd", {}, `When the maintainer accepts, or if there is no decision in ${duration(window)} (${when(nowSecs() + window)} if you lock it now).`),
         h("dt", {}, "You lose it"),
@@ -56,11 +57,11 @@ export function startPost(prefill: Prefill, onPosted: () => void): void {
         {},
         h("legend", {}, "Pay from"),
         h("label", {}, h("input", { type: "radio", name: "payer", value: "test", checked: true }), " A free test account kept in this browser"),
-        h("label", {}, wallet, " My Freighter wallet, set to Test Net"),
+        h("label", {}, wallet, " My Varial wallet, set to Test Net"),
       ),
       lock,
     );
-    lock.addEventListener("click", () => void busy(lock, "Locking… this takes a few seconds", () => post(lock, repo, file.maintainer, rules, units, () => (wallet.checked ? freighterSigner() : Promise.resolve(testSigner("you"))))));
+    lock.addEventListener("click", () => void busy(lock, "Locking… this takes a few seconds", () => post(lock, repo, file.maintainer, rules, units, () => (wallet.checked ? walletSigner() : Promise.resolve(testSigner("you"))))));
   };
 
   const post = async (lock: HTMLElement, repo: string, maintainer: string, rules: RepoPolicy["rules"], amount: bigint, getSigner: () => Promise<Signer>) => {
@@ -74,6 +75,11 @@ export function startPost(prefill: Prefill, onPosted: () => void): void {
     try {
       const signer = await getSigner();
       await fund(signer.publicKey);
+      if (symbolOf(rules.token) === "USDC") {
+        const held = await client.tokenBalance(signer.publicKey, rules.token);
+        if (held === null) await client.trustToken(signer, rules.token);
+        if ((held ?? 0n) < amount) return drawNeedsUsdc(signer.publicKey, amount, held ?? 0n);
+      }
       const pending = store.pending(client.contractId, signer.publicKey, repo, login);
       const earlier = pending.get();
       const r = await client.postBond(signer, {
@@ -101,6 +107,20 @@ export function startPost(prefill: Prefill, onPosted: () => void): void {
         err.recovery?.submitted === "maybe" && h("p", {}, "The deposit may still have gone through. Press the button again: it checks first and will not lock a second one."),
       );
     }
+  };
+
+  /** Circle's faucet asks for a person, so the page can only say where to go and with which address. */
+  const drawNeedsUsdc = (address: string, amount: bigint, held: bigint) => {
+    const box = h(
+      "div",
+      { class: "done-box", tabindex: "-1" },
+      h("h3", {}, "Get free test USDC first"),
+      h("p", {}, `This account holds ${decimal(held)} USDC and the deposit is ${decimal(amount)} USDC. Nothing has been locked. Open Circle's faucet, choose Stellar Testnet and paste this address:`),
+      h("p", { class: "marker" }, h("code", {}, address), copyButton(address)),
+      h("p", { class: "row" }, link(TESTNET.usdcFaucetUrl, "Open Circle's faucet"), " Then come back and press the lock button again."),
+    );
+    show(result, box);
+    box.focus();
   };
 
   const drawDone = (repo: string, marker: string, bondId: string, hash: string | undefined, already: boolean) => {

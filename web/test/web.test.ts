@@ -2,7 +2,7 @@ import { appLink } from "../src/forward.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { depositToPay, duration, newIssueUrl, prefillFrom, record, stageOf, xlm } from "../src/format.js";
+import { depositToPay, duration, newIssueUrl, prefillFrom, record, stageOf, decimal } from "../src/format.js";
 import { Store } from "../src/store.js";
 
 const kv = () => {
@@ -12,7 +12,7 @@ const kv = () => {
 const ID = "ab".repeat(32);
 
 test("amounts and durations read naturally", () => {
-  assert.deepEqual([xlm(50_000_000n), xlm(12_500_000n), xlm(1n), xlm(99_999_000_000_0n)], ["5", "1.25", "0.0000001", "99,999"]);
+  assert.deepEqual([decimal(50_000_000n), decimal(12_500_000n), decimal(1n), decimal(99_999_000_000_0n)], ["5", "1.25", "0.0000001", "99,999"]);
   assert.deepEqual([duration(1), duration(60), duration(3600), duration(86_400), duration(259_200), duration(-5)], ["1 second", "60 seconds", "60 minutes", "24 hours", "3 days", "0 seconds"]);
 });
 

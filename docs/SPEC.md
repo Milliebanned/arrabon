@@ -12,7 +12,7 @@ Every part must follow this file exactly, because they are built separately.
 | Soroban RPC | `https://soroban-testnet.stellar.org` |
 | Horizon | `https://horizon-testnet.stellar.org` |
 | Amounts | integers in the token's smallest unit, 7 decimals (`10000000` = 1.0000000) |
-| Bond token | any plain Stellar Asset Contract, chosen per repo. The demo repos use native testnet XLM (`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`), which Friendbot gives away free. |
+| Bond token | any plain Stellar Asset Contract, chosen per repo. The tools know two by name: XLM and Circle's test USDC (`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`). The demo repos use native testnet XLM (`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`), which Friendbot gives away free. |
 
 ## 2. Contract functions (`contracts/bond/src/lib.rs`)
 

@@ -2,7 +2,7 @@ import { Asset } from '@stellar/stellar-sdk';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decide } from '../src/core/decide';
-import { PROJECT_URL, TESTNET_XLM, formatAmount, formatDuration } from '../src/core/render';
+import { PROJECT_URL, TESTNET_USDC, TESTNET_XLM, formatAmount, formatDuration } from '../src/core/render';
 import { COMMENT_MARKER, EMPTY_STATE, hasCommentMarker, readState, withoutClosedFlag, writeHeader } from '../src/core/state';
 import type { DecideInput } from '../src/core/types';
 import { TOKEN, bondInfo, input, okConfig, repoInfo, submission } from './helpers';
@@ -35,7 +35,7 @@ test('H6 the first comment gives a stranger everything needed', () => {
   assert.match(b, /\*\*1 testnet tokens\*\*/);
   assert.match(b, /You get it back/);
   assert.match(b, /If nobody decides within 1 day/);
-  assert.ok(b.includes('node dist/cli.js setup\nnode dist/cli.js post --repo acme/widgets --login Octocat\n'));
+  assert.ok(b.includes(`node dist/cli.js setup --token ${TOKEN}\nnode dist/cli.js post --repo acme/widgets --login Octocat\n`));
   assert.ok(!b.includes('--contract'), 'nobody is told to trust a contract named by a repo file');
   assert.ok(b.includes(PROJECT_URL));
   assert.doesNotMatch(b, /BOND_SECRET_KEY|export /);
@@ -60,6 +60,14 @@ test('a posted bond links the maintainer to the help page, only when one is conf
 test('only pull requests are told that a comment triggers the check', () => {
   assert.doesNotMatch(bodyOf(unbonded), /leave any comment/);
   assert.match(bodyOf({ ...unbonded, submission: submission({ body: 'x', kind: 'pull_request' }) }), /leave any comment here/);
+});
+
+test('USDC is named, with the setup step and the faucet it needs', () => {
+  assert.equal(TESTNET_USDC, new Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5').contractId('Test SDF Network ; September 2015'));
+  const b = bodyOf({ ...unbonded, config: okConfig({ token: TESTNET_USDC }), repoLookup: { kind: 'ok', value: repoInfo({ token: TESTNET_USDC }) } });
+  assert.match(b, /\*\*1 testnet USDC\*\*/);
+  assert.match(b, /cli\.js setup --token USDC\n/);
+  assert.match(b, /https:\/\/faucet\.circle\.com/);
 });
 
 test('H6 native XLM is named and its free source given', () => {

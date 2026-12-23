@@ -6,7 +6,7 @@ import { txExplorerUrl } from "./explorer.js";
 import { bondIdToBytes, canonicalRepo, deriveBondId, newNonce, validateBondId, validateLogin, validateNonce } from "./id.js";
 import { formatMarker } from "./marker.js";
 import type { Signer } from "./signer.js";
-import { describeAmount, nativeTokenId } from "./tokens.js";
+import { describeAmount, nativeTokenId, tokenSymbol } from "./tokens.js";
 import type { NativeAccount, Review, Transport } from "./transport.js";
 import { STATUS_LABELS, type Bond, type BondStatus, type RepoConfig, type RepoRecord, type TxResult } from "./types.js";
 
@@ -168,6 +168,17 @@ export class BondClient {
     return this.transport.nativeAccount(address);
   }
 
+  /** How much of a token an account holds, or null if it is not set up to hold that token yet. */
+  async tokenBalance(address: string, token: string): Promise<bigint | null> {
+    try {
+      return BigInt((await this.transport.read("balance", [addr(address)], token)) as bigint);
+    } catch (e) {
+      const err = toBondError(e);
+      if (err instanceof TokenError && err.contractId === token && err.tokenCode === 13) return null;
+      throw err;
+    }
+  }
+
   async getBond(bondId: string): Promise<Bond> {
     return decodeBond(await this.transport.read("get_bond", [bytes32(bondId)]));
   }
@@ -211,6 +222,11 @@ export class BondClient {
 
   async registerRepo(signer: Signer, p: { repo: string; token: string; minAmount: bigint; timeoutSecs: bigint }, opts: WriteCallOptions = {}): Promise<TxResult> {
     return this.#write("register_repo", [str(canonicalRepo(p.repo)), addr(signer.publicKey), addr(p.token), i128(p.minAmount), u64(p.timeoutSecs)], signer, opts);
+  }
+
+  /** Let the signer's account hold a token such as USDC (a "trustline"). Moves no money. Stellar sets 0.5 XLM aside while it exists. */
+  async trustToken(signer: Signer, token: string, opts: WriteCallOptions = {}): Promise<TxResult> {
+    return this.#write("trust", [addr(signer.publicKey)], signer, opts, undefined, token);
   }
 
   async updateRepo(signer: Signer, p: { repo: string; minAmount: bigint; timeoutSecs: bigint; active: boolean }, opts: WriteCallOptions = {}): Promise<TxResult> {
@@ -358,27 +374,28 @@ export class BondClient {
       return;
     }
     if (fee > 0n) return; // the token balance was already checked before simulation
-    let balance: bigint;
-    try {
-      balance = BigInt((await this.transport.read("balance", [addr(payer)], token)) as bigint);
-    } catch (e) {
-      throw this.#fundsFromToken(toBondError(e), payer, token, amount);
-    }
+    const balance = await this.tokenBalance(payer, token);
+    if (balance === null) throw this.#noTrustline(payer, token);
     if (balance < amount) throw new FundsError("InsufficientBalance", `Account ${payer} holds ${describeAmount(balance, token, this.passphrase)}, but the deposit is ${formatAmount(amount)}.`);
   }
 
   #fundsFromToken(e: BondError, payer: string, token: string, amount: bigint): BondError {
     if (!(e instanceof TokenError) || e.contractId !== token) return e;
-    if (e.tokenCode === 13) return new FundsError("NoTrustline", `Account ${payer} has no trustline for token ${token}. Add the trustline and get some of the token first.`);
+    if (e.tokenCode === 13) return this.#noTrustline(payer, token);
     if (e.tokenCode === 10) return new FundsError("InsufficientBalance", `Account ${payer} cannot cover a deposit of ${describeAmount(amount, token, this.passphrase)}.`);
     return e;
   }
 
-  async #write(method: string, args: xdr.ScVal[], signer: Signer, opts: WriteCallOptions, transfer?: ExpectedTransfer): Promise<TxResult> {
-    const out = await this.transport.write(method, args, signer, { dryRun: opts.dryRun ?? false, onReview: opts.onReview, transfer });
+  #noTrustline(payer: string, token: string): FundsError {
+    const usdc = tokenSymbol(token, this.passphrase) === "USDC";
+    return new FundsError("NoTrustline", `Account ${payer} is not set up to hold ${usdc ? "USDC" : `token ${token}`} yet. Run "arrabon setup --token ${usdc ? "USDC" : token}", then get some of it.`);
+  }
+
+  async #write(method: string, args: xdr.ScVal[], signer: Signer, opts: WriteCallOptions, transfer?: ExpectedTransfer, contract = this.contractId): Promise<TxResult> {
+    const out = await this.transport.write(method, args, signer, { dryRun: opts.dryRun ?? false, onReview: opts.onReview, transfer, contract });
     return {
       dryRun: out.dryRun,
-      contract: this.contractId,
+      contract,
       maxFeeStroops: out.maxFeeStroops,
       ...(out.hash !== undefined ? { hash: out.hash, explorerUrl: txExplorerUrl(out.hash) } : {}),
       ...(out.ledger !== undefined ? { ledger: out.ledger } : {}),
