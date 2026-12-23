@@ -25,3 +25,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: Milliebanned/arrabon/action@6a30bed153c71fded9303862563c32a409cc0561   # the same version as in arrabon.yml
+        with:
+          dry-run: 'false'        # set 'true' first to see what it would do in the log

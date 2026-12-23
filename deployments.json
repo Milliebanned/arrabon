@@ -209,6 +209,55 @@
       ]
     },
     {
+      "id": "pr15-post",
+      "hash": "01fd72f321d9f8a8e560b499cf8d071491267d0ee45bffca9d13f17aa1f66f6c",
+      "what": "Pull request #15: a raised deposit, 40 XLM",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "amount": "40.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "pr15-accept",
+      "hash": "c52df1d772a5f8db6ab727d95e5ffe7c882aa0405f6c641f778bf2dd6879ce35",
+      "what": "Pull request #15: merged, then paid back by \"arrabon settle\"",
+      "call": "accept",
+      "moves": [
+        {
+          "from": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "to": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+          "amount": "40.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "issue16-post",
+      "hash": "4a4c44f24ccf79afa4bd024cbaede2e8e54d03f9568342fa8f2493a23ec662f1",
+      "what": "Issue #16: a raised deposit, 80 XLM",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "amount": "80.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "issue16-slash",
+      "hash": "5a492834f7e663074bfdae39a32ca639c6fcb42e70fa588b78cd2edc4cd2ca88",
+      "what": "Issue #16: labelled as spam, then locked for good by the same \"arrabon settle\"",
+      "call": "slash",
+      "moves": []
+    },
+    {
       "id": "page-post",
       "hash": "d5191ae5db29cc010bde04e1ca14aadce1f104b364a96ff2e26b5e95c322830f",
       "what": "Deposit for the sandbox posted from the web page's form, never linked to an item",
@@ -270,7 +319,10 @@
     }
   ],
   "github": {
-    "pullRequest": "https://github.com/Milliebanned/submission-bond-sandbox/pull/7",
+    "pullRequests": [
+      "https://github.com/Milliebanned/submission-bond-sandbox/pull/7",
+      "https://github.com/Milliebanned/submission-bond-sandbox/pull/15"
+    ],
     "issues": [
       "https://github.com/Milliebanned/submission-bond-sandbox/issues/8",
       "https://github.com/Milliebanned/submission-bond-sandbox/issues/9",
@@ -278,7 +330,8 @@
       "https://github.com/Milliebanned/submission-bond-sandbox/issues/11",
       "https://github.com/Milliebanned/submission-bond-sandbox/issues/12",
       "https://github.com/Milliebanned/submission-bond-sandbox/issues/13",
-      "https://github.com/Milliebanned/submission-bond-sandbox/issues/14"
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/14",
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/16"
     ]
   },
   "superseded": [

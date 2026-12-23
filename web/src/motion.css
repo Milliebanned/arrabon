@@ -131,6 +131,19 @@
 .on .kept .safe { animation: shut 8s both infinite; }
 @keyframes shut { 0%, 32% { fill: var(--blue); stroke: var(--blue); transform: none; } 34% { transform: translateX(-4px); } 36% { transform: translateX(4px); } 38% { transform: translateX(-2px); } 40%, 92% { fill: var(--night); stroke: var(--night); transform: none; } 100% { fill: var(--blue); stroke: var(--blue); } }
 
+/* Why a maintainer would use it. */
+.route { fill: none; stroke: #ffffff73; stroke-width: 2.5; stroke-dasharray: 2 9; stroke-linecap: round; }
+.tagged rect { fill: var(--bright); } .fig .tagged text { fill: #fff; font-size: 12px; } .sealed .cap { font-size: 12px; opacity: .85; }
+.no-line { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; } .glass { fill: #ffffff24; stroke: #ffffff80; stroke-width: 1.5; } .fig .dark { fill: var(--blue); font-weight: 600; }
+.sorter .leave { opacity: .35; } .on .leave { animation: leave 8s calc(1.2s + var(--k) * .3s) both infinite cubic-bezier(.6, 0, .3, 1); } .on .keep { animation: keep 8s both infinite cubic-bezier(.3, 0, .1, 1); }
+@keyframes leave { 0%, 6% { transform: none; opacity: 1; } 20%, 80% { transform: translateX(150px); opacity: 0; } 82% { transform: translateX(-150px); opacity: 0; } 94%, 100% { transform: none; opacity: 1; } }
+@keyframes keep { 0%, 30% { transform: none; } 40%, 82% { transform: scale(1.14); } 92%, 100% { transform: none; } }
+.on .turn { animation: turn 6s both infinite; } .on .stop-l, .on .stop-r { animation: pop 6s .9s both infinite; } .on .stop-r { animation-delay: 1.9s; }
+@keyframes turn { 0%, 10% { transform: none; } 14% { transform: translateX(-7px) rotate(-30deg); } 19%, 27% { transform: none; } 31% { transform: translateX(7px) rotate(30deg); } 36%, 100% { transform: none; } }
+.on .slot { animation: fall 9s calc(var(--k) * .55s) both infinite; }
+.on .round { animation: round 7s both infinite; }
+@keyframes round { 0%, 8% { transform: none; animation-timing-function: ease-in; } 21% { transform: translate(111px, -48px) rotate(.5turn); animation-timing-function: ease-out; } 34%, 50% { transform: translateX(223px) rotate(1turn); animation-timing-function: ease-in; } 63% { transform: translate(111px, 48px) rotate(.5turn); animation-timing-function: ease-out; } 76%, 100% { transform: none; } }
+
 .four li:nth-child(2) { --s: 2.75s; } .four li:nth-child(3) { --s: 5.5s; } .four li:nth-child(4) { --s: 8.25s; }
 .pays div:nth-child(2) { --n: 1; } .pays div:nth-child(3) { --n: 2; } .pays div { --n: 0; }
 

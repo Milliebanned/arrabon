@@ -38,6 +38,9 @@ is a reason to try them, not proof that they work.**
 * **A deposit that doubles while earlier ones wait**: few people do this, and little of it was merged. One author had ten open
   at once in uv: 50 XLM at a flat 5 each, 555 XLM with doubling.
 
+After this study we made the first rule stricter: the three merges must now be in three different projects, and merges by a bot don't
+count. The table shows the rule as it was tested, so the current bot asks at least as many people as shown.
+
 The last row counts any earlier pull request that was still open; stars are today's, not those of the day.
 
 ## Method

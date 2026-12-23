@@ -119,7 +119,7 @@ Rules the checker applies, in order:
    cannot interfere, because rules are keyed by (repo, maintainer).
 3. Author is exempt (no bond needed) if their login is in `trusted` (case-insensitive), or their GitHub
    `author_association` is in `trustedAssociations`, or the item was opened before `enforceFrom`,
-   or the `vouchFile` vouches for them, or they have enough merged pull requests elsewhere (`trustMergedElsewhere`; not for
+   or the `vouchFile` vouches for them, or their pull requests were merged by people in enough different projects elsewhere (`trustMergedElsewhere`; not for
    someone the `vouchFile` denounces).
 4. Otherwise a valid bond is required. The amount is the contract's minimum, times `repeatMultiplier` for each earlier
    submission of the same author that waits for a deposit or a decision (open, or closed in the last week), at most 16 times. The notice records the amount;
@@ -147,9 +147,22 @@ Given author login `L`, nonce `n`:
 | `TimedOut` | `bond:expired` | nobody decided in time, refunded |
 | none | `bond:required` | comment with instructions |
 
-## 7. Behaviour guarantees
+## 7. How a maintainer's answer on GitHub reaches the contract
+
+`arrabon settle` reads every item labelled `bond:posted` and signs with the maintainer's key:
+
+| On GitHub | Call |
+|---|---|
+| Pull request merged, or label `accepted` | `accept` |
+| Label `spam` | `slash` |
+| Both, or a deposit that is settled, late, or for another repo or maintainer | skipped, with the reason |
+| Closed only | nothing: authors can close their own items |
+
+The bond id comes only from the hidden header of the bot's own comment, and is checked against the contract before anything is signed.
+
+## 8. Behaviour guarantees
 
 * The Action and the client never hold or ask for a secret key except in the explicit commands that sign
-  (`post_bond`, `accept`, `slash`, `register`). The Action only **reads** the chain.
+  (`post_bond`, `accept`, `slash`, `settle`, `register`). The Action only **reads** the chain.
 * Every command that signs prints the transaction hash and an explorer link.
 * Nothing is mocked in the shipped tools. Test doubles live only under `test/`, and are named as such.

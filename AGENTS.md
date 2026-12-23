@@ -14,7 +14,7 @@ node scripts/demo.mjs
 ```
 
 It installs, builds and serves the website. Open the address it prints (normally `http://localhost:4173`), press "Launch app", then
-"Lock a test deposit". Set `PORT` to use another port. Live version: https://milliebanned.github.io/arrabon/app/
+"Lock a test deposit". Set `PORT` to use another port, and `HOST=0.0.0.0` inside a container. Live version: https://milliebanned.github.io/arrabon/app/
 
 ## What this repo is
 
@@ -25,7 +25,7 @@ so a person or an AI agent can post one. Stellar **testnet only**, with free tes
 | Path | What | Language |
 |---|---|---|
 | `contracts/bond/` | the contract and its 51 tests (`src/lib.rs`, `src/test.rs`) | Rust, soroban-sdk 30.1.0 |
-| `client/` | library, `arrabon`, `arrabon-mcp` | TypeScript, Node 22.12+ |
+| `client/` | library, `arrabon` (`src/node/cli-commands.ts`, one function per command), `arrabon-mcp` | TypeScript, Node 22.12+ |
 | `web/` | the web page; bundles `client/src/browser.ts` | TypeScript, no framework |
 | `action/` | GitHub Action; `dist/index.js` is the committed bundle the runner executes | TypeScript |
 | `docs/SPEC.md` | the interface all parts share (function table, errors, bond id, config file) | |
@@ -45,13 +45,16 @@ python3 scripts/break-the-contract.py        # about 3 minutes: breaks the contr
 stellar contract build                       # optional; needs stellar-cli 30.x. Wasm 16.1 KB
 
 # client
-cd client && npm ci && npm run typecheck && npm test && npm run build     # 89 tests
+cd client && npm ci && npm run typecheck && npm test && npm run build     # 94 tests
 
 # action
-cd action && npm ci && npm run lint && npm test && npm run check-dist     # 203 tests; dist must match source
+cd action && npm ci && npm run lint && npm test && npm run check-dist     # 208 tests; dist must match source
 
 # web page (needs client/ installed first)
 cd web && npm ci && npm run typecheck && npm test && npm run build        # 12 tests
+
+# linter for client, action, web and scripts (rules in biome.json; also runs in CI)
+npx --yes @biomejs/biome@2.6.12 lint --error-on-warnings
 
 # on-chain evidence
 node scripts/verify-evidence.mjs             # needs network; --offline checks the archived copies only

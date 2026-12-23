@@ -90,8 +90,14 @@ decision, including closed or merged ones. If there are more, each run checks a 
 skipped. Without `enforceFrom`, items older than 7 days that were never checked are left alone, so installing does not
 notify a whole backlog.
 
-`GITHUB_TOKEN` allows 1,000 API requests per hour per repository. A run needs about one per checked item plus one per
-100 open items; on a very large repository lower `max-items` or run less often.
+`GITHUB_TOKEN` allows 1,000 API requests per hour per repository. A new item needs about 8 or 9 requests, later checks fewer.
+A run stops when fewer than 100 are left, says which items it postponed, and the next run carries on.
+
+### Answering a submission
+
+Merge it or add the label `accepted` to return the deposit; add the label `spam` to lock it. Then run
+[`arrabon settle --repo owner/name`](../client/README.md#run-a-repo) with your maintainer key. This Action cannot do that step, because it holds no key.
+Only people with triage or write access can merge or label. Closing does not count as an answer, because authors can close their own.
 
 ### When something cannot be read
 
@@ -101,7 +107,7 @@ notify a whole backlog.
 | GitHub cannot list the author's other items or merged work | The same, for a new submission or bond. A bond already linked keeps its status. |
 | Config missing | Warning; nothing is changed. |
 | Config invalid, or for another repository | The job fails and lists the problems. |
-| Not registered, or on-chain token differs from the config | Warning: not protected; nothing is changed. |
+| Not registered, or on-chain token differs from the config | Nothing is changed. The job fails and says the project is not protected, so it cannot look healthy by mistake. |
 
 ## Config: `.github/arrabon.json`
 
@@ -118,7 +124,7 @@ Read from the default branch, so only people who can push there can change it.
 | `graceHours` | no | hours between notice and closing, default `24` |
 | `trusted` | no | logins that need no bond, default `dependabot[bot]`, `renovate[bot]`, `github-actions[bot]` |
 | `trustedAssociations` | no | default `OWNER`, `MEMBER`, `COLLABORATOR`, `CONTRIBUTOR` (anyone with a merged commit) |
-| `trustMergedElsewhere` | no | someone with merged pull requests in other people's public projects needs no deposit. Default `{"pullRequests": 3, "minStars": 100}`; `false` turns it off |
+| `trustMergedElsewhere` | no | someone whose pull requests were merged in this many different public projects of other people needs no deposit. Merges made by a bot do not count. Default `{"pullRequests": 3, "minStars": 100}`; `false` turns it off |
 | `repeatMultiplier` | no | `1` to `4`, default `2`: the deposit doubles for each earlier submission of the same author that still waits, up to 16 times the minimum. `1` turns it off |
 | `vouchFile` | no | path of a [Vouch](https://github.com/mitchellh/vouch) list, such as `.github/VOUCHED.td`. Vouched people need no deposit; denounced people always do |
 | `helpUrl` | no | address of the Arrabon app, `https://milliebanned.github.io/arrabon/app/`. The comment links to it with the repo, login and number (or bond id) filled in |
@@ -149,14 +155,15 @@ Setting `trusted` or `trustedAssociations` replaces the default list. Inputs and
   Someone who paid on time is caught by this only if the bot could not run for half the window; they post again and get the old deposit back.
 * **Slow maintainers make it grow for honest people too.** The amount falls again as earlier submissions are decided, never rises
   after the notice, and stops for good after someone's first merge.
-* **Merged work elsewhere can be faked** by someone who controls a project with enough stars. Raise `minStars` if you see it.
+* **Merged work elsewhere can be faked** by someone with a hand in three projects that have enough stars. Projects that merge everything
+  automatically do not count, and three merges in one project count once. Raise `minStars` if you see it.
 * A private organisation member may appear to GitHub as a stranger. Add them to `trusted`.
 * A submitter whose bond expired and who adds a new one to a **pull request** is noticed only with the second workflow
   installed; the other checks skip settled items.
 * A closed pull request is checked for a newly added bond for 7 days after its last update.
 * Bonds are added by editing the description; comments are not read.
 * A scheduled or push run covers many items and can overlap with a run for one of them. Each item is read again right
-  before a comment, close or reopen, which leaves only a very small window for a duplicate comment.
+  before a comment, close or reopen. If two runs still comment at the same moment, the oldest comment stays and the other is deleted.
 
 ## Develop
 
@@ -174,6 +181,7 @@ npm run check-dist  # rebuild; fails if dist/ differs from git
 
 On 2026-12-23, in [a public sandbox](https://github.com/Milliebanned/submission-bond-sandbox) with the current contract (copies in [`evidence/github/`](../evidence/github/)):
 
+- [Pull request #15](https://github.com/Milliebanned/submission-bond-sandbox/pull/15) and [issue #16](https://github.com/Milliebanned/submission-bond-sandbox/issues/16): paid, then one merged and the other labelled `spam`, and both settled by one `arrabon settle`.
 - [Pull request #7](https://github.com/Milliebanned/submission-bond-sandbox/pull/7): labelled about 20 seconds after opening by the instant workflow, then paid, then accepted.
 - [Issue #8](https://github.com/Milliebanned/submission-bond-sandbox/issues/8): closed because nobody paid in time, reopened by a late deposit, then marked as spam and closed.
 - [Issue #9](https://github.com/Milliebanned/submission-bond-sandbox/issues/9): a deposit that belongs to #8 was refused, and the issue was closed when no new one came.
@@ -183,7 +191,7 @@ On 2026-12-23, in [a public sandbox](https://github.com/Milliebanned/submission-
 - [Issue #13](https://github.com/Milliebanned/submission-bond-sandbox/issues/13): opened while its author was on the sandbox's Vouch list, so nothing was asked. We removed the list
   afterwards and closed the issue by hand.
 
-The search for merged work elsewhere runs live, but no person who passes it has opened anything in the sandbox; that outcome is
+The search for merged work elsewhere is switched off in the sandbox so that everybody is asked. It ran live there before, but nobody who passes it has opened anything there; that outcome is
 covered by tests only.
 
 For the two closings, `graceHours` was set to 0.05 (3 minutes) and the check was started by hand. It is back at 24. With the

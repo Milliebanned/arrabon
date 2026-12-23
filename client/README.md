@@ -46,10 +46,20 @@ arrabon register --repo owner/name --min-amount 5 --timeout 14d
 ```
 
 The deposit token is XLM unless you pass `--token USDC` or another token contract (`--token C...`). It cannot be changed later. Then commit `.github/arrabon.json` (format:
-[SPEC](../docs/SPEC.md), section 5) to your default branch, and settle bonds with `arrabon accept <bond-id>` or `arrabon slash <bond-id>`.
+[SPEC](../docs/SPEC.md), section 5) to your default branch.
+
+To answer submissions, merge or label them on GitHub, then run:
+
+```sh
+arrabon settle --repo owner/name --dry-run     # shows what it would do
+arrabon settle --repo owner/name               # asks once, then settles all of them
+```
+
+A merged pull request or the label `accepted` returns the deposit. The label `spam` locks it. It reads GitHub without an account, up to 60
+requests an hour; set `GITHUB_TOKEN` for more, or for a private repo. To settle one deposit, use `arrabon accept <bond-id>` or `arrabon slash <bond-id>`.
 
 `slash` marks a submission as spam. The deposit is locked in the contract for good. Nobody receives it, not even you, and
-it cannot be undone, so at a terminal `slash` asks before it signs. `--yes` or `--json` skips the question.
+it cannot be undone, so `slash`, `settle` and `post` ask before they sign. `--yes` or `--json` skips the question; without a terminal one of them is required.
 
 `arrabon --help` lists every command and option. `--json` prints one object. Exit codes: 0 ok, 1 error, 2 usage,
 3 when `check` finds no usable bond.
@@ -67,7 +77,8 @@ The quick way: `arrabon agent --max-amount 10` creates the agent's key and print
       "args": ["/absolute/path/to/arrabon/client/dist/mcp.js"],
       "env": {
         "BOND_KEY_FILE": "/absolute/path/to/agent.key",
-        "BOND_MAX_AMOUNT": "10"
+        "BOND_MAX_AMOUNT": "10",
+        "BOND_MAX_FEE": "1"
       }
     }
   }
@@ -86,7 +97,7 @@ tool call can change them:
 | `BOND_BUDGET_TOTAL` | all deposits ever posted, per token; refunds do not restore it | 5 x `BOND_MAX_AMOUNT` |
 | `BOND_MAX_OPEN` | unsettled bonds at once | 3 |
 | `BOND_TOKENS` | tokens it may pay with (`XLM`, `USDC` or `C...`, comma-separated) | `XLM` |
-| `BOND_MAX_FEE` / `BOND_FEE_BUDGET` | network fee of one transaction / of all, in XLM | 100 / 5 x `BOND_MAX_FEE` |
+| `BOND_MAX_FEE` / `BOND_FEE_BUDGET` | network fee of one transaction / of all, in XLM | 100 / 5 x `BOND_MAX_FEE`; `arrabon agent` sets 1 |
 | `BOND_ALLOW_DUPLICATES` | `1` allows several unsettled bonds for the same repo and login | off |
 | `BOND_MAINTAINER` | only repos run by this maintainer | any |
 

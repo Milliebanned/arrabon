@@ -84,6 +84,11 @@ one defence at a time (34 ways), and the tests must fail every time.
 16. **Ways round the deposit, handled by the Action, not the contract:** paying early so the decision time is nearly over when the
     submission appears; pasting a deposit that was already refunded; closing each submission before opening the next to avoid the
     growing amount. Each has a test named `dodge:` in `action/test/run.test.ts`. Several GitHub accounts remain a way round the growing amount.
+17. **Buying a free pass.** Some public projects merge any pull request automatically. The exemption for merged work elsewhere therefore
+    counts different projects, not pull requests, and ignores merges made by a bot. Someone with a hand in three popular projects can still get it.
+18. **Flooding the bot.** Each new item costs GitHub requests, and a repository has 1,000 an hour. A run stops before they are used up,
+    reports what it postponed, and continues next time. A flood delays the bot; it cannot make it approve anything.
+19. **One maintainer key.** Whoever holds it can settle the project's open deposits: return them, or lock them. It can never take them. A team has to share the key.
 
 ## What protects the person who signs
 
@@ -94,7 +99,9 @@ A repo's file, issue text and the RPC server are all untrusted. The client (CLI,
   this amount. An extra transfer hidden in a hostile server's answer is refused;
 * pins token, amount and longest lock-up in the signature, and caps the network fee;
 * saves the nonce before signing, so a retry after a lost connection finds the first deposit instead of paying twice;
-* for agents, keeps per-deposit and total limits in the server's environment, where text the agent reads cannot reach them.
+* for agents, keeps per-deposit and total limits in the server's environment, where text the agent reads cannot reach them, and passes on
+  only GitHub names and known roles from a project's file, never its free text;
+* gives up on a server that does not answer within 20 seconds.
 
 The web page keeps its test keys in the browser's local storage. That is acceptable for free test money only.
 

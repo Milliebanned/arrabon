@@ -87,7 +87,7 @@ test("links to the app from before the landing page existed still arrive", () =>
 test("the guide's commands only ever contain plain values", () => {
   const ok = { repo: "https://github.com/Acme/Widgets.git", amount: "7.5", token: "USDC", days: "14" };
   assert.deepEqual(fill(ok), { repo: "Acme/Widgets", amount: "7.5", token: "USDC", days: "14" });
-  assert.deepEqual(fill({ repo: "a/b; rm -rf ~", amount: "$(id)", token: "`x`", days: "99" }), { repo: "owner/name", amount: "5", token: "XLM", days: "3" });
+  assert.deepEqual(fill({ repo: "a/b; rm -rf ~", amount: "$(id)", token: "`x`", days: "99" }), { repo: "owner/name", amount: "5", token: "XLM", days: "14" });
 });
 
 test("every link inside the site's pages leads somewhere", () => {

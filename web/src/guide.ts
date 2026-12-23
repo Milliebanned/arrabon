@@ -14,6 +14,6 @@ export function fill(f: Fields): Fields {
     repo: /^[\w.-]+\/[\w.-]+$/.test(repo) ? repo : "owner/name",
     amount: /^\d{1,9}(\.\d{1,7})?$/.test(amount) && Number(amount) > 0 ? amount : "5",
     token: f.token === "USDC" ? "USDC" : "XLM",
-    days: /^\d{1,2}$/.test(days) && Number(days) >= 1 && Number(days) <= 30 ? days : "3",
+    days: /^\d{1,2}$/.test(days) && Number(days) >= 1 && Number(days) <= 30 ? days : "14",
   };
 }

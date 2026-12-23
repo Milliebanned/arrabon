@@ -68,7 +68,7 @@
 
 <section id="try">
   <h2>Try it first</h2>
-  <p>This takes about a minute. You don't need a wallet or an account.</p>
+  <p>This takes about a minute. You don't need a wallet or an account. To see the bot itself, <a href="https://github.com/Milliebanned/submission-bond-sandbox/issues/new">open an issue in our sandbox</a> and it will answer you.</p>
   <ol class="steps">
     <li><p>Open <a href="../app/">the app</a> and press <b>Lock a test deposit</b>.</p></li>
     <li><p>Now play the maintainer: accept the work, mark it as spam, or wait 60 seconds.</p></li>
@@ -83,12 +83,12 @@
     <label>Your repository<input id="f-repo" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="owner/name"></label>
     <label>Deposit<input id="f-amount" inputmode="decimal" autocomplete="off" value="5"></label>
     <label>Currency<select id="f-token"><option>XLM</option><option>USDC</option></select></label>
-    <label>Days to decide<input id="f-days" inputmode="numeric" autocomplete="off" value="3"></label>
+    <label>Days to decide<input id="f-days" inputmode="numeric" autocomplete="off" value="14"></label>
   </div>
   <ol class="steps">
     <li><h3>Install the command</h3><p><a href="#install">Follow these steps once</a>. Then come back here.</p></li>
     <li><h3>Set up your project</h3><p>In a terminal, go to your project's folder and run:</p>
-      <pre><code>arrabon init --repo <i data-v="repo">owner/name</i> --min-amount <i data-v="amount">5</i> --token <i data-v="token">XLM</i> --timeout <i data-v="days">3</i>d</code></pre>
+      <pre><code>arrabon init --repo <i data-v="repo">owner/name</i> --min-amount <i data-v="amount">5</i> --token <i data-v="token">XLM</i> --timeout <i data-v="days">14</i>d</code></pre>
       <p>This makes your maintainer key, saves your rules on Stellar and writes three files into the <code>.github</code> folder.</p>
       <p class="note">Keep the key file it names. It is the only thing that can accept work or mark spam for your project.</p></li>
     <li><h3>Send the files to GitHub</h3><pre><code>git add .github
@@ -107,19 +107,29 @@ git push</code></pre><p>They must reach your main branch.</p></li>
 JSON</code></pre></details>
       <p><a href="https://github.com/Milliebanned/arrabon/tree/main/action#pull-requests">Why this is safe</a></p></li>
   </ol>
-  <p><b>You're done.</b> The bot now asks newcomers for a deposit. Your own submissions never need one, so to see it work, ask someone new to the project to open an issue.</p>
+  <p><b>You're done.</b> The bot now asks newcomers for a deposit. Your own submissions never need one. To see what the bot would do before it says anything in public, set <code>dry-run</code> to <code>'true'</code> in both workflow files and read the log in the <b>Actions</b> tab.</p>
 
   <h3 id="decide">Accept work or mark it as spam</h3>
-  <p>When a deposit is in place, the label says <code>bond:posted</code> and the bot's comment shows the deposit id. Review the work, then run one of these:</p>
-  <pre><code>arrabon accept DEPOSIT-ID</code></pre>
-  <p>The deposit goes back to the person who paid it.</p>
-  <pre><code>arrabon slash DEPOSIT-ID</code></pre>
-  <p>The work is marked as spam and the deposit is locked for good. This can't be undone, so it asks you first.</p>
-  <p class="note">Merging a pull request doesn't return the deposit by itself. Run <code>arrabon accept</code> too, or it goes back when the time runs out.</p>
+  <p>When a deposit is in place, the label says <code>bond:posted</code>. Review the work and answer on GitHub, the way you already do:</p>
+  <table>
+    <thead><tr><th>On GitHub, you</th><th>The deposit</th></tr></thead>
+    <tbody>
+      <tr><td>Merge the pull request</td><td>Goes back</td></tr>
+      <tr><td>Add the label <code>accepted</code></td><td>Goes back. Use this for issues, or for good work you won't merge</td></tr>
+      <tr><td>Add the label <code>spam</code></td><td>Is locked for good</td></tr>
+    </tbody>
+  </table>
+  <p>If your project doesn't have these two labels yet, type the name in GitHub's label menu to create it. Then run this whenever you like, for example once a week:</p>
+  <pre><code>arrabon settle --repo <i data-v="repo">owner/name</i></code></pre>
+  <p>It lists every deposit you have decided on, asks once, and settles them all. Add <code>--dry-run</code> to see the list without changing anything.</p>
+  <p class="note">Merging or labelling alone doesn't move the money. Run <code>arrabon settle</code> before the time runs out. After that a deposit can only go back.</p>
+  <details><summary>Settle one deposit by its id</summary><p>The id is in the bot's comment.</p>
+  <pre><code>arrabon accept DEPOSIT-ID
+arrabon slash DEPOSIT-ID</code></pre><p><code>accept</code> returns it. <code>slash</code> marks the work as spam and locks the deposit for good.</p></details>
 
   <h3 id="change">Change the deposit</h3>
   <p>You can change the amount and the time limit whenever you like. Deposits that are already locked stay as they were. The currency can't be changed later.</p>
-  <pre><code>arrabon update-repo --repo <i data-v="repo">owner/name</i> --min-amount 10 --timeout 7d</code></pre>
+  <pre><code>arrabon update-repo --repo <i data-v="repo">owner/name</i> --min-amount 10 --timeout 14d</code></pre>
   <p>To stop asking for deposits, add <code>--inactive</code> to the end. Run it again without that to start again.</p>
 
   <h3>Let people in without a deposit</h3>
@@ -180,9 +190,9 @@ JSON</code></pre></details>
     <tbody>
       <tr><td>The project's team and past contributors</td><td>Nothing</td></tr>
       <tr><td>People on the project's Vouch list</td><td>Nothing</td></tr>
-      <tr><td>Newcomers with three merged pull requests in other established projects</td><td>Nothing</td></tr>
+      <tr><td>Newcomers with merged work in three other established projects</td><td>Nothing</td></tr>
       <tr><td>Everyone else</td><td>The amount the project set</td></tr>
-      <tr><td>Someone whose earlier work is still undecided</td><td>Double for each one, up to 16 times</td></tr>
+      <tr><td>Someone whose earlier work is still undecided</td><td>Double for each one, up to 16 times the project's amount</td></tr>
     </tbody>
   </table>
 </section>
