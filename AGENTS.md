@@ -3,14 +3,24 @@
 Instructions for AI coding agents and for judges who want to build and run this repo by hand.
 Everything here was run on the machine that produced this repo; where something was not run, it says so.
 
+## How to run
+
+Needs Node 22.12 or newer, Git and an internet connection. No environment variables, wallet, account or key.
+
+```sh
+git clone https://github.com/Milliebanned/arrabon
+cd arrabon
+node scripts/demo.mjs
+```
+
+It installs, builds and serves the website. Open the address it prints (normally `http://localhost:4173`), press "Launch app", then
+"Lock a test deposit". Set `PORT` to use another port. Live version: https://milliebanned.github.io/arrabon/app/
+
 ## What this repo is
 
 Arrabon: a Soroban contract that holds a refundable deposit from the author of an issue or pull request,
 a GitHub Action that checks for it, a web page, and a client library with a CLI (`arrabon`) and MCP server (`arrabon-mcp`)
 so a person or an AI agent can post one. Stellar **testnet only**, with free test XLM or USDC that has no value.
-
-**Start the demo with one command:** `node scripts/demo.mjs` (Node 22.12+). It installs, builds and serves the web page.
-Open the printed address and press "Launch app", then "Lock a test deposit". No environment variables are needed; `PORT` is optional.
 
 | Path | What | Language |
 |---|---|---|
