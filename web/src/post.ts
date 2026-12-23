@@ -43,7 +43,7 @@ export function startPost(prefill: Prefill, onPosted: () => void): void {
         "dl",
         { class: "facts" },
         h("dt", {}, "Deposit"),
-        h("dd", {}, `${amount}, free test money${units > rules.minAmount ? `. The usual deposit is ${xlm(rules.minAmount)} XLM. The bot's comment asked for more on #${prefill.item}, because earlier submissions from the same person are still waiting` : ""}`),
+        h("dd", {}, `${amount}, free test money${units > rules.minAmount ? `. The usual deposit is ${xlm(rules.minAmount)} XLM. The bot's comment asked for more on #${prefill.item}, because nobody has decided yet on earlier submissions from the same person` : ""}`),
         h("dt", {}, "You get it back"),
         h("dd", {}, `When the maintainer accepts, or if there is no decision in ${duration(window)} (${when(nowSecs() + window)} if you lock it now).`),
         h("dt", {}, "You lose it"),

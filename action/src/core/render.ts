@@ -118,7 +118,7 @@ function requiredBody(c: RenderContext): string {
     '### A small refundable deposit is needed',
     `Hi @${c.submission.author.login}, thanks for contributing. This repository asks people it does not know yet for a refundable deposit of ${amount} before their submission is reviewed.`,
     ...(c.repoInfo && c.amount && c.amount > c.repoInfo.minAmount
-      ? [`The usual deposit is ${amountOf(c.repoInfo.minAmount, c.config.token)}. It is higher here because you have earlier submissions in this repository that are still waiting. It goes down as they are decided, and it never goes up after this notice.`]
+      ? [`The usual deposit is ${amountOf(c.repoInfo.minAmount, c.config.token)}. It is higher here because nobody has decided yet on earlier submissions of yours in this repository. It goes down as they are decided, and it never goes up after this notice.`]
       : []),
     ...(why ? [why] : []),
     [

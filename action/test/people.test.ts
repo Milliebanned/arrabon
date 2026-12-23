@@ -62,7 +62,7 @@ test('the deposit doubles for each waiting submission and stops at 16 times', ()
 test('the notice names the higher amount, says why, and puts it in the command', () => {
   const b = comment(go({ submission: unpaid, undecidedBefore: 2 }));
   assert.match(b, /refundable deposit of \*\*4 testnet tokens\*\*/);
-  assert.match(b, /usual deposit is 1 testnet tokens.*still waiting/);
+  assert.match(b, /usual deposit is 1 testnet tokens.*nobody has decided yet/);
   assert.match(b, /--login Octocat --amount 4\n/);
   assert.equal(readState(b).need, 4n * MIN);
   const first = comment(go({ submission: unpaid, undecidedBefore: 0 }));

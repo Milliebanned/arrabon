@@ -177,6 +177,7 @@ On 2026-12-23, in [a public sandbox](https://github.com/Milliebanned/submission-
 - [Issue #9](https://github.com/Milliebanned/submission-bond-sandbox/issues/9): a deposit that belongs to #8 was refused, and the issue was closed when no new one came.
 - [Issues #10](https://github.com/Milliebanned/submission-bond-sandbox/issues/10), [#11](https://github.com/Milliebanned/submission-bond-sandbox/issues/11) and [#12](https://github.com/Milliebanned/submission-bond-sandbox/issues/12): the second was asked for 10 XLM while the first
   waited, a 5 XLM deposit on it was refused, and it was covered by those 5 once #10 was accepted. #12 fell from 10 to 5 the same way.
+- [Issue #14](https://github.com/Milliebanned/submission-bond-sandbox/issues/14): asked for 20 XLM because two earlier ones were undecided. Paid in full, accepted, paid back.
 - [Issue #13](https://github.com/Milliebanned/submission-bond-sandbox/issues/13): opened while its author was on the sandbox's Vouch list, so nothing was asked. We removed the list
   afterwards and closed the issue by hand.
 
