@@ -81171,7 +81171,7 @@ function planSweep(open2, closed, opts) {
     else if (labels.includes("bond:posted")) waiting.push(s);
   }
   const waitingSlots = Math.min(waiting.length, Math.max(Math.floor(max / 4), max - first.length));
-  return { items: [...rotate(first, max - waitingSlots, now), ...rotate(waiting, waitingSlots, now)], skippedOld };
+  return { items: [...rotate(waiting, waitingSlots, now), ...rotate(first, max - waitingSlots, now)], skippedOld };
 }
 
 // src/core/vouch.ts

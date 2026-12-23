@@ -549,9 +549,8 @@ test('people: the amount falls once the earlier submission is accepted', async (
   await w.issue(2);
   assert.match(w.api.botComments(2)[0]!, /deposit of \*\*2 testnet/);
   w.chain.bonds.set(id('octocat'), bondInfo({ status: 'Accepted' }));
-  await w.issue(1);
   await w.sweep();
-  assert.match(w.api.botComments(2)[0]!, /deposit of \*\*1 testnet/);
+  assert.match(w.api.botComments(2)[0]!, /deposit of \*\*1 testnet/, 'in the same run that notices the decision');
 });
 test('people: the vouch file is read from the default branch; a missing one only warns', async () => {
   const w = world({ vouchFile: '.github/VOUCHED.td' });

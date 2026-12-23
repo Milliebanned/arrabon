@@ -26,7 +26,7 @@ function rotate(items: Submission[], slots: number, now: Date): Submission[] {
 }
 
 /**
- * Which items a scheduled run looks at. New, unbonded and slashed-but-open items come first; items waiting for a decision
+ * Which items a scheduled run looks at. New, unbonded and slashed-but-open items get most slots; items waiting for a decision
  * (open or closed) keep at least a quarter of the slots. Settled items are left alone.
  */
 export function planSweep(
@@ -49,5 +49,6 @@ export function planSweep(
     else if (labels.includes('bond:posted')) waiting.push(s);
   }
   const waitingSlots = Math.min(waiting.length, Math.max(Math.floor(max / 4), max - first.length));
-  return { items: [...rotate(first, max - waitingSlots, now), ...rotate(waiting, waitingSlots, now)], skippedOld };
+  // Waiting items run first: a decision noticed there can lower what the same author's other items need.
+  return { items: [...rotate(waiting, waitingSlots, now), ...rotate(first, max - waitingSlots, now)], skippedOld };
 }
