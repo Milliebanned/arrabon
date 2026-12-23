@@ -1,5 +1,6 @@
 /** TEST DOUBLE. In-memory stand-in for the GitHub API, used only by tests; never imported from src/. */
 import { bodyHasNonce } from '../../src/core/marker';
+import { isUndecided } from '../../src/core/sweep';
 import { COMMENT_MARKER, readState } from '../../src/core/state';
 import type { Action, ExistingComment, Submission } from '../../src/core/types';
 import type { BondUse, GitHubPort } from '../../src/io/ports';
@@ -13,6 +14,10 @@ export class TestDoubleGitHub implements GitHubPort {
   private nextCommentId = 1000;
   searchBroken = false;
   mutations: Action[] = [];
+  /** Merged pull requests elsewhere, by login. */
+  merged = new Map<string, number>();
+  authorLookups: string[] = [];
+  authorBroken = false;
 
   addItem(s: Partial<Submission> & { number: number }): Item {
     const item: Item = {
@@ -51,6 +56,17 @@ export class TestDoubleGitHub implements GitHubPort {
     const byBody = others.filter((i) => i.number < use.number && bodyHasNonce(i.body, use.nonce));
     if (byBody.length > 0) return byBody.map((i) => i.number);
     return others.filter((i) => i.comments.some((c) => c.botAuthored && readState(c.body).bond === use.bondId)).map((i) => i.number);
+  }
+
+  async countMergedElsewhere(login: string): Promise<number | null> {
+    this.authorLookups.push(`merged ${login}`);
+    return this.authorBroken ? null : (this.merged.get(login) ?? 0);
+  }
+
+  async countUndecidedBefore(s: Submission, enforceFrom?: string): Promise<number | null> {
+    this.authorLookups.push(`undecided #${s.number}`);
+    if (this.authorBroken) return null;
+    return [...this.items.values()].filter((i) => i.number < s.number && i.author.login === s.author.login && isUndecided(i, s, enforceFrom)).length;
   }
 
   async listOpen(): Promise<Submission[]> {

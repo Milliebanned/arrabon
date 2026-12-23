@@ -4,6 +4,8 @@ export const DEFAULT_RPC_URL = 'https://soroban-testnet.stellar.org';
 export const DEFAULT_ASSOCIATIONS = ['OWNER', 'MEMBER', 'COLLABORATOR', 'CONTRIBUTOR'];
 export const DEFAULT_TRUSTED = ['dependabot[bot]', 'renovate[bot]', 'github-actions[bot]'];
 export const DEFAULT_GRACE_HOURS = 24;
+export const DEFAULT_MERGED_ELSEWHERE = { pullRequests: 3, minStars: 100 };
+export const DEFAULT_REPEAT_MULTIPLIER = 2;
 const MAX_GRACE_HOURS = 24 * 365;
 const MAX_REPO_LENGTH = 128;
 
@@ -107,6 +109,29 @@ export function parseConfig(text: string | null): ConfigResult {
     errors.push('"enforceFrom" must be a UTC date such as "2026-12-22" or "2026-12-22T09:00:00Z"');
   }
 
+  let elsewhere: RepoConfigFile['trustMergedElsewhere'] = DEFAULT_MERGED_ELSEWHERE;
+  if (o.trustMergedElsewhere === false) {
+    elsewhere = null;
+  } else if (o.trustMergedElsewhere !== undefined) {
+    const t = o.trustMergedElsewhere as Record<string, unknown> | null;
+    const whole = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+    if (typeof t === 'object' && t !== null && whole(t.pullRequests, 1, 100) && whole(t.minStars, 1, 1_000_000)) {
+      elsewhere = { pullRequests: t.pullRequests, minStars: t.minStars };
+    } else {
+      errors.push('"trustMergedElsewhere" must be false, or have whole numbers "pullRequests" (1 to 100) and "minStars" (1 or more)');
+    }
+  }
+
+  const repeat = o.repeatMultiplier ?? DEFAULT_REPEAT_MULTIPLIER;
+  if (!Number.isInteger(repeat) || (repeat as number) < 1 || (repeat as number) > 4) {
+    errors.push('"repeatMultiplier" must be 1, 2, 3 or 4 (1 keeps the deposit the same)');
+  }
+
+  const { vouchFile } = o;
+  if (vouchFile !== undefined && (typeof vouchFile !== 'string' || !/^[\w.-]+(\/[\w.-]+)*$/.test(vouchFile))) {
+    errors.push('"vouchFile" must be a path in this repository, such as ".github/VOUCHED.td"');
+  }
+
   let helpUrl: string | undefined;
   if (o.helpUrl !== undefined) {
     try {
@@ -131,6 +156,9 @@ export function parseConfig(text: string | null): ConfigResult {
     trusted: (trusted as string[]).map((s) => s.trim()),
     trustedAssociations: (assoc as string[]).map((s) => s.toUpperCase()),
     graceHours: grace as number,
+    trustMergedElsewhere: elsewhere,
+    repeatMultiplier: repeat as number,
+    ...(vouchFile !== undefined ? { vouchFile: vouchFile as string } : {}),
     ...(enforceFrom !== undefined ? { enforceFrom: enforceFrom as string } : {}),
     ...(helpUrl !== undefined ? { helpUrl } : {}),
   };

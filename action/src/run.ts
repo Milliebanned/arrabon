@@ -4,6 +4,7 @@ import { parseConfig } from './core/config';
 import { rulesMatch } from './core/decide';
 import { isBondLabel } from './core/labels';
 import { DEFAULT_LOOKBACK_DAYS, planSweep } from './core/sweep';
+import { parseVouchFile } from './core/vouch';
 import type { ConfigResult, Status, Submission } from './core/types';
 import { SorobanChainReader } from './io/chain';
 import { DEFAULT_BOT_LOGIN, OctokitGitHub } from './io/github';
@@ -12,7 +13,7 @@ import { RepoLookupCache, processItem, type ItemResult, type RunDeps } from './i
 
 const SWEEP_EVENTS = new Set(['schedule', 'workflow_dispatch', 'push']);
 const PR_EVENTS = new Set(['pull_request_target', 'pull_request']);
-const UNCHECKED = new Set<Status>(['rpc_error', 'reuse_check_error']);
+const UNCHECKED = new Set<Status>(['rpc_error', 'reuse_check_error', 'author_check_error']);
 
 /** Replaceable for tests; the Action itself always uses the defaults. */
 export interface RunOverrides {
@@ -81,12 +82,19 @@ export async function run(overrides: RunOverrides = {}): Promise<void> {
     return fail('config_invalid', `submission-bond config: ${(e as Error).message}`);
   }
 
+  let vouchText: string | null = null;
+  if (cfg.vouchFile) {
+    vouchText = await gh.getFileText(cfg.vouchFile, defaultBranch);
+    if (vouchText === null) core.warning(`${cfg.vouchFile} does not exist on ${defaultBranch}, so nobody counts as vouched.`);
+  }
+
   const now = overrides.now ?? (() => new Date());
   const deps: RunDeps = {
     gh,
     chain,
     repo: fullRepo,
     config,
+    ...(vouchText !== null ? { vouched: parseVouchFile(vouchText) } : {}),
     ...(graceOverride !== undefined ? { graceHoursOverride: graceOverride } : {}),
     commentWhenUnprotected,
     dryRun,

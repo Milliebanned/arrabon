@@ -1,7 +1,7 @@
 import { loadRepoPolicy, toBondError, txExplorerUrl, type RepoPolicy, type RepoRecord, type Signer } from "../../client/src/browser.js";
 import { client, errorText, freighterSigner, fund, nowSecs, store, testSigner } from "./app.js";
 import { $, busy, copyButton, h, link, show } from "./dom.js";
-import { duration, itemUrl, newIssueUrl, record, when, xlm, type Prefill } from "./format.js";
+import { depositToPay, duration, itemUrl, newIssueUrl, record, when, xlm, type Prefill } from "./format.js";
 import { SANDBOX, XLM_TOKEN } from "./config.js";
 
 export function startPost(prefill: Prefill, onPosted: () => void): void {
@@ -33,7 +33,8 @@ export function startPost(prefill: Prefill, onPosted: () => void): void {
     const window = Number(rules.timeoutSecs);
     if (!rules.active) return show(rulesBox, h("p", {}, "This project is not taking deposits right now, so you do not need one."));
     if (rules.token !== XLM_TOKEN) return show(rulesBox, h("p", {}, "This project asks for a token other than test XLM. This page only handles XLM; the command line tool handles other tokens."));
-    const amount = `${xlm(rules.minAmount)} XLM`;
+    const units = depositToPay(rules.minAmount, repo === prefill.repo ? prefill.amount : undefined);
+    const amount = `${xlm(units)} XLM`;
     const wallet = h("input", { type: "radio", name: "payer", value: "wallet" });
     const lock = h("button", { type: "button", class: "primary" }, `Lock ${amount}`);
     show(
@@ -42,7 +43,7 @@ export function startPost(prefill: Prefill, onPosted: () => void): void {
         "dl",
         { class: "facts" },
         h("dt", {}, "Deposit"),
-        h("dd", {}, `${amount}, free test money`),
+        h("dd", {}, `${amount}, free test money${units > rules.minAmount ? `. The usual deposit is ${xlm(rules.minAmount)} XLM. The bot's comment asked for more on #${prefill.item}, because earlier submissions from the same person are still waiting` : ""}`),
         h("dt", {}, "You get it back"),
         h("dd", {}, `When the maintainer accepts, or if there is no decision in ${duration(window)} (${when(nowSecs() + window)} if you lock it now).`),
         h("dt", {}, "You lose it"),
@@ -59,10 +60,10 @@ export function startPost(prefill: Prefill, onPosted: () => void): void {
       ),
       lock,
     );
-    lock.addEventListener("click", () => void busy(lock, "Locking… this takes a few seconds", () => post(lock, repo, file.maintainer, rules, () => (wallet.checked ? freighterSigner() : Promise.resolve(testSigner("you"))))));
+    lock.addEventListener("click", () => void busy(lock, "Locking… this takes a few seconds", () => post(lock, repo, file.maintainer, rules, units, () => (wallet.checked ? freighterSigner() : Promise.resolve(testSigner("you"))))));
   };
 
-  const post = async (lock: HTMLElement, repo: string, maintainer: string, rules: RepoPolicy["rules"], getSigner: () => Promise<Signer>) => {
+  const post = async (lock: HTMLElement, repo: string, maintainer: string, rules: RepoPolicy["rules"], amount: bigint, getSigner: () => Promise<Signer>) => {
     const login = loginInput.value.trim().replace(/^@/, "");
     if (!login) {
       show(result, h("p", { class: "error" }, "Enter the GitHub user name of the person who opens the issue or pull request."));
@@ -80,8 +81,8 @@ export function startPost(prefill: Prefill, onPosted: () => void): void {
         maintainer,
         githubLogin: login,
         expectedToken: rules.token,
-        amount: rules.minAmount,
-        cap: rules.minAmount,
+        amount,
+        cap: amount,
         maxLockupSecs: rules.timeoutSecs,
         ...(earlier ? { nonce: earlier } : {}),
         onPrepared: (p) => pending.set(p.nonce),

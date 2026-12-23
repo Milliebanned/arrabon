@@ -20,7 +20,7 @@ export const getRepoRuleInput = { repo: repoField };
 export const postBondInput = {
   repo: repoField,
   github_login: loginField,
-  amount: z.string().optional().describe('Deposit in decimal tokens, e.g. "1.5". Defaults to the repo minimum; more is never needed.'),
+  amount: z.string().optional().describe('Deposit in decimal tokens, e.g. "1.5". Defaults to the repo minimum. Pass more only if the project bot asked for it on this submission and the user agreed.'),
   nonce: nonceField.optional().describe("Only for retrying: the nonce returned by an earlier post_bond call. Returns the existing bond if it was posted, so a retry never locks a second deposit."),
 };
 export const checkBondInput = { repo: repoField, github_login: loginField, nonce: nonceField };

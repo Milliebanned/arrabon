@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Prints every number used in study/README.md from study/data. Works offline. Usage: node study/analyse.mjs
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 const dir = new URL('data/', import.meta.url);
 const sets = readdirSync(dir).filter((f) => f.endsWith('.json')).sort()
@@ -12,6 +12,7 @@ const team = (p) => p.trustedBot || TEAM.includes(p.assocNow);
 // The estimate of the default rules on the day the pull request was opened.
 const exempt = (p) => team(p) || p.priorMerged > 0 || p.priorCommit === true;
 const usable = (p) => p.author !== null && p.searchable;
+export const asked = (p) => usable(p) && !exempt(p);
 
 const pct = (a, b) => (b ? `${a}/${b} (${Math.round((100 * a) / b)}%)` : '0/0');
 const days = (p) => (p.firstDecision ? (Date.parse(p.firstDecision) - Date.parse(p.created)) / DAY : Infinity);
@@ -63,3 +64,17 @@ table('Labels put on by the projects themselves', ['Project', 'Label', 'Asked', 
     const has = (p) => p.labels.includes(MARKS[s.repo]);
     return [s.repo, MARKS[s.repo], pct(count(asked, has), asked.length), pct(count(ex, has), ex.length)];
   }));
+
+// Two rules added to the bot because of this study, replayed on the asked group. Chosen after seeing the results.
+const pooled = groups.at(-1).asked;
+const outcome = (g) => [g.length, ...[merged, closed, open].map((f) => count(g, f)), count(g, (p) => p.labels.includes('spam') || p.labels.includes('bot:ai-policy-close'))];
+const rows = [['Asked by the old rules', ...outcome(pooled)]];
+const file = new URL('elsewhere.json', import.meta.url);
+if (existsSync(file)) {
+  const elsewhere = JSON.parse(readFileSync(file, 'utf8'));
+  const spared = groups.slice(0, -1).flatMap(({ s, asked: g }) => g.filter((p) => elsewhere[`${s.repo}#${p.n}`] >= 3));
+  rows.push(['Spared: 3 or more merged elsewhere', ...outcome(spared)], ['Still asked', ...outcome(pooled.filter((p) => !spared.includes(p)))]);
+}
+const waitingBefore = (p, g) => count(g, (o) => o.author === p.author && o.n < p.n && !(o.closed && Date.parse(o.closed) <= Date.parse(p.created)));
+rows.push(['Opened while an earlier one of theirs was still open', ...outcome(groups.slice(0, -1).flatMap(({ asked: g }) => g.filter((p) => waitingBefore(p, g) > 0)))]);
+table('Rules added because of this study', ['Group', 'Pull requests', 'Merged', 'Closed', 'Open', "Project's own spam or AI-policy label"], rows);

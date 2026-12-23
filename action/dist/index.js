@@ -80575,6 +80575,8 @@ var DEFAULT_RPC_URL = "https://soroban-testnet.stellar.org";
 var DEFAULT_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"];
 var DEFAULT_TRUSTED = ["dependabot[bot]", "renovate[bot]", "github-actions[bot]"];
 var DEFAULT_GRACE_HOURS = 24;
+var DEFAULT_MERGED_ELSEWHERE = { pullRequests: 3, minStars: 100 };
+var DEFAULT_REPEAT_MULTIPLIER = 2;
 var MAX_GRACE_HOURS = 24 * 365;
 var MAX_REPO_LENGTH = 128;
 var KNOWN_ASSOCIATIONS = /* @__PURE__ */ new Set([
@@ -80661,6 +80663,26 @@ function parseConfig(text2) {
   if (enforceFrom !== void 0 && (typeof enforceFrom !== "string" || !ISO_DATE_RE.test(enforceFrom) || Number.isNaN(Date.parse(enforceFrom)))) {
     errors.push('"enforceFrom" must be a UTC date such as "2026-12-22" or "2026-12-22T09:00:00Z"');
   }
+  let elsewhere = DEFAULT_MERGED_ELSEWHERE;
+  if (o.trustMergedElsewhere === false) {
+    elsewhere = null;
+  } else if (o.trustMergedElsewhere !== void 0) {
+    const t = o.trustMergedElsewhere;
+    const whole = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+    if (typeof t === "object" && t !== null && whole(t.pullRequests, 1, 100) && whole(t.minStars, 1, 1e6)) {
+      elsewhere = { pullRequests: t.pullRequests, minStars: t.minStars };
+    } else {
+      errors.push('"trustMergedElsewhere" must be false, or have whole numbers "pullRequests" (1 to 100) and "minStars" (1 or more)');
+    }
+  }
+  const repeat = o.repeatMultiplier ?? DEFAULT_REPEAT_MULTIPLIER;
+  if (!Number.isInteger(repeat) || repeat < 1 || repeat > 4) {
+    errors.push('"repeatMultiplier" must be 1, 2, 3 or 4 (1 keeps the deposit the same)');
+  }
+  const { vouchFile } = o;
+  if (vouchFile !== void 0 && (typeof vouchFile !== "string" || !/^[\w.-]+(\/[\w.-]+)*$/.test(vouchFile))) {
+    errors.push('"vouchFile" must be a path in this repository, such as ".github/VOUCHED.td"');
+  }
   let helpUrl;
   if (o.helpUrl !== void 0) {
     try {
@@ -80682,10 +80704,20 @@ function parseConfig(text2) {
     trusted: trusted.map((s) => s.trim()),
     trustedAssociations: assoc.map((s) => s.toUpperCase()),
     graceHours: grace,
+    trustMergedElsewhere: elsewhere,
+    repeatMultiplier: repeat,
+    ...vouchFile !== void 0 ? { vouchFile } : {},
     ...enforceFrom !== void 0 ? { enforceFrom } : {},
     ...helpUrl !== void 0 ? { helpUrl } : {}
   };
   return { kind: "ok", config: config2 };
+}
+
+// src/core/amount.ts
+var MAX_TIMES = 16n;
+function depositFor(config2, repo, undecided) {
+  const times = BigInt(config2.repeatMultiplier) ** BigInt(Math.min(undecided, 4));
+  return repo.minAmount * (times < MAX_TIMES ? times : MAX_TIMES);
 }
 
 // src/core/bondId.ts
@@ -80753,9 +80785,9 @@ function bodyHasNonce(body, nonce) {
 
 // src/core/state.ts
 var COMMENT_MARKER = "<!-- submission-bond:v1 -->";
-var EMPTY_STATE = { closed: null, since: null, bond: null };
+var EMPTY_STATE = { closed: null, since: null, need: null, bond: null };
 var HEADER_RE = new RegExp(
-  `^${COMMENT_MARKER}\\r?\\n(?:<!-- submission-bond:closed=(slashed|grace_expired) -->\\r?\\n)?(?:<!-- submission-bond:since=(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z) -->\\r?\\n)?(?:<!-- submission-bond:bond=([0-9a-f]{64}) -->\\r?\\n)?`
+  `^${COMMENT_MARKER}\\r?\\n(?:<!-- submission-bond:closed=(slashed|grace_expired) -->\\r?\\n)?(?:<!-- submission-bond:since=(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z) -->\\r?\\n)?(?:<!-- submission-bond:need=(\\d{1,39}) -->\\r?\\n)?(?:<!-- submission-bond:bond=([0-9a-f]{64}) -->\\r?\\n)?`
 );
 var V010_BOND_RE = /^### Bond (?:posted|accepted|slashed|expired)\r?\n\r?\n[^\n`]*`([0-9a-f]{64})`/;
 function hasCommentMarker(body) {
@@ -80767,7 +80799,8 @@ function readState(body) {
   return {
     closed: m[1] ?? null,
     since: m[2] ?? null,
-    bond: m[3] ?? V010_BOND_RE.exec((body ?? "").slice(m[0].length))?.[1] ?? null
+    need: m[3] ? BigInt(m[3]) : null,
+    bond: m[4] ?? V010_BOND_RE.exec((body ?? "").slice(m[0].length))?.[1] ?? null
   };
 }
 function writeHeader(s) {
@@ -80775,6 +80808,7 @@ function writeHeader(s) {
     COMMENT_MARKER,
     ...s.closed ? [`<!-- submission-bond:closed=${s.closed} -->`] : [],
     ...s.since ? [`<!-- submission-bond:since=${s.since} -->`] : [],
+    ...s.need !== null ? [`<!-- submission-bond:need=${s.need} -->`] : [],
     ...s.bond ? [`<!-- submission-bond:bond=${s.bond} -->`] : [],
     ""
   ].join("\n");
@@ -80817,6 +80851,8 @@ function problem(c) {
       return "The deposit in the description was made to a different maintainer address than the one this repository uses now.";
     case "nonce_reused":
       return `The deposit in the description already belongs to ${(c.priorUse ?? []).map((n) => `#${n}`).join(", ")}. One deposit covers one submission, so this one needs its own.`;
+    case "amount_too_low":
+      return `The deposit in the description is ${c.bond ? amountOf(c.bond.amount, c.config.token) : "too small"}, and this submission needs ${amountOf(c.amount ?? 0n, c.config.token)}. Post one of that size and replace the line. The smaller one comes back to you when its decision time ends.`;
     default:
       return "";
   }
@@ -80829,8 +80865,9 @@ function helpLink(helpUrl, params, section) {
 }
 function howTo(c) {
   const { config: config2, submission } = c;
+  const more = c.repoInfo && c.amount && c.amount > c.repoInfo.minAmount ? formatAmount(c.amount) : null;
   const lines = ["**How to post it**", ""];
-  if (config2.helpUrl) lines.push(`**[Post the deposit in your browser](${helpLink(config2.helpUrl, { repo: config2.repo, login: submission.author.login, item: String(submission.number) }, "post")})**`, "", "Or use the command line (Node 22+, git):");
+  if (config2.helpUrl) lines.push(`**[Post the deposit in your browser](${helpLink(config2.helpUrl, { repo: config2.repo, login: submission.author.login, item: String(submission.number), ...more ? { amount: more } : {} }, "post")})**`, "", "Or use the command line (Node 22+, git):");
   else lines.push("With the command line (Node 22+, git):");
   const funding = config2.token === TESTNET_XLM ? "It also gets free testnet XLM from Stellar's faucet (Friendbot), which covers the deposit and fees." : `It also gets free testnet XLM for fees. You need the deposit token as well: \`${config2.token}\`. If you cannot get that token, say so in a comment here and a maintainer can decide.`;
   lines.push(
@@ -80838,7 +80875,7 @@ function howTo(c) {
     "```sh",
     `git clone ${PROJECT_URL} && cd submission-bond/client && npm ci && npm run build`,
     "node dist/cli.js setup",
-    `node dist/cli.js post --repo ${config2.repo} --login ${submission.author.login}`,
+    `node dist/cli.js post --repo ${config2.repo} --login ${submission.author.login}${more ? ` --amount ${more}` : ""}`,
     "```",
     "",
     `\`setup\` creates a new Stellar **testnet** key on your computer. ${funding} Never paste a secret key on GitHub.`,
@@ -80848,12 +80885,13 @@ function howTo(c) {
   return lines.join("\n");
 }
 function requiredBody(c) {
-  const amount = c.repoInfo ? `**${amountOf(c.repoInfo.minAmount, c.config.token)}**` : "testnet tokens";
+  const amount = c.repoInfo ? `**${amountOf(c.amount ?? c.repoInfo.minAmount, c.config.token)}**` : "testnet tokens";
   const window = c.repoInfo ? ` within ${formatDuration(c.repoInfo.timeoutSecs)}` : "";
   const why = problem(c);
   const parts = [
     "### A small refundable deposit is needed",
     `Hi @${c.submission.author.login}, thanks for contributing. This repository asks people it does not know yet for a refundable deposit of ${amount} before their submission is reviewed.`,
+    ...c.repoInfo && c.amount && c.amount > c.repoInfo.minAmount ? [`The usual deposit is ${amountOf(c.repoInfo.minAmount, c.config.token)}. It is higher here because you have earlier submissions in this repository that are still waiting. It goes down as they are decided, and it never goes up after this notice.`] : [],
     ...why ? [why] : [],
     [
       "- **You get it back** when a maintainer accepts this submission.",
@@ -80990,25 +81028,40 @@ function decide(input) {
     };
   }
   const repoInfo = repoLookup.value;
-  const exempt = previous.bond ? null : exemptionReason(config2, submission);
+  const authorUnknown = noop3({
+    status: "author_check_error",
+    notes: ["Could not read the author's other submissions or merged work from GitHub. Nothing was changed; the next run tries again."]
+  });
+  let exempt = previous.bond ? null : exemptionReason(config2, submission);
+  if (!previous.bond && !exempt) {
+    if (input.vouch === "vouched") exempt = "exempt_vouched";
+    else if (input.vouch !== "denounced" && config2.trustMergedElsewhere) {
+      if (input.mergedElsewhere === null) return authorUnknown;
+      if ((input.mergedElsewhere ?? 0) >= config2.trustMergedElsewhere.pullRequests) exempt = "exempt_track_record";
+    }
+  }
   if (exempt) {
     return {
       verdict: { status: "exempt", reason: exempt, notes: [`No bond required (${exempt}).`] },
       actions: [
         ...labelActions(submission.labels, null),
-        ...upsert({ ...base, status: "exempt", state: { ...previous, since: null } }, true)
+        ...upsert({ ...base, status: "exempt", state: { ...previous, since: null, need: null } }, true)
       ]
     };
   }
   const bondId = input.bondId ?? bondIdFromBody(config2, submission) ?? void 0;
   const ids = bondId ? { bondId } : {};
+  if (!previous.bond && input.undecidedBefore === null) return authorUnknown;
+  const asked = depositFor(config2, repoInfo, input.undecidedBefore ?? 0);
+  const need = previous.need !== null && previous.need < asked ? previous.need : asked;
+  const { bondLookup } = input;
   const required = (reason, note) => {
     if (!repoInfo.active) {
       return {
         verdict: { status: "paused", reason, ...ids, notes: [`${note} The repo is inactive on the contract, so no bond is required.`] },
         actions: [
           ...labelActions(submission.labels, null),
-          ...upsert({ ...base, status: "paused", state: { ...previous, since: null } }, true)
+          ...upsert({ ...base, status: "paused", state: { ...previous, since: null, need: null } }, true)
         ]
       };
     }
@@ -81023,10 +81076,12 @@ function decide(input) {
       status: "required",
       reason,
       repoInfo,
+      ...bondLookup?.kind === "ok" ? { bond: bondLookup.value } : {},
+      amount: need > repoInfo.minAmount ? need : repoInfo.minAmount,
       ...ids,
       priorUse: input.priorUse ?? [],
       graceDeadline: canClose ? deadline : null,
-      state: { ...previous, since, closed: previous.closed ?? (closeNow2 ? "grace_expired" : null) },
+      state: { ...previous, since, need, closed: previous.closed ?? (closeNow2 ? "grace_expired" : null) },
       isClosed: base.isClosed || closeNow2
     };
     return {
@@ -81041,7 +81096,6 @@ function decide(input) {
   if (!bondId) {
     return parseMarker(submission.body).kind === "malformed" ? required("malformed_marker", "Malformed Bond-Nonce line.") : required("missing_marker", "No Bond-Nonce line in the description.");
   }
-  const { bondLookup } = input;
   if (!bondLookup || bondLookup.kind === "error") {
     return noop3({
       status: "rpc_error",
@@ -81064,6 +81118,9 @@ function decide(input) {
     if (bond.status === "Accepted" || bond.status === "TimedOut") {
       return required("already_settled", `Bond ${bondId} was already ${bond.status} when first seen here.`);
     }
+    if (bond.status === "Open" && need > repoInfo.minAmount && bond.amount < need) {
+      return required("amount_too_low", `Bond ${bondId} holds ${bond.amount}, but ${need} is needed.`);
+    }
   }
   const status = BOND_STATUS[bond.status];
   const open2 = submission.state === "open";
@@ -81077,7 +81134,7 @@ function decide(input) {
     actions: [
       ...reopen ? [{ type: "reopen" }] : [],
       ...labelActions(submission.labels, STATUS_LABEL[status]),
-      ...upsert({ ...base, status, bond, bondId, state: { closed, since: null, bond: bondId }, isClosed: !open2 && !reopen || closeNow }),
+      ...upsert({ ...base, status, bond, bondId, state: { closed, since: null, need: null, bond: bondId }, isClosed: !open2 && !reopen || closeNow }),
       ...closeNow ? [{ type: "close", reason: "slashed" }] : []
     ]
   };
@@ -81086,6 +81143,13 @@ function decide(input) {
 // src/core/sweep.ts
 var DEFAULT_LOOKBACK_DAYS = 7;
 var ROTATE_MS = 5 * 6e4;
+function isUndecided(s, than, enforceFrom) {
+  if (s.state !== "open") return false;
+  const labels = s.labels.filter(isBondLabel).map((l) => l.toLowerCase());
+  if (labels.length > 0) return labels.includes("bond:required") || labels.includes("bond:posted");
+  const created = Date.parse(s.createdAt);
+  return Date.parse(than.createdAt) - created < 864e5 && !(enforceFrom && created < Date.parse(enforceFrom));
+}
 function rotate(items, slots, now) {
   if (items.length <= slots) return items;
   const start = (Math.imul(Math.floor(now.getTime() / ROTATE_MS), 2654435761) >>> 0) % items.length;
@@ -81108,6 +81172,19 @@ function planSweep(open2, closed, opts) {
   }
   const waitingSlots = Math.min(waiting.length, Math.max(Math.floor(max / 4), max - first.length));
   return { items: [...rotate(first, max - waitingSlots, now), ...rotate(waiting, waitingSlots, now)], skippedOld };
+}
+
+// src/core/vouch.ts
+function parseVouchFile(text2) {
+  const list = /* @__PURE__ */ new Map();
+  for (const line of text2.split(/\r\n?|\n/)) {
+    const entry = line.trim().split(/\s/, 1)[0];
+    const m = /^(-?)(?:([a-z0-9]+):)?@?([a-z0-9_-]+(?:\[bot\])?)$/i.exec(entry);
+    if (!m || m[2] && m[2].toLowerCase() !== "github") continue;
+    const login = m[3].toLowerCase();
+    if (list.get(login) !== "denounced") list.set(login, m[1] ? "denounced" : "vouched");
+  }
+  return list;
 }
 
 // node_modules/@stellar/stellar-sdk/lib/esm/rpc/index.js
@@ -81557,6 +81634,27 @@ var OctokitGitHub = class {
       return null;
     }
   }
+  async countMergedElsewhere(login, minStars) {
+    try {
+      const res = await this.octokit.graphql(
+        "query($q: String!) { search(type: ISSUE, first: 100, query: $q) { nodes { ... on PullRequest { repository { stargazerCount } } } } }",
+        { q: `is:pr is:merged is:public author:${login} -user:${login} sort:created-desc` }
+      );
+      return res.search.nodes.filter((n) => (n?.repository?.stargazerCount ?? 0) >= minStars).length;
+    } catch {
+      return null;
+    }
+  }
+  async countUndecidedBefore(submission, enforceFrom) {
+    try {
+      const login = submission.author.login.toLowerCase();
+      return (await this.list({ state: "open", creator: submission.author.login })).filter(
+        (s) => s.number < submission.number && s.author.login.toLowerCase() === login && isUndecided(s, submission, enforceFrom)
+      ).length;
+    } catch {
+      return null;
+    }
+  }
   async listOpen() {
     return this.list({ state: "open" });
   }
@@ -81659,14 +81757,32 @@ async function lookUpBond(deps, chain, { submission, comment }) {
   const fromBody = { bondId: bodyId, bondLookup: await chain.getBond(bodyId) };
   return r?.kind === "ok" && fromBody.bondLookup?.kind !== "ok" ? linked : fromBody;
 }
+async function lookUpAuthor(deps, cfg, minAmount, { submission, comment }) {
+  const { author } = submission;
+  const vouch = deps.vouched?.get(author.login.toLowerCase());
+  if (vouch === "vouched") return { vouch };
+  const facts = vouch ? { vouch } : {};
+  const { since, need } = readState(comment?.body);
+  const rule = cfg.trustMergedElsewhere;
+  if (rule && !vouch && since === null && author.type === "User") {
+    facts.mergedElsewhere = await deps.gh.countMergedElsewhere(author.login, rule.minStars);
+    if (facts.mergedElsewhere === null || facts.mergedElsewhere >= rule.pullRequests) return facts;
+  }
+  if (cfg.repeatMultiplier > 1 && (since === null || need !== null && need > minAmount)) {
+    facts.undecidedBefore = await deps.gh.countUndecidedBefore(submission, cfg.enforceFrom);
+  }
+  return facts;
+}
 async function evaluate(deps, cache, facts) {
   const { submission, comment } = facts;
   const repoLookup = await cache.get();
   let bond = {};
+  let author = {};
   let priorUse = [];
   if (deps.config.kind === "ok" && deps.chain && repoLookup?.kind === "ok" && rulesMatch(deps.config.config, repoLookup.value)) {
     const linkedId = readState(comment?.body).bond;
     if (linkedId || exemptionReason(deps.config.config, submission) === null) {
+      if (!linkedId) author = await lookUpAuthor(deps, deps.config.config, repoLookup.value.minAmount, facts);
       bond = await lookUpBond(deps, deps.chain, facts);
       const marker = parseMarker(submission.body);
       if (bond.bondId && bond.bondId !== linkedId && bond.bondLookup?.kind === "ok" && marker.kind === "found") {
@@ -81685,6 +81801,7 @@ async function evaluate(deps, cache, facts) {
     ...deps.graceHoursOverride !== void 0 ? { graceHoursOverride: deps.graceHoursOverride } : {},
     ...repoLookup ? { repoLookup } : {},
     ...bond,
+    ...author,
     priorUse,
     submission,
     existingComment: comment,
@@ -81708,7 +81825,7 @@ async function processItem(deps, cache, number, listed) {
   const tag = `#${number} (${submission.kind}, @${submission.author.login})`;
   const { verdict } = decision;
   deps.log.info(`${tag}: ${verdict.status}${verdict.reason ? ` / ${verdict.reason}` : ""}`);
-  const failed = verdict.status === "rpc_error" || verdict.status === "reuse_check_error";
+  const failed = verdict.status === "rpc_error" || verdict.status === "reuse_check_error" || verdict.status === "author_check_error";
   for (const n of verdict.notes) deps.log[failed ? "warning" : "info"](`${tag}: ${n}`);
   if (deps.dryRun) {
     for (const a of decision.actions) deps.log.info(`${tag}: [dry-run] would ${describe(a)}`);
@@ -81744,7 +81861,7 @@ async function processItem(deps, cache, number, listed) {
 // src/run.ts
 var SWEEP_EVENTS = /* @__PURE__ */ new Set(["schedule", "workflow_dispatch", "push"]);
 var PR_EVENTS = /* @__PURE__ */ new Set(["pull_request_target", "pull_request"]);
-var UNCHECKED = /* @__PURE__ */ new Set(["rpc_error", "reuse_check_error"]);
+var UNCHECKED = /* @__PURE__ */ new Set(["rpc_error", "reuse_check_error", "author_check_error"]);
 function numberInput(name) {
   const raw = getInput(name).trim();
   if (raw === "") return void 0;
@@ -81796,12 +81913,18 @@ async function run(overrides = {}) {
   } catch (e) {
     return fail("config_invalid", `submission-bond config: ${e.message}`);
   }
+  let vouchText = null;
+  if (cfg.vouchFile) {
+    vouchText = await gh.getFileText(cfg.vouchFile, defaultBranch);
+    if (vouchText === null) warning(`${cfg.vouchFile} does not exist on ${defaultBranch}, so nobody counts as vouched.`);
+  }
   const now = overrides.now ?? (() => /* @__PURE__ */ new Date());
   const deps = {
     gh,
     chain,
     repo: fullRepo,
     config: config2,
+    ...vouchText !== null ? { vouched: parseVouchFile(vouchText) } : {},
     ...graceOverride !== void 0 ? { graceHoursOverride: graceOverride } : {},
     commentWhenUnprotected,
     dryRun,

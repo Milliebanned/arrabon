@@ -2,7 +2,8 @@ import { bondFits, bondIdFromBody, decide, rulesMatch } from '../core/decide';
 import { exemptionReason } from '../core/exempt';
 import { parseMarker } from '../core/marker';
 import { readState, withoutClosedFlag } from '../core/state';
-import type { Action, BondInfo, ChainResult, Decision, ConfigResult, ExistingComment, RepoInfo, Submission } from '../core/types';
+import type { Action, BondInfo, ChainResult, DecideInput, Decision, ConfigResult, ExistingComment, RepoConfigFile, RepoInfo, Submission } from '../core/types';
+import type { VouchList } from '../core/vouch';
 import type { ChainReader, GitHubPort } from './ports';
 
 export interface Logger {
@@ -16,6 +17,8 @@ export interface RunDeps {
   chain: ChainReader | null;
   repo: string;
   config: ConfigResult;
+  /** The project's Vouch list, when its config names one. */
+  vouched?: VouchList;
   graceHoursOverride?: number;
   commentWhenUnprotected: boolean;
   dryRun: boolean;
@@ -90,14 +93,36 @@ async function lookUpBond(deps: RunDeps, chain: ChainReader, { submission, comme
   return r?.kind === 'ok' && fromBody.bondLookup?.kind !== 'ok' ? linked : fromBody;
 }
 
+type AuthorFacts = Pick<DecideInput, 'vouch' | 'mergedElsewhere' | 'undecidedBefore'>;
+
+/** What GitHub knows about someone who may have to pay. Asked before the first notice; after it, only to lower the amount. */
+async function lookUpAuthor(deps: RunDeps, cfg: RepoConfigFile, minAmount: bigint, { submission, comment }: Facts): Promise<AuthorFacts> {
+  const { author } = submission;
+  const vouch = deps.vouched?.get(author.login.toLowerCase());
+  if (vouch === 'vouched') return { vouch };
+  const facts: AuthorFacts = vouch ? { vouch } : {};
+  const { since, need } = readState(comment?.body);
+  const rule = cfg.trustMergedElsewhere;
+  if (rule && !vouch && since === null && author.type === 'User') {
+    facts.mergedElsewhere = await deps.gh.countMergedElsewhere(author.login, rule.minStars);
+    if (facts.mergedElsewhere === null || facts.mergedElsewhere >= rule.pullRequests) return facts;
+  }
+  if (cfg.repeatMultiplier > 1 && (since === null || (need !== null && need > minAmount))) {
+    facts.undecidedBefore = await deps.gh.countUndecidedBefore(submission, cfg.enforceFrom);
+  }
+  return facts;
+}
+
 async function evaluate(deps: RunDeps, cache: RepoLookupCache, facts: Facts): Promise<Decision> {
   const { submission, comment } = facts;
   const repoLookup = await cache.get();
   let bond: BondFacts = {};
+  let author: AuthorFacts = {};
   let priorUse: number[] | null = [];
   if (deps.config.kind === 'ok' && deps.chain && repoLookup?.kind === 'ok' && rulesMatch(deps.config.config, repoLookup.value)) {
     const linkedId = readState(comment?.body).bond;
     if (linkedId || exemptionReason(deps.config.config, submission) === null) {
+      if (!linkedId) author = await lookUpAuthor(deps, deps.config.config, repoLookup.value.minAmount, facts);
       bond = await lookUpBond(deps, deps.chain, facts);
       const marker = parseMarker(submission.body);
       if (bond.bondId && bond.bondId !== linkedId && bond.bondLookup?.kind === 'ok' && marker.kind === 'found') {
@@ -116,6 +141,7 @@ async function evaluate(deps: RunDeps, cache: RepoLookupCache, facts: Facts): Pr
     ...(deps.graceHoursOverride !== undefined ? { graceHoursOverride: deps.graceHoursOverride } : {}),
     ...(repoLookup ? { repoLookup } : {}),
     ...bond,
+    ...author,
     priorUse,
     submission,
     existingComment: comment,
@@ -150,7 +176,7 @@ export async function processItem(deps: RunDeps, cache: RepoLookupCache, number:
   const tag = `#${number} (${submission.kind}, @${submission.author.login})`;
   const { verdict } = decision;
   deps.log.info(`${tag}: ${verdict.status}${verdict.reason ? ` / ${verdict.reason}` : ''}`);
-  const failed = verdict.status === 'rpc_error' || verdict.status === 'reuse_check_error';
+  const failed = verdict.status === 'rpc_error' || verdict.status === 'reuse_check_error' || verdict.status === 'author_check_error';
   for (const n of verdict.notes) deps.log[failed ? 'warning' : 'info'](`${tag}: ${n}`);
   if (deps.dryRun) {
     for (const a of decision.actions) deps.log.info(`${tag}: [dry-run] would ${describe(a)}`);

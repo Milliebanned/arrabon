@@ -35,7 +35,7 @@ inputs:
     default: '100'
 outputs:
   status:
-    description: 'Status of the first processed item: unconfigured, config_invalid, unprotected, rpc_error, reuse_check_error, exempt, paused, required, posted, accepted, slashed, expired, or none.'
+    description: 'Status of the first processed item: unconfigured, config_invalid, unprotected, rpc_error, reuse_check_error, author_check_error, exempt, paused, required, posted, accepted, slashed, expired, or none.'
   bond-id:
     description: 'Derived bond id (64 hex chars) of the first processed item, if it carried a nonce.'
   processed:

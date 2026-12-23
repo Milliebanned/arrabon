@@ -100,12 +100,15 @@ Only people with write access can change this file, which is what ties a GitHub 
   "trusted": ["login-one", "login-two"],
   "trustedAssociations": ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"],
   "graceHours": 24,
+  "trustMergedElsewhere": { "pullRequests": 3, "minStars": 100 },
+  "repeatMultiplier": 2,
+  "vouchFile": ".github/VOUCHED.td",
   "enforceFrom": "2026-12-22T00:00:00Z",
   "helpUrl": "https://..."
 }
 ```
 
-`enforceFrom` and `helpUrl` are optional. Clients that sign never take `contract` or `rpcUrl` from this file: they
+`enforceFrom`, `helpUrl`, `trustMergedElsewhere`, `repeatMultiplier` and `vouchFile` are optional. Clients that sign never take `contract` or `rpcUrl` from this file: they
 trust one contract of their own and stop if the file names another. The full list of defaults is in the
 [Action's README](../action/README.md#config-githubsubmission-bondjson).
 
@@ -115,8 +118,12 @@ Rules the checker applies, in order:
    If there is no such entry, the repo is **not protected**: say so, do nothing else. Another party registering the same name
    cannot interfere, because rules are keyed by (repo, maintainer).
 3. Author is exempt (no bond needed) if their login is in `trusted` (case-insensitive), or their GitHub
-   `author_association` is in `trustedAssociations`, or the item was opened before `enforceFrom`.
-4. Otherwise a valid bond is required.
+   `author_association` is in `trustedAssociations`, or the item was opened before `enforceFrom`,
+   or the `vouchFile` vouches for them, or they have enough merged pull requests elsewhere (`trustMergedElsewhere`; not for
+   someone the `vouchFile` denounces).
+4. Otherwise a valid bond is required. The amount is the contract's minimum, times `repeatMultiplier` for each earlier open
+   submission of the same author that waits for a deposit or a decision, at most 16 times. The notice records the amount;
+   after that it can only go down.
 
 ## 6. What "valid bond" means to the checker
 
@@ -124,8 +131,8 @@ Given author login `L`, nonce `n`:
 1. `bond_id = sha256(...)` as in section 3.
 2. `get_bond(bond_id)` succeeds. If `BondNotFound` -> no bond.
 3. `bond.repo` equals the file's repo, `bond.maintainer` equals the file's maintainer.
-4. The amount needs no check: the contract refused anything below the minimum when the bond was posted, and raising the
-   minimum later must not invalidate it.
+4. The contract refused anything below the minimum when the bond was posted, and raising the minimum later must not
+   invalidate it. The Action checks the amount only when section 5, rule 4 asked for more than the minimum.
 5. The same author has not used the bond on another issue or PR in the repo. The first valid use is recorded in a hidden
    line of the bot's comment and stays linked, even if the description is edited.
    A bond that was already settled when first seen is not credited; the item is not closed for it.

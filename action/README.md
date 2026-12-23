@@ -96,7 +96,7 @@ notify a whole backlog.
 | Problem | What happens |
 |---|---|
 | RPC down, undecodable answer, archived entry, unexpected contract error | Nothing is changed. Warning in the log and job summary, output `unchecked`. The next run tries again. |
-| GitHub cannot list the author's other items | The same, for a new bond. A bond already linked keeps its status. |
+| GitHub cannot list the author's other items or merged work | The same, for a new submission or bond. A bond already linked keeps its status. |
 | Config missing | Warning; nothing is changed. |
 | Config invalid, or for another repository | The job fails and lists the problems. |
 | Not registered, or on-chain token differs from the config | Warning: not protected; nothing is changed. |
@@ -116,6 +116,9 @@ Read from the default branch, so only people who can push there can change it.
 | `graceHours` | no | hours between notice and closing, default `24` |
 | `trusted` | no | logins that need no bond, default `dependabot[bot]`, `renovate[bot]`, `github-actions[bot]` |
 | `trustedAssociations` | no | default `OWNER`, `MEMBER`, `COLLABORATOR`, `CONTRIBUTOR` (anyone with a merged commit) |
+| `trustMergedElsewhere` | no | someone with merged pull requests in other people's public projects needs no deposit. Default `{"pullRequests": 3, "minStars": 100}`; `false` turns it off |
+| `repeatMultiplier` | no | `1` to `4`, default `2`: the deposit doubles for each earlier submission of the same author that still waits, up to 16 times the minimum. `1` turns it off |
+| `vouchFile` | no | path of a [Vouch](https://github.com/mitchellh/vouch) list, such as `.github/VOUCHED.td`. Vouched people need no deposit; denounced people always do |
 | `helpUrl` | no | address of the Submission Bond web page. The comment links to it with the repo, login and number (or bond id) filled in |
 | `rpcUrl`, `network` | no | default `https://soroban-testnet.stellar.org`, `testnet` (the only one supported) |
 
@@ -138,6 +141,10 @@ Setting `trusted` or `trustedAssociations` replaces the default list. Inputs and
   final diff before merging.
 * **Changing `maintainer` in the config** makes bonds held by the old address invalid here. They get a new notice and
   grace period. Settle open bonds first.
+* **Several accounts.** The growing deposit counts per GitHub account. Someone with ten accounts pays the usual deposit ten times.
+* **Slow maintainers make it grow for honest people too.** The amount falls again as earlier submissions are decided, never rises
+  after the notice, and stops for good after someone's first merge.
+* **Merged work elsewhere can be faked** by someone who controls a project with enough stars. Raise `minStars` if you see it.
 * A private organisation member may appear to GitHub as a stranger. Add them to `trusted`.
 * A submitter whose bond expired and who adds a new one to a **pull request** is noticed only with the second workflow
   installed; the other checks skip settled items.

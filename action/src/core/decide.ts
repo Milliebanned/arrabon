@@ -1,3 +1,4 @@
+import { depositFor } from './amount';
 import { deriveBondId } from './bondId';
 import { DEFAULT_GRACE_HOURS } from './config';
 import { exemptionReason } from './exempt';
@@ -112,15 +113,27 @@ export function decide(input: DecideInput): Decision {
   }
   const repoInfo = repoLookup.value;
 
+  const authorUnknown = noop({
+    status: 'author_check_error',
+    notes: ["Could not read the author's other submissions or merged work from GitHub. Nothing was changed; the next run tries again."],
+  });
+
   // ---- 3. exemption ---------------------------------------------------------------------------
   // A linked bond is always followed to its end: merging a PR turns its author into a CONTRIBUTOR.
-  const exempt = previous.bond ? null : exemptionReason(config, submission);
+  let exempt = previous.bond ? null : exemptionReason(config, submission);
+  if (!previous.bond && !exempt) {
+    if (input.vouch === 'vouched') exempt = 'exempt_vouched';
+    else if (input.vouch !== 'denounced' && config.trustMergedElsewhere) {
+      if (input.mergedElsewhere === null) return authorUnknown;
+      if ((input.mergedElsewhere ?? 0) >= config.trustMergedElsewhere.pullRequests) exempt = 'exempt_track_record';
+    }
+  }
   if (exempt) {
     return {
       verdict: { status: 'exempt', reason: exempt, notes: [`No bond required (${exempt}).`] },
       actions: [
         ...labelActions(submission.labels, null),
-        ...upsert({ ...base, status: 'exempt', state: { ...previous, since: null } }, true),
+        ...upsert({ ...base, status: 'exempt', state: { ...previous, since: null, need: null } }, true),
       ],
     };
   }
@@ -128,7 +141,12 @@ export function decide(input: DecideInput): Decision {
   // ---- 4. no valid bond -------------------------------------------------------------------------
   const bondId = input.bondId ?? bondIdFromBody(config, submission) ?? undefined;
   const ids = bondId ? { bondId } : {};
+  if (!previous.bond && input.undecidedBefore === null) return authorUnknown;
+  // The notice names an amount, and that promise holds: later it can only go down, as earlier submissions are decided.
+  const asked = depositFor(config, repoInfo, input.undecidedBefore ?? 0);
+  const need = previous.need !== null && previous.need < asked ? previous.need : asked;
 
+  const { bondLookup } = input;
   const required = (reason: RequiredReason, note: string): Decision => {
     if (!repoInfo.active) {
       // The contract refuses new bonds, so asking for one, or closing for lack of one, would be unfair.
@@ -136,7 +154,7 @@ export function decide(input: DecideInput): Decision {
         verdict: { status: 'paused', reason, ...ids, notes: [`${note} The repo is inactive on the contract, so no bond is required.`] },
         actions: [
           ...labelActions(submission.labels, null),
-          ...upsert({ ...base, status: 'paused', state: { ...previous, since: null } }, true),
+          ...upsert({ ...base, status: 'paused', state: { ...previous, since: null, need: null } }, true),
         ],
       };
     }
@@ -153,10 +171,12 @@ export function decide(input: DecideInput): Decision {
       status: 'required',
       reason,
       repoInfo,
+      ...(bondLookup?.kind === 'ok' ? { bond: bondLookup.value } : {}),
+      amount: need > repoInfo.minAmount ? need : repoInfo.minAmount,
       ...ids,
       priorUse: input.priorUse ?? [],
       graceDeadline: canClose ? deadline : null,
-      state: { ...previous, since, closed: previous.closed ?? (closeNow ? 'grace_expired' : null) },
+      state: { ...previous, since, need, closed: previous.closed ?? (closeNow ? 'grace_expired' : null) },
       isClosed: base.isClosed || closeNow,
     };
     return {
@@ -174,7 +194,6 @@ export function decide(input: DecideInput): Decision {
       ? required('malformed_marker', 'Malformed Bond-Nonce line.')
       : required('missing_marker', 'No Bond-Nonce line in the description.');
   }
-  const { bondLookup } = input;
   if (!bondLookup || bondLookup.kind === 'error') {
     return noop({
       status: 'rpc_error',
@@ -189,8 +208,8 @@ export function decide(input: DecideInput): Decision {
       ? required('wrong_repo', `Bond ${bondId} is for ${bond.repo}, not ${config.repo}.`)
       : required('wrong_maintainer', `Bond ${bondId} has a different maintainer.`);
   }
-  // The minimum amount is not re-checked: the contract enforced it when the bond was posted, and raising it later
-  // must not touch open bonds.
+  // The minimum is not checked here: the contract enforced it when the bond was posted, and raising it later must not
+  // touch open bonds. Only the extra asked from someone with several submissions waiting is checked, in step 5.
 
   // ---- 5. one bond, one submission ------------------------------------------------------------
   if (previous.bond !== bondId) {
@@ -202,6 +221,9 @@ export function decide(input: DecideInput): Decision {
     }
     if (bond.status === 'Accepted' || bond.status === 'TimedOut') {
       return required('already_settled', `Bond ${bondId} was already ${bond.status} when first seen here.`);
+    }
+    if (bond.status === 'Open' && need > repoInfo.minAmount && bond.amount < need) {
+      return required('amount_too_low', `Bond ${bondId} holds ${bond.amount}, but ${need} is needed.`);
     }
   }
 
@@ -219,7 +241,7 @@ export function decide(input: DecideInput): Decision {
     actions: [
       ...(reopen ? [{ type: 'reopen' } as const] : []),
       ...labelActions(submission.labels, STATUS_LABEL[status]!),
-      ...upsert({ ...base, status, bond, bondId, state: { closed, since: null, bond: bondId }, isClosed: (!open && !reopen) || closeNow }),
+      ...upsert({ ...base, status, bond, bondId, state: { closed, since: null, need: null, bond: bondId }, isClosed: (!open && !reopen) || closeNow }),
       ...(closeNow ? [{ type: 'close', reason: 'slashed' } as const] : []),
     ],
   };

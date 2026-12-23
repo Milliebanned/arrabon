@@ -51,6 +51,12 @@ export interface RepoConfigFile {
   graceHours: number;
   /** ISO date. Submissions created before it never need a bond. */
   enforceFrom?: string;
+  /** Someone with this many pull requests merged in other people's public projects needs no deposit. Null = off. */
+  trustMergedElsewhere: { pullRequests: number; minStars: number } | null;
+  /** The deposit multiplies by this for each earlier submission of the same author that still waits. 1 = never. */
+  repeatMultiplier: number;
+  /** Path of a Vouch list. Vouched people need no deposit. */
+  vouchFile?: string;
   /** Page that helps a submitter post a bond. Linked first in the comment. */
   helpUrl?: string;
 }
@@ -99,6 +105,12 @@ export interface DecideInput {
   bondLookup?: ChainResult<BondInfo>;
   /** Other submissions by the same author that already use this bond. `null` = could not find out. */
   priorUse: number[] | null;
+  /** What the project's Vouch list says about the author. */
+  vouch?: 'vouched' | 'denounced';
+  /** Pull requests the author has merged in other established projects. `null` = could not find out, undefined = not asked. */
+  mergedElsewhere?: number | null;
+  /** The author's earlier submissions here that still wait for a deposit or a decision. Same `null` and undefined. */
+  undecidedBefore?: number | null;
   submission: Submission;
   existingComment: ExistingComment | null;
   now: Date;
@@ -112,6 +124,7 @@ export type Status =
   | 'unprotected'
   | 'rpc_error'
   | 'reuse_check_error'
+  | 'author_check_error'
   | 'exempt'
   | 'paused'
   | 'required'
@@ -127,9 +140,10 @@ export type RequiredReason =
   | 'wrong_repo'
   | 'wrong_maintainer'
   | 'nonce_reused'
-  | 'already_settled';
+  | 'already_settled'
+  | 'amount_too_low';
 
-export type ExemptReason = 'exempt_login' | 'exempt_association' | 'exempt_before_start';
+export type ExemptReason = 'exempt_login' | 'exempt_association' | 'exempt_before_start' | 'exempt_vouched' | 'exempt_track_record';
 
 export type UnprotectedReason = 'repo_not_registered' | 'token_mismatch';
 

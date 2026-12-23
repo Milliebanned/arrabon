@@ -31,6 +31,8 @@ export function cfg(over: Partial<RepoConfigFile> = {}): RepoConfigFile {
     trusted: ['friend'],
     trustedAssociations: ['OWNER', 'MEMBER', 'COLLABORATOR'],
     graceHours: 24,
+    trustMergedElsewhere: null,
+    repeatMultiplier: 1,
     ...over,
   };
 }

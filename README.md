@@ -65,6 +65,13 @@ flowchart LR
   A[GitHub Action] -. reads .-> C
 ```
 
+**Who pays, and how much**
+
+* People the project knows pay nothing: its team, anyone with a merged commit, and anyone on its [Vouch](https://github.com/mitchellh/vouch) list.
+* Newcomers with three merged pull requests in other established projects pay nothing either.
+* Everyone else pays the usual deposit. It doubles for each earlier submission of theirs that still waits, up to 16 times, so
+  posting in bulk gets expensive while one careful report does not.
+
 A deposit is tied to one project and one GitHub name: its id is a hash of both plus a random number, and that number is the
 `Bond-Nonce:` line in the description. Copying someone else's line does nothing.
 
@@ -91,7 +98,7 @@ Use that first. It turns away newcomers and new agents however good their work i
 | [slop.cash](https://github.com/SlopDotCash/slopdotcash) (live on Base, Solana, Robinhood Chain) | Also refunds after silence. A lost deposit goes to the platform |
 | [PatchBond](https://github.com/PatchBond/patchbond) (NEAR testnet) | Has an AI judge and disputes, which we do not. A lost deposit goes mostly to the project, with a cut for the platform |
 | [sats-stamp](https://btcpp.dev/nairobi/hackathon/projects/9c1b4612-055f-4a40-8340-416fe4dd95d2) | A hackathon project using Bitcoin Lightning |
-| [Vouch](https://github.com/mitchellh/vouch) | People vouch for people. No money, but a newcomer must know someone |
+| [Vouch](https://github.com/mitchellh/vouch) | People vouch for people. No money, but a newcomer must know someone. The two work together: our bot reads its list, and a deposit is the way in for everyone else |
 | [pub402](https://github.com/devodii/pub402) | Another entry in this hackathon in the same area |
 
 What we do differently is remove the reward for crying spam: a lost deposit goes to nobody at all. The price of that is
@@ -110,9 +117,9 @@ confirmed in seconds. Another chain could do this, and others have.
 | Web page: practice round, posting, checking | Run live in Chrome |
 | Web page: paying or deciding with the Freighter wallet | Built, **not tried with the real extension** |
 | `bondctl` and MCP server | Run live. 84 tests |
-| Action on issues and pull requests | Run live: asks, sees the payment, shows the decision, closes unpaid items and spam, reopens on a late deposit, refuses a reused one. 176 tests |
+| Action on issues and pull requests | Run live: asks, sees the payment, shows the decision, closes unpaid items and spam, reopens on a late deposit, refuses a reused one. 196 tests |
 | Instant pull request checks | Run live. They need [one extra file and one repository setting](action/README.md#pull-requests), because GitHub blocks them by default |
-| Who would be asked? | [We looked back at 750 pull requests](study/README.md) in five well-known projects. The default rules would have asked on 25% of them. 22% of those were merged (75% for everyone else), and 47% had no merge or close after 14 days. So good newcomers would pay too, and we suggest giving the maintainer 14 days or more |
+| Who would be asked? | [We looked back at 750 pull requests](study/README.md) in five well-known projects. The rules would have asked on 16% of them. 23 of those 122 were merged, so some good newcomers would still pay. About half of new authors' pull requests had no merge or close after 14 days, so we suggest giving the maintainer 14 days or more |
 | Does it reduce spam? | **Not measured.** No project outside our sandbox uses it yet |
 | Mainnet, audit, appeals | Not done |
 

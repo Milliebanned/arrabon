@@ -21,6 +21,25 @@ A look back at 750 public pull requests, collected on 23 December 2026. None of 
 the 77 were closed by their own author. **This study cannot show that a deposit would have deterred anyone.** It only shows who
 would have been asked.
 
+## What we changed because of this
+
+We tried two rules on the same 188 pull requests, then built both into the bot. **They were chosen after seeing the data, so this
+is a reason to try them, not proof that they work.**
+
+| Group | Pull requests | Merged | Closed unmerged | Open | Project's own spam or AI-policy label |
+|---|---|---|---|---|---|
+| Asked by the old rules | 188 | 41 | 77 | 70 | 18 |
+| Now spared: 3 or more pull requests merged in other projects with 100+ stars | 66 | 18 | 25 | 23 | 2 |
+| Still asked | 122 (16% of 750) | 23 | 52 | 47 | 16 |
+| Opened while an earlier one by the same person was still open | 26 | 3 | 14 | 9 | 7 |
+
+* **Merged work elsewhere**: spares 18 of the 41 good newcomers and lets through 2 of the 18 that the projects labelled themselves.
+  It separates merged from closed only a little; we tried six versions (1 or 3 pull requests; 100, 1,000 or 5,000 stars).
+* **A deposit that doubles while earlier ones wait**: few people do this, and little of it was merged. One author had ten open
+  at once in uv: 50 XLM at a flat 5 each, 555 XLM with doubling.
+
+The last row counts any earlier pull request that was still open; stars are today's, not those of the day.
+
 ## Method
 
 * **Projects**, named before looking at any results: Godot, Ghostty, uv and matplotlib have written rules restricting AI contributions
@@ -37,7 +56,7 @@ would have been asked.
 * **Decision**: the first merge or close, by anyone, including the author or a bot.
 * **Checked**: 19 picked and 20 random pull requests, through a different GitHub interface. All matched.
 
-Run `node study/analyse.mjs` for every number, offline. `node study/collect.mjs` collects again (read only, about 12 minutes);
+Run `node study/analyse.mjs` for every number, offline. `node study/elsewhere.mjs` repeats the merged-work search (2 minutes). `node study/collect.mjs` collects again (read only, about 12 minutes);
 open items will have moved on. The data has no user names, but pull request numbers are public.
 
 ## Limits

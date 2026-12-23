@@ -29,6 +29,8 @@ export interface RenderContext {
   config: RepoConfigFile;
   repoInfo?: RepoInfo;
   bond?: BondInfo;
+  /** The deposit this submission needs, at least the minimum. */
+  amount?: bigint;
   bondId?: string;
   priorUse?: number[];
   /** Null when this item will not be closed for age. */
@@ -64,6 +66,8 @@ function problem(c: RenderContext): string {
       return 'The deposit in the description was made to a different maintainer address than the one this repository uses now.';
     case 'nonce_reused':
       return `The deposit in the description already belongs to ${(c.priorUse ?? []).map((n) => `#${n}`).join(', ')}. One deposit covers one submission, so this one needs its own.`;
+    case 'amount_too_low':
+      return `The deposit in the description is ${c.bond ? amountOf(c.bond.amount, c.config.token) : 'too small'}, and this submission needs ${amountOf(c.amount ?? 0n, c.config.token)}. Post one of that size and replace the line. The smaller one comes back to you when its decision time ends.`;
     default:
       return '';
   }
@@ -79,8 +83,9 @@ function helpLink(helpUrl: string, params: Record<string, string>, section: stri
 
 function howTo(c: RenderContext): string {
   const { config, submission } = c;
+  const more = c.repoInfo && c.amount && c.amount > c.repoInfo.minAmount ? formatAmount(c.amount) : null;
   const lines = ['**How to post it**', ''];
-  if (config.helpUrl) lines.push(`**[Post the deposit in your browser](${helpLink(config.helpUrl, { repo: config.repo, login: submission.author.login, item: String(submission.number) }, 'post')})**`, '', 'Or use the command line (Node 22+, git):');
+  if (config.helpUrl) lines.push(`**[Post the deposit in your browser](${helpLink(config.helpUrl, { repo: config.repo, login: submission.author.login, item: String(submission.number), ...(more ? { amount: more } : {}) }, 'post')})**`, '', 'Or use the command line (Node 22+, git):');
   else lines.push('With the command line (Node 22+, git):');
   const funding =
     config.token === TESTNET_XLM
@@ -91,7 +96,7 @@ function howTo(c: RenderContext): string {
     '```sh',
     `git clone ${PROJECT_URL} && cd submission-bond/client && npm ci && npm run build`,
     'node dist/cli.js setup',
-    `node dist/cli.js post --repo ${config.repo} --login ${submission.author.login}`,
+    `node dist/cli.js post --repo ${config.repo} --login ${submission.author.login}${more ? ` --amount ${more}` : ''}`,
     '```',
     '',
     `\`setup\` creates a new Stellar **testnet** key on your computer. ${funding} Never paste a secret key on GitHub.`,
@@ -102,12 +107,15 @@ function howTo(c: RenderContext): string {
 }
 
 function requiredBody(c: RenderContext): string {
-  const amount = c.repoInfo ? `**${amountOf(c.repoInfo.minAmount, c.config.token)}**` : 'testnet tokens';
+  const amount = c.repoInfo ? `**${amountOf(c.amount ?? c.repoInfo.minAmount, c.config.token)}**` : 'testnet tokens';
   const window = c.repoInfo ? ` within ${formatDuration(c.repoInfo.timeoutSecs)}` : '';
   const why = problem(c);
   const parts = [
     '### A small refundable deposit is needed',
     `Hi @${c.submission.author.login}, thanks for contributing. This repository asks people it does not know yet for a refundable deposit of ${amount} before their submission is reviewed.`,
+    ...(c.repoInfo && c.amount && c.amount > c.repoInfo.minAmount
+      ? [`The usual deposit is ${amountOf(c.repoInfo.minAmount, c.config.token)}. It is higher here because you have earlier submissions in this repository that are still waiting. It goes down as they are decided, and it never goes up after this notice.`]
+      : []),
     ...(why ? [why] : []),
     [
       '- **You get it back** when a maintainer accepts this submission.',

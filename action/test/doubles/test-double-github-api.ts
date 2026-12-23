@@ -26,6 +26,9 @@ export class TestDoubleGitHubApi {
   comments: ApiComment[] = [];
   files = new Map<string, string>();
   requests: string[] = [];
+  /** Stars of the repositories where each login has merged pull requests. */
+  mergedElsewhere = new Map<string, number[]>();
+  searches: string[] = [];
   /** Return a status to make a request fail. */
   failWhen: (method: string, path: string) => number | null = () => null;
   /** Called before each request is served, to simulate something happening at the same moment. */
@@ -84,6 +87,12 @@ export class TestDoubleGitHubApi {
       return reply(rows.slice((n - 1) * per, n * per), 200, n * per < rows.length ? { link: `<${next.href}>; rel="next"` } : {});
     };
 
+    if (method === 'POST' && path === '/graphql') {
+      const query = String((body.variables as { q: string }).q);
+      this.searches.push(query);
+      const login = / author:(\S+)/.exec(query)![1]!.toLowerCase();
+      return reply({ data: { search: { nodes: (this.mergedElsewhere.get(login) ?? []).map((stargazerCount) => ({ repository: { stargazerCount } })) } } });
+    }
     if (method === 'GET' && path === '') return reply({ default_branch: 'main' });
     if (method === 'GET' && path.startsWith('/contents/')) {
       const f = this.files.get(path.slice('/contents/'.length));

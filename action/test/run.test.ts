@@ -120,7 +120,7 @@ test('H3 editing the nonce out of the first item does not free the bond, open or
   }
 });
 test('H3 an OLDER item cannot take a bond already linked to a newer one', async () => {
-  const w = world();
+  const w = world({ repeatMultiplier: 1 });
   const old = w.api.add({ number: 1, body: 'x' });
   w.api.add({ number: 2, body: line() });
   w.chain.bonds.set(id('octocat'), bondInfo());
@@ -206,7 +206,7 @@ test('H5 an item opened while the RPC was down is picked up later, and the outag
   assert.deepEqual(w.labels(1), ['bond:required']);
 });
 test('H5 the sweep pages through every open item and skips exempt authors without a request each', async () => {
-  const w = world();
+  const w = world({ repeatMultiplier: 1 });
   for (let n = 1; n <= 230; n++) w.api.add({ number: n, association: 'OWNER' });
   w.api.add({ number: 231, pr: true });
   await w.sweep();
@@ -360,7 +360,7 @@ test('M11 people who already have merged work are exempt by default', async () =
   assert.equal((await w.issue(1)).outputs.status, 'exempt');
 });
 test('M12 when reuse cannot be checked, a new bond waits and a known one keeps its status', async () => {
-  const w = world();
+  const w = world({ repeatMultiplier: 1 });
   w.api.add({ number: 1, body: line() });
   w.chain.bonds.set(id('octocat'), bondInfo());
   const listingFails = (_m: string, p: string) => (p === '/issues' ? 403 : null);
@@ -503,5 +503,66 @@ test('a push checks everything', async () => {
   const w = world();
   w.api.add({ number: 1, body: 'x' });
   await w.fire('push', { ref: 'refs/heads/main' });
+  assert.deepEqual(w.labels(1), ['bond:required']);
+});
+
+// ---- who pays, and how much -------------------------------------------------------------------------------------
+test('people: merged work in established projects is found with one search, and own projects do not count', async () => {
+  const w = world();
+  w.api.mergedElsewhere.set('proven', [100, 5000, 250]);
+  w.api.mergedElsewhere.set('nearly', [100, 5000, 99, 0]);
+  w.api.add({ number: 1, login: 'Proven' });
+  w.api.add({ number: 2, login: 'nearly' });
+  await w.sweep();
+  assert.deepEqual([w.labels(1), w.api.botComments(1).length, w.labels(2)], [[], 0, ['bond:required']]);
+  assert.match(w.api.searches[0]!, /is:merged is:public author:Proven -user:Proven/);
+  const n = w.api.searches.length;
+  await w.issue(2);
+  assert.equal(w.api.searches.length, n, 'not asked again after the notice');
+});
+test('people: when the search fails nothing changes, and the next run asks', async () => {
+  const w = world();
+  w.api.add({ number: 1 });
+  w.api.failWhen = (_m, p) => (p === '/graphql' ? 403 : null);
+  const r = await w.issue(1);
+  assert.equal(r.outputs.status, 'author_check_error');
+  assert.match(r.summary, /Check not completed/);
+  assert.deepEqual(w.labels(1), []);
+  w.api.failWhen = () => null;
+  await w.issue(1);
+  assert.deepEqual(w.labels(1), ['bond:required']);
+});
+test('people: a burst of ten is priced 1, 2, 4, 8, 16, 16...; other authors pay the usual', async () => {
+  const w = world();
+  for (let n = 1; n <= 10; n++) w.api.add({ number: n, login: 'bulk', pr: true });
+  w.api.add({ number: 11, login: 'other' });
+  await w.sweep();
+  const amounts = Array.from({ length: 11 }, (_, i) => /deposit of \*\*(\d+) testnet/.exec(w.api.botComments(i + 1)[0]!)![1]);
+  assert.deepEqual(amounts, ['1', '2', '4', '8', '16', '16', '16', '16', '16', '16', '1']);
+});
+test('people: the amount falls once the earlier submission is accepted', async () => {
+  const w = world();
+  w.api.add({ number: 1, body: line() });
+  w.chain.bonds.set(id('octocat'), bondInfo());
+  await w.issue(1);
+  w.api.add({ number: 2 });
+  await w.issue(2);
+  assert.match(w.api.botComments(2)[0]!, /deposit of \*\*2 testnet/);
+  w.chain.bonds.set(id('octocat'), bondInfo({ status: 'Accepted' }));
+  await w.issue(1);
+  await w.sweep();
+  assert.match(w.api.botComments(2)[0]!, /deposit of \*\*1 testnet/);
+});
+test('people: the vouch file is read from the default branch; a missing one only warns', async () => {
+  const w = world({ vouchFile: '.github/VOUCHED.td' });
+  w.api.add({ number: 1, login: 'Friendly' });
+  w.api.add({ number: 2, login: 'slop' });
+  w.api.mergedElsewhere.set('slop', [900, 900, 900]);
+  w.api.files.set('.github/VOUCHED.td', 'friendly\n-github:slop Mass posting\n');
+  await w.sweep();
+  assert.deepEqual([w.labels(1), w.labels(2)], [[], ['bond:required']]);
+  w.api.files.delete('.github/VOUCHED.td');
+  const r = await w.issue(1);
+  assert.match(r.log, /nobody counts as vouched/);
   assert.deepEqual(w.labels(1), ['bond:required']);
 });

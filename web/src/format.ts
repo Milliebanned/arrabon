@@ -49,7 +49,17 @@ export interface Prefill {
   repo?: string;
   login?: string;
   item?: number;
+  /** What the bot asked for, when that is more than the project's minimum. */
+  amount?: bigint;
   bond?: string;
+}
+
+/**
+ * The deposit to pay. A bot comment may ask for more than the minimum from someone with several submissions waiting, up
+ * to 16 times; anything else in a link is ignored.
+ */
+export function depositToPay(minimum: bigint, asked: bigint | undefined): bigint {
+  return asked !== undefined && asked > minimum && asked <= minimum * 16n ? asked : minimum;
 }
 
 /** Read the link a bot comment gives. Anything malformed is dropped, so a crafted link can only fill in valid text. */
@@ -62,6 +72,8 @@ export function prefillFrom(search: string): Prefill {
   if (login && /^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$/.test(login)) out.login = login;
   const item = q.get("item");
   if (out.repo && item && /^[1-9][0-9]{0,8}$/.test(item)) out.item = Number(item);
+  const amount = /^([0-9]{1,9})(?:\.([0-9]{1,7}))?$/.exec(q.get("amount") ?? "");
+  if (out.item && amount) out.amount = BigInt(amount[1]! + (amount[2] ?? "").padEnd(7, "0"));
   const bond = q.get("bond")?.toLowerCase();
   if (bond && /^[0-9a-f]{64}$/.test(bond)) out.bond = bond;
   return out;

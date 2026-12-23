@@ -1,5 +1,6 @@
 import { getOctokit } from '@actions/github';
 import { LABEL_META, isBondLabel } from '../core/labels';
+import { isUndecided } from '../core/sweep';
 import { bodyHasNonce, parseMarker } from '../core/marker';
 import { hasCommentMarker, readState } from '../core/state';
 import type { Action, ExistingComment, Submission } from '../core/types';
@@ -119,6 +120,29 @@ export class OctokitGitHub implements GitHubPort {
         if (c && readState(c.body).bond === use.bondId) return [s.number];
       }
       return [];
+    } catch {
+      return null;
+    }
+  }
+
+  async countMergedElsewhere(login: string, minStars: number): Promise<number | null> {
+    try {
+      const res = await this.octokit.graphql<{ search: { nodes: Array<{ repository?: { stargazerCount: number } } | null> } }>(
+        'query($q: String!) { search(type: ISSUE, first: 100, query: $q) { nodes { ... on PullRequest { repository { stargazerCount } } } } }',
+        { q: `is:pr is:merged is:public author:${login} -user:${login} sort:created-desc` },
+      );
+      return res.search.nodes.filter((n) => (n?.repository?.stargazerCount ?? 0) >= minStars).length;
+    } catch {
+      return null;
+    }
+  }
+
+  async countUndecidedBefore(submission: Submission, enforceFrom?: string): Promise<number | null> {
+    try {
+      const login = submission.author.login.toLowerCase();
+      return (await this.list({ state: 'open', creator: submission.author.login })).filter(
+        (s) => s.number < submission.number && s.author.login.toLowerCase() === login && isUndecided(s, submission, enforceFrom),
+      ).length;
     } catch {
       return null;
     }

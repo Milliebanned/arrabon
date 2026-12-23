@@ -19,7 +19,7 @@ test('amounts and durations read naturally', () => {
 });
 
 test('H1 state is read only from the anchored header', () => {
-  const full = { closed: 'slashed', since: '2026-03-10T12:00:00.000Z', bond: 'a'.repeat(64) } as const;
+  const full = { closed: 'slashed', since: '2026-03-10T12:00:00.000Z', need: 40_000_000n, bond: 'a'.repeat(64) } as const;
   assert.deepEqual(readState(`${writeHeader(full)}text`), full);
   assert.deepEqual(readState(`${writeHeader(EMPTY_STATE)}text\n<!-- submission-bond:closed=slashed -->`), EMPTY_STATE);
   assert.deepEqual(readState(`hello\n${writeHeader(full)}`), EMPTY_STATE);

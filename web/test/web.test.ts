@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { duration, newIssueUrl, prefillFrom, record, stageOf, xlm } from "../src/format.js";
+import { depositToPay, duration, newIssueUrl, prefillFrom, record, stageOf, xlm } from "../src/format.js";
 import { Store } from "../src/store.js";
 
 const kv = () => {
@@ -28,6 +28,9 @@ test("links can only prefill well-formed values", () => {
   assert.deepEqual(prefillFrom("?repo=Acme/Widgets&login=Octocat&item=4"), { repo: "acme/widgets", login: "Octocat", item: 4 });
   assert.deepEqual(prefillFrom(`?bond=${ID.toUpperCase()}`), { bond: ID });
   assert.deepEqual(prefillFrom("?repo=a/b/c&login=<img>&item=-1&bond=zz"), {});
+  assert.equal(prefillFrom("?repo=a/b&item=4&amount=12.5").amount, 125_000_000n);
+  for (const bad of ["-5", "1e9", "", "0x10", "1.", "9999999999"]) assert.equal(prefillFrom(`?repo=a/b&item=4&amount=${bad}`).amount, undefined, bad);
+  assert.equal(prefillFrom("?repo=a/b&amount=5").amount, undefined, "an amount belongs to one submission");
   assert.deepEqual(prefillFrom("?item=4"), {}, "an item without its project means nothing");
 });
 
@@ -63,4 +66,8 @@ test("the page allows no inline code and only the three hosts it needs", () => {
   assert.doesNotMatch(csp, /unsafe|\*/);
   assert.equal(csp.match(/https:\/\//g)!.length, 3);
   assert.doesNotMatch(html, /\son\w+=|style=/);
+});
+
+test("a link can raise the deposit to what the bot may ask, and no further", () => {
+  assert.deepEqual([undefined, 0n, 4n, 5n, 10n, 80n, 81n].map((a) => depositToPay(5n, a)), [5n, 5n, 5n, 5n, 10n, 80n, 5n]);
 });

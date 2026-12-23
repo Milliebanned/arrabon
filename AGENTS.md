@@ -21,7 +21,7 @@ Open the printed address and press "Start a practice round".
 | `docs/SPEC.md` | the interface all parts share (function table, errors, bond id, config file) | |
 | `docs/THREAT_MODEL.md` | what is enforced, what is not | |
 | `deployments.json`, `evidence/` | contract id, transaction hashes, archived transactions, a real agent session, GitHub records | |
-| `study/` | look back at 750 public pull requests; `node study/analyse.mjs` prints every number offline | Node 22+ |
+| `study/` | look back at 750 public pull requests; `node study/analyse.mjs` prints every number offline (`collect.mjs` and `elsewhere.mjs` need `gh`) | Node 22+ |
 | `scripts/verify-evidence.mjs` | checks each recorded transaction's function, payments and success, and the live Wasm hash | Node 18+ |
 
 ## Commands (run from the repo root unless noted)
@@ -38,10 +38,10 @@ stellar contract build                       # optional; needs stellar-cli 30.x.
 cd client && npm ci && npm run typecheck && npm test && npm run build     # 84 tests
 
 # action
-cd action && npm ci && npm run lint && npm test && npm run check-dist     # 176 tests; dist must match source
+cd action && npm ci && npm run lint && npm test && npm run check-dist     # 196 tests; dist must match source
 
 # web page (needs client/ installed first)
-cd web && npm ci && npm run typecheck && npm test && npm run build        # 8 tests
+cd web && npm ci && npm run typecheck && npm test && npm run build        # 9 tests
 
 # on-chain evidence
 node scripts/verify-evidence.mjs             # needs network; --offline checks the archived copies only
