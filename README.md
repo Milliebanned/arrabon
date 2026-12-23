@@ -13,7 +13,7 @@ small deposit in a Stellar smart contract:
 * the maintainer **says nothing** in time: the deposit goes back;
 * the maintainer **marks it as spam**: it stays locked in the contract for good. Nobody receives it, not even the maintainer.
 
-**[Try it in your browser](https://milliebanned.github.io/arrabon/)**: play both sides in about a minute with free test money, nothing to install.
+**[See what it does](https://milliebanned.github.io/arrabon/)** or **[open the app](https://milliebanned.github.io/arrabon/app/)**: play both sides in about a minute with free test money, nothing to install.
 
 Live contract on Stellar testnet: [`CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F`](https://stellar.expert/explorer/testnet/contract/CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F).
 **An AI agent has done the whole round,** in a test we ran: it read the rules, explained the risk, paid within the limit its owner
@@ -25,7 +25,7 @@ You need [Node](https://nodejs.org) 22.12 or newer. No wallet, account or key.
 
 ```sh
 git clone https://github.com/Milliebanned/arrabon && cd arrabon
-node scripts/demo.mjs               # installs, builds and serves the page; then press "Start a practice round"
+node scripts/demo.mjs               # installs, builds and serves the page; press "Launch app", then "Start a practice round"
 node scripts/verify-evidence.mjs    # checks every transaction we claim against the live network
 ```
 

@@ -1,3 +1,4 @@
+import { appLink } from "../src/forward.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -60,14 +61,24 @@ test("damaged storage is ignored, deposits are not listed twice", () => {
   assert.deepEqual(s.deposits().map((x) => x.at), [2]);
 });
 
-test("the page allows no inline code and only the three hosts it needs", () => {
-  const html = readFileSync(new URL("../src/index.html", import.meta.url), "utf8");
-  const csp = /Content-Security-Policy" content="([^"]+)"/.exec(html)![1]!;
-  assert.doesNotMatch(csp, /unsafe|\*/);
-  assert.equal(csp.match(/https:\/\//g)!.length, 3);
-  assert.doesNotMatch(html, /\son\w+=|style=/);
+test("the pages allow no inline code, the app only the three hosts it needs, the front page none", () => {
+  for (const [file, hosts] of [["app/index.html", 3], ["index.html", 0]] as const) {
+    const html = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+    const csp = /Content-Security-Policy" content="([^"]+)"/.exec(html)![1]!;
+    assert.doesNotMatch(csp, /unsafe|\*/);
+    assert.equal(csp.split("https://").length - 1, hosts);
+    assert.doesNotMatch(html, /\son\w+=|style=/);
+  }
 });
 
 test("a link can raise the deposit to what the bot may ask, and no further", () => {
   assert.deepEqual([undefined, 0n, 4n, 5n, 10n, 80n, 81n].map((a) => depositToPay(5n, a)), [5n, 5n, 5n, 5n, 10n, 80n, 5n]);
+});
+
+test("links to the app from before the landing page existed still arrive", () => {
+  assert.equal(appLink("?repo=a%2Fb&login=c&item=9", "#post"), "app/?repo=a%2Fb&login=c&item=9#post");
+  assert.equal(appLink("?bond=ff", "#check"), "app/?bond=ff#check");
+  assert.equal(appLink("", "#try"), "app/#try");
+  assert.equal(appLink("", ""), undefined);
+  assert.equal(appLink("?utm_source=x", "#how"), undefined);
 });

@@ -10,7 +10,7 @@ a GitHub Action that checks for it, a web page, and a client library with a CLI 
 so a person or an AI agent can post one. Stellar **testnet only**, with free test XLM that has no value.
 
 **Start the demo with one command:** `node scripts/demo.mjs` (Node 22.12+). It installs, builds and serves the web page.
-Open the printed address and press "Start a practice round".
+Open the printed address and press "Launch app", then "Start a practice round".
 
 | Path | What | Language |
 |---|---|---|
@@ -41,7 +41,7 @@ cd client && npm ci && npm run typecheck && npm test && npm run build     # 84 t
 cd action && npm ci && npm run lint && npm test && npm run check-dist     # 202 tests; dist must match source
 
 # web page (needs client/ installed first)
-cd web && npm ci && npm run typecheck && npm test && npm run build        # 9 tests
+cd web && npm ci && npm run typecheck && npm test && npm run build        # 10 tests
 
 # on-chain evidence
 node scripts/verify-evidence.mjs             # needs network; --offline checks the archived copies only

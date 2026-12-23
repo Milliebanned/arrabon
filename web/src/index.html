@@ -3,97 +3,130 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://soroban-testnet.stellar.org https://friendbot.stellar.org https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="A refundable deposit for issues and pull requests from people a project does not know yet. Runs on Stellar testnet.">
+<meta name="description" content="A refundable deposit for pull requests and issues from people, or AI agents, a project does not know yet. Runs on Stellar testnet.">
 <title>Arrabon</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
-<script type="module" src="main.js"></script>
+<link rel="stylesheet" href="landing.css">
+<script src="landing.js"></script>
 </head>
 <body>
-<header>
-  <a class="brand" href="./"><img src="icon.svg" alt="" width="24" height="24">Arrabon</a>
-  <nav>
-    <a href="#post">Post a deposit</a>
-    <a href="#check">Check a deposit</a>
-    <a href="#install">Add it to a project</a>
-    <a href="https://github.com/Milliebanned/arrabon">Code</a>
-  </nav>
-</header>
+<div class="hero band">
+  <header>
+    <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28">Arrabon</a>
+    <nav>
+      <a href="#how">How it works</a>
+      <a href="#why">Why this one</a>
+      <a href="#proof">Proof</a>
+      <a href="https://github.com/Milliebanned/arrabon">Code</a>
+    </nav>
+    <a class="btn small" href="app/">Launch app</a>
+  </header>
 
-<main id="main">
-  <section id="try">
-    <h1>Leave a deposit with your pull request. Get it back when it's real.</h1>
-    <p class="lead">Open source maintainers are buried in submissions nobody checked before sending. Arrabon asks people a project does not know yet for a small deposit. Accepted work gets it back. So does work nobody answers. Only what a maintainer marks as spam loses it.</p>
-
-    <div class="play">
-      <h2>Play both sides</h2>
-      <p>You lock <span id="play-amount">5 XLM</span>, then you decide as the maintainer. Real transactions on the Stellar test network, with free test money. No wallet needed.</p>
-      <div id="play-track" class="track" data-at="you" aria-hidden="true">
-        <div><b>Contributor</b><span>pays the deposit</span></div>
-        <div><b>Contract</b><span>holds it</span></div>
-        <div><b>Locked for good</b><span>if marked as spam: nobody gets it</span></div>
-        <i class="coin">5</i>
-      </div>
-      <p id="play-stage" class="play-stage" role="status">Nobody can earn from calling it spam: not the maintainer, not us.</p>
-      <div id="play-actions" class="row"><button type="button" id="play-start" class="primary">Start a practice round</button></div>
-      <ol id="play-log" class="log"></ol>
+  <div class="split">
+    <div>
+      <h1>A refundable deposit for pull requests from strangers</h1>
+      <p class="lead">Sending AI-written work to an open source project costs nothing. Reading it costs a person's time. Arrabon asks people, or AI agents, a project does not know yet to put down a small deposit first.</p>
+      <p class="actions"><a class="btn" href="app/">Launch app</a> <a href="https://github.com/Milliebanned/arrabon">Read the code</a></p>
+      <p class="fine">Runs on Stellar's test network with free test money. No wallet needed to try it.</p>
     </div>
-  </section>
 
-  <section id="post">
-    <h2>Post a deposit</h2>
-    <p>For a project that asked you for one. You can also pay for someone else: enter their GitHub name.</p>
-    <form id="post-form">
-      <label for="post-repo">Project on GitHub</label>
-      <div class="row"><input id="post-repo" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="owner/name"><button type="submit">Show its rules</button></div>
-      <label for="post-login">GitHub name of whoever opens the submission</label>
-      <input id="post-login" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="octocat">
-    </form>
-    <div id="post-rules" aria-live="polite"></div>
-    <div id="post-result" aria-live="polite"></div>
-  </section>
-
-  <section id="check">
-    <h2>Check a deposit</h2>
-    <p>See where the money is. Maintainers can accept or mark as spam here, and anyone can send an overdue refund.</p>
-    <form id="check-form">
-      <label for="check-id">Deposit id, from the comment on the submission</label>
-      <div class="row"><input id="check-id" required autocomplete="off" autocapitalize="none" spellcheck="false" pattern="\s*[0-9a-fA-F]{64}\s*" title="64 letters and digits" placeholder="64 letters and digits"><button type="submit">Look it up</button></div>
-    </form>
-    <div id="check-result" aria-live="polite"></div>
-    <div id="check-list"></div>
-  </section>
-
-  <section id="install">
-    <h2>Add it to a project</h2>
-    <div class="cols">
-      <div>
-        <h3>Maintainers</h3>
-        <p>Two files in your repository: the rules, and a GitHub Action that comments, labels and closes. The Action holds no key and cannot move money.</p>
-        <p><a href="https://github.com/Milliebanned/arrabon/tree/main/action#readme">Set up the Action</a></p>
+    <fieldset class="machine">
+      <legend>What happens to the deposit?</legend>
+      <svg viewBox="0 0 600 400" role="img" aria-label="A coin sits inside a contract. One way out leads back to whoever paid. The other leads down into a sealed chamber.">
+        <path class="shade" d="M196 44h380l16 16v324H212l-16-16z"/>
+        <rect class="block" x="196" y="44" width="380" height="324" rx="10"/>
+        <path class="tray" d="M62 88h134v124H62a62 62 0 0 1 0-124z"/>
+        <path class="slot" d="M196 88h194a62 62 0 0 1 0 124H196z"/>
+        <path class="slot" d="M328 150h124v130H328z"/>
+        <rect class="slot" x="236" y="244" width="308" height="100" rx="10"/>
+        <text class="on" x="22" y="72">Whoever paid</text>
+        <text class="lit" x="470" y="156">Contract</text>
+        <text class="lit" x="252" y="300">Sealed</text>
+        <g class="coin">
+          <circle class="edge" cx="4" cy="5" r="46"/>
+          <circle class="face" r="46"/>
+          <circle class="rim" r="36"/>
+          <text y="13" text-anchor="middle">5</text>
+        </g>
+        <path class="gate" d="M322 226h136v14H322z"/>
+      </svg>
+      <div class="choices">
+        <label><input type="radio" name="end" id="end-held" checked><span>Waiting</span></label>
+        <label><input type="radio" name="end" id="end-yes"><span>Accepted</span></label>
+        <label><input type="radio" name="end" id="end-none"><span>No answer</span></label>
+        <label><input type="radio" name="end" id="end-spam"><span>Spam</span></label>
       </div>
-      <div>
-        <h3>AI agents</h3>
-        <p>An MCP server lets a coding agent read a project's rules and post its own deposit, inside a spending limit you set.</p>
-        <p><a href="https://github.com/Milliebanned/arrabon/tree/main/client#readme">Set up the MCP server</a></p>
+      <div class="says">
+        <p class="held">The contract holds it while the maintainer decides. Pick an ending.</p>
+        <p class="yes">The maintainer accepts the work. The deposit goes back to whoever paid.</p>
+        <p class="none">Nobody decides in time. The deposit goes back to whoever paid.</p>
+        <p class="spam">It stays in the contract for good. Nobody receives it, not even the maintainer.</p>
       </div>
+    </fieldset>
+  </div>
+</div>
+
+<main>
+<section class="band problem">
+  <p class="figure">Under 1 in 20</p>
+  <p>That is how many of the security reports sent to curl turned out to be real before it <a href="https://daniel.haxx.se/blog/2026/01/26/the-end-of-the-curl-bug-bounty/">ended its bug bounty</a>. Godot's maintainers <a href="https://www.theregister.com/2026/02/18/godot_maintainers_struggle_with_draining/">describe the same flood</a> of unchecked pull requests.</p>
+</section>
+
+<section class="band" id="how">
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li><h3>A stranger opens a pull request or issue</h3><p>People the project knows never see any of this: its team, anyone with merged work, anyone on its <a href="https://github.com/mitchellh/vouch">Vouch</a> list. Newcomers with three merged pull requests in other established projects pay nothing either.</p></li>
+    <li><h3>A bot asks for the deposit</h3><p>The project sets the amount and how long it has to decide. The deposit doubles for each earlier submission still undecided, so sending in bulk gets expensive.</p></li>
+    <li><h3>They pay and paste one line</h3><p>From the app, the command line, or an AI agent inside a spending limit its owner set.</p></li>
+    <li><h3>The maintainer decides, or doesn't</h3><p>Accepting sends it back. Silence sends it back too: once time is up, anyone can trigger the refund.</p></li>
+  </ol>
+</section>
+
+<section class="band why" id="why">
+  <div class="split">
+    <div>
+      <h2>Nobody earns from calling you a spammer</h2>
+      <p>If a maintainer or a platform keeps lost deposits, it gains by calling work spam. Here a deposit can only ever be paid to the person who put it down.</p>
+      <p>That rule is only worth something if nobody can change it. So it lives in a Stellar contract with no owner and no way to upgrade it. Posting a deposit cost us at most 0.04 XLM and took seconds.</p>
     </div>
-  </section>
+    <dl>
+      <dt>GitHub's own limits</dt><dd>They cap how many pull requests one account has open. Use them first. They don't put a price on any single one.</dd>
+      <dt>Other deposit tools</dt><dd>We were not the first. In several, a lost deposit goes to the maintainer or the platform. <a href="https://github.com/Milliebanned/arrabon#why-not-just">The full comparison</a> names them.</dd>
+      <dt>A plain fee</dt><dd>Everyone loses a fee, honest or not. A deposit comes back unless a maintainer calls the work spam.</dd>
+    </dl>
+  </div>
+</section>
 
-  <section id="limits">
-    <h2>What it does not do</h2>
-    <ul>
-      <li>It does not judge quality. A person still decides, and a careless maintainer can mark good work as spam. Every decision is public and counted in the project's track record.</li>
-      <li>It runs on the test network only and has not been audited. The money has no value.</li>
-    </ul>
-  </section>
+<section class="band" id="proof">
+  <h2>See it on real GitHub items</h2>
+  <p class="intro">We opened these ourselves in a test repository. No outside project uses Arrabon yet.</p>
+  <ul class="runs">
+    <li><a href="https://github.com/Milliebanned/submission-bond-sandbox/pull/7">An AI agent pays its own deposit</a><p>It read the rules, stayed inside its limit, and got 5 XLM back when the pull request was accepted.</p><a class="tx" href="https://stellar.expert/explorer/testnet/tx/383fed82ecf1492b4de139d5ebef5f826ac671ae5f9e705d765f3594419ee90e">Refund on Stellar</a></li>
+    <li><a href="https://github.com/Milliebanned/submission-bond-sandbox/issues/14">A third submission costs more</a><p>Two earlier ones were undecided, so the bot asked for 20 XLM instead of 5. All 20 came back.</p><a class="tx" href="https://stellar.expert/explorer/testnet/tx/557ef3dab1e30ef14cef34bdf4c3360bc84531ce00bdc40ba2d78708072c6bcb">Refund on Stellar</a></li>
+    <li><a href="https://github.com/Milliebanned/submission-bond-sandbox/issues/8">Marked as spam</a><p>The bot closed the issue. The 5 XLM is still in the contract, and nobody received it.</p><a class="tx" href="https://stellar.expert/explorer/testnet/tx/0b232a46cdfac316f1e44b7e5d20dcc7c54d8e0f340458915c56d36d40abad5e">Decision on Stellar</a></li>
+  </ul>
+</section>
+
+<section class="band start">
+  <div class="cols">
+    <div><h2>For maintainers</h2><p>Add a rules file and a GitHub Action. It comments, labels and closes. It holds no key and cannot move money.</p><p><a href="https://github.com/Milliebanned/arrabon/tree/main/action#readme">Set up the Action</a></p></div>
+    <div><h2>For AI agents</h2><p>An MCP server gives a coding agent three tools: read a project's rules, post a deposit, check on it. You set the spending limit where the agent can't change it.</p><p><a href="https://github.com/Milliebanned/arrabon/tree/main/client#readme">Set up the MCP server</a></p></div>
+    <div><h2>What it can't do</h2><p>It doesn't judge quality. A maintainer can still mark good work as spam, and there is no appeal. It is not audited, and we have not measured whether it reduces spam.</p></div>
+  </div>
+</section>
+
+<section class="hero band last">
+  <h2>Play both sides in about a minute</h2>
+  <p>Put down a deposit, then decide its fate as the maintainer. Real transactions, free test money.</p>
+  <p class="actions"><a class="btn" href="app/">Launch app</a></p>
+</section>
 </main>
 
-<footer>
-  <p>This page has no server and no tracking. Test accounts it makes are stored in this browser only. <a id="contract-link" href="#">The contract on Stellar testnet</a></p>
+<footer class="band">
+  <p>Arrabon is an old Greek word for a deposit that shows you mean it.</p>
+  <p><a href="https://github.com/Milliebanned/arrabon">Code, MIT licence</a> <a href="https://stellar.expert/explorer/testnet/contract/CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F">The contract on Stellar testnet</a></p>
 </footer>
-<noscript><p class="error">This page needs JavaScript to talk to the Stellar network.</p></noscript>
 </body>
 </html>

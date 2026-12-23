@@ -1,4 +1,4 @@
-// Builds the page into web/dist. No framework, no server code.
+// Builds the landing page and the app (app/) into web/dist. No framework, no server code.
 import { build } from "esbuild";
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -12,8 +12,8 @@ if (!existsSync(join(root, "../client/node_modules/@stellar/stellar-sdk"))) {
 rmSync(join(root, "dist"), { recursive: true, force: true });
 mkdirSync(join(root, "dist"));
 await build({
-  entryPoints: [join(root, "src/main.ts")],
-  outfile: join(root, "dist/main.js"),
+  entryPoints: [join(root, "src/main.ts"), join(root, "src/landing.ts")],
+  outdir: join(root, "dist"),
   bundle: true,
   minify: true,
   format: "esm",
@@ -23,4 +23,4 @@ await build({
   legalComments: "none",
   logLevel: "warning",
 });
-for (const f of ["index.html", "style.css", "icon.svg"]) cpSync(join(root, "src", f), join(root, "dist", f));
+for (const f of ["index.html", "landing.css", "app/index.html", "style.css", "icon.svg"]) cpSync(join(root, "src", f), join(root, "dist", f));
