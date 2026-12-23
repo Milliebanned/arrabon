@@ -47,8 +47,8 @@ Submitters:
   claim-timeout <bond-id>   refund the payer after the deadline (anyone may call it)
 
 Maintainers:
-  register        --repo owner/name --min-amount 10 --timeout 7d [--token XLM]
-  update-repo     --repo owner/name --min-amount 10 --timeout 7d [--inactive]
+  register        --repo owner/name --min-amount 10 --timeout 14d [--token XLM]
+  update-repo     --repo owner/name --min-amount 10 --timeout 14d [--inactive]
   accept <bond-id>          refund the payer
   slash <bond-id>           mark it as spam: the deposit is locked in the contract for good.
                             Nobody receives it. This cannot be undone.
