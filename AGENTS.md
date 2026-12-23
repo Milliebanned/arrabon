@@ -14,7 +14,7 @@ Open the printed address and press "Start a practice round".
 
 | Path | What | Language |
 |---|---|---|
-| `contracts/bond/` | the contract and its 50 tests (`src/lib.rs`, `src/test.rs`) | Rust, soroban-sdk 30.1.0 |
+| `contracts/bond/` | the contract and its 51 tests (`src/lib.rs`, `src/test.rs`) | Rust, soroban-sdk 30.1.0 |
 | `client/` | library, `arrabon`, `arrabon-mcp` | TypeScript, Node 22.12+ |
 | `web/` | the web page; bundles `client/src/browser.ts` | TypeScript, no framework |
 | `action/` | GitHub Action; `dist/index.js` is the committed bundle the runner executes | TypeScript |
@@ -28,17 +28,17 @@ Open the printed address and press "Start a practice round".
 
 ```sh
 # contract: needs rustup; rust-toolchain.toml pins 1.96.0 and installs it on first use
-cargo test                                   # 50 tests
+cargo test                                   # 51 tests
 cargo clippy --all-targets -- -D warnings
 cargo fmt --all -- --check
-python3 scripts/break-the-contract.py        # about 3 minutes: breaks the contract 33 ways, the tests must catch each
+python3 scripts/break-the-contract.py        # about 3 minutes: breaks the contract 34 ways, the tests must catch each
 stellar contract build                       # optional; needs stellar-cli 30.x. Wasm 16.1 KB
 
 # client
 cd client && npm ci && npm run typecheck && npm test && npm run build     # 84 tests
 
 # action
-cd action && npm ci && npm run lint && npm test && npm run check-dist     # 196 tests; dist must match source
+cd action && npm ci && npm run lint && npm test && npm run check-dist     # 202 tests; dist must match source
 
 # web page (needs client/ installed first)
 cd web && npm ci && npm run typecheck && npm test && npm run build        # 9 tests

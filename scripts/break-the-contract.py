@@ -34,6 +34,7 @@ MUTANTS = [
     ("posting without the payer's signature", PAYER_AUTH, NOTHING, 0),
     ("registering without the maintainer's signature", "        maintainer.require_auth();\n", NOTHING, 0),
     ("changing rules without the maintainer's signature", "        maintainer.require_auth();\n", NOTHING, 1),
+    ("the event hides that a repo was paused", "            timeout_secs,\n            active,\n        }\n        .publish(&env);", "            timeout_secs,\n            active: true,\n        }\n        .publish(&env);", 0),
     ("a paused repo takes bonds", "if !config.active {", "if false {", 0),
     ("the payer's token is not checked", "config.token != token", "false", 0),
     ("the payer's longest lock-up is not checked", "config.timeout_secs > max_timeout_secs", "false", 0),

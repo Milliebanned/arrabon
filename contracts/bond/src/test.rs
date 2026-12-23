@@ -1282,3 +1282,23 @@ fn registering_a_repo_needs_the_maintainers_own_signature() {
         .try_register_repo(&name, &victim, &f.token.address, &AMOUNT, &TIMEOUT);
     assert!(is_host_auth_error(&r));
 }
+
+#[test]
+fn the_rules_event_says_whether_the_repo_is_paused() {
+    let f = setup();
+    for active in [false, true] {
+        f.client
+            .update_repo(&f.repo, &f.maintainer, &AMOUNT, &TIMEOUT, &active);
+        let e = RepoUpdated {
+            maintainer: f.maintainer.clone(),
+            repo: f.repo.clone(),
+            min_amount: AMOUNT,
+            timeout_secs: TIMEOUT,
+            active,
+        };
+        assert_eq!(
+            f.env.events().all().filter_by_contract(&f.contract),
+            std::vec![e.to_xdr(&f.env, &f.contract)]
+        );
+    }
+}
