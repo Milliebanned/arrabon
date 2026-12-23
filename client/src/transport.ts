@@ -36,7 +36,7 @@ export interface NativeAccount {
 }
 
 /**
- * The only boundary between the client and the network. Unit tests use test/test-double-transport.ts;
+ * The only boundary between the client and the network. Unit tests use test/rpc-server-double.ts;
  * shipped code uses StellarTransport in chain.ts.
  */
 export interface Transport {

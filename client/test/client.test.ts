@@ -64,7 +64,7 @@ test("checkBond reports each way a bond can be wrong", async () => {
   }
   assert.match((await check(s.attacker)).problems.join(), /expected maintainer/);
   s.bonds.get(r.bondId)!.amount = 1n;
-  assert.match((await check()).problems.join(), /below the repo minimum/);
+  assert.equal((await check()).valid, true, 'a minimum raised later does not touch it');
   s.bonds.clear();
   assert.deepEqual([(await check()).found, (await check()).label], [false, "bond:required"]);
   assert.throws(() => decodeBond({}), /missing field/);

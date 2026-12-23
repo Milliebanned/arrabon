@@ -54,8 +54,8 @@ export function parseRepoConfigFile(text: string): RepoConfigFile {
     repo,
     maintainer,
     token,
-    trusted: strList(o, "trusted", []),
-    trustedAssociations: strList(o, "trustedAssociations", ["OWNER", "MEMBER", "COLLABORATOR"]),
+    trusted: strList(o, "trusted", ["dependabot[bot]", "renovate[bot]", "github-actions[bot]"]),
+    trustedAssociations: strList(o, "trustedAssociations", ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"]),
     graceHours: grace,
   };
 }

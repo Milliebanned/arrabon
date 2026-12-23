@@ -65,7 +65,12 @@ export async function getRepoRule(deps: AgentToolDeps, args: { repo: string }): 
       ...serializeRepo(rules, deps.client.passphrase),
       record,
       if_slashed: SLASH_NOTICE,
-      note: "record counts how this maintainer settled earlier bonds for this repo; many slashes mean a higher risk of losing the deposit. The deposit is refunded if the maintainer accepts, or if nobody decides before the window (timeoutSecs) ends. Testnet tokens have no value.",
+      who_pays_nothing: {
+        logins: file.trusted,
+        github_associations: file.trustedAssociations,
+        also: "The project may exempt people with merged work elsewhere or on its vouch list. Its bot decides. If the person may be exempt, open the submission first and post a deposit only if the bot asks: an exempt person's deposit is locked for nothing until the window ends.",
+      },
+      note: "record counts how this maintainer settled earlier bonds for this repo; many slashes mean a higher risk of losing the deposit. The deposit is refunded if the maintainer accepts, or if nobody decides before the window (timeoutSecs) ends. The counts can be inflated by a maintainer who deposits to themselves, and a new maintainer address starts at zero. Testnet tokens have no value.",
     };
   } catch (e) {
     return failure(e);

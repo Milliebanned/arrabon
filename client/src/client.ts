@@ -195,9 +195,7 @@ export class BondClient {
     }
     if (expectedMaintainer !== undefined && bond.maintainer !== expectedMaintainer) problems.push(`Bond maintainer ${bond.maintainer} is not the expected maintainer ${expectedMaintainer}.`);
     if (bond.repo !== repo) problems.push(`Bond is for repo "${bond.repo}", not "${repo}".`);
-    if (repoConfig) {
-      if (bond.amount < repoConfig.minAmount) problems.push(`Bond amount ${formatAmount(bond.amount)} is below the repo minimum ${formatAmount(repoConfig.minAmount)}.`);
-    }
+    // The amount is not compared with today's minimum: the contract checked it when the bond was posted (SPEC section 6).
     return {
       bondId,
       found: true,
