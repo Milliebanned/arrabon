@@ -1,6 +1,6 @@
 name: Publish the web page
 
-# Builds web/ from this commit and serves it at https://milliebanned.github.io/arrabon/
+# Builds web/ from this commit and serves it at https://arrabon.milliebanned.xyz/
 on:
   push:
     branches: [main]

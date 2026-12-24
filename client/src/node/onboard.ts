@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { ConfigError } from "../errors.js";
 import { PROJECT_CONFIG_PATH, projectFiles, type ProjectRules } from "../project-files.js";
 
-export const GUIDE_URL = "https://milliebanned.github.io/arrabon/docs/";
+export const GUIDE_URL = "https://arrabon.milliebanned.xyz/docs/";
 
 /** The clone this command was built in: client/src/node and client/dist/node are both three levels down. */
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));

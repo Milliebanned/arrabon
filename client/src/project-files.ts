@@ -1,5 +1,5 @@
 /** The files a protected project keeps on GitHub. Shared by "arrabon init" and the web page, so both write the same thing. */
-export const APP_URL = "https://milliebanned.github.io/arrabon/app/";
+export const APP_URL = "https://arrabon.milliebanned.xyz/app/";
 export const PROJECT_CONFIG_PATH = ".github/arrabon.json";
 export const PROJECT_WORKFLOWS = ["arrabon.yml", "arrabon-pr.yml"] as const;
 

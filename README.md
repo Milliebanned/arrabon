@@ -1,10 +1,10 @@
 # Arrabon
 
-[![The Arrabon website: spam protection for Stellar's open source projects](docs/img/landing.png)](https://milliebanned.github.io/arrabon/)
+[![The Arrabon website: spam protection for Stellar's open source projects](docs/img/landing.png)](https://arrabon.milliebanned.xyz/)
 
 **Arrabon protects open source projects on Stellar from spam pull requests. Someone the project doesn't know, human or AI agent, locks a small refundable deposit in a Stellar smart contract before their work is reviewed. Accepted work gets it back. Spam doesn't, and nobody else can take it either.**
 
-It works today on Stellar's test network, with free test money: [2.5 minute video](https://youtu.be/VeSl-OqAc3o) · [website](https://milliebanned.github.io/arrabon/) · [app](https://milliebanned.github.io/arrabon/app/) · [docs](https://milliebanned.github.io/arrabon/docs/) · [for AI agents](#for-ai-agents) · [contract and transactions](#verify-it-on-stellar)
+It works today on Stellar's test network, with free test money: [2.5 minute video](https://youtu.be/VeSl-OqAc3o) · [website](https://arrabon.milliebanned.xyz/) · [app](https://arrabon.milliebanned.xyz/app/) · [docs](https://arrabon.milliebanned.xyz/docs/) · [for AI agents](#for-ai-agents) · [contract and transactions](#verify-it-on-stellar)
 
 ## The problem
 
@@ -80,7 +80,7 @@ Arrabon runs on GitHub, so projects outside Stellar can use it too.
 
 ## How to run
 
-**Live, nothing to install:** open [Try it](https://milliebanned.github.io/arrabon/app/try/) and press **Lock a test deposit**. You play both sides in about a minute, without a wallet.
+**Live, nothing to install:** open [Try it](https://arrabon.milliebanned.xyz/app/try/) and press **Lock a test deposit**. You play both sides in about a minute, without a wallet.
 
 **See the bot work:** [open an issue in our sandbox](https://github.com/Milliebanned/submission-bond-sandbox/issues/new). You need a GitHub account. It answers in under a minute.
 
@@ -116,9 +116,9 @@ docker run --rm --init -p 4173:4173 -e HOST=0.0.0.0 node:24 sh -c "git clone htt
 
 ### Use it in your project
 
-**In your browser:** [Protect your project](https://milliebanned.github.io/arrabon/app/project/) saves your rules on Stellar with the Varial wallet, then opens GitHub with the three files filled in.
+**In your browser:** [Protect your project](https://arrabon.milliebanned.xyz/app/project/) saves your rules on Stellar with the Varial wallet, then opens GitHub with the three files filled in.
 
-**From the command line:** [install the `arrabon` command](https://milliebanned.github.io/arrabon/docs/#install), then:
+**From the command line:** [install the `arrabon` command](https://arrabon.milliebanned.xyz/docs/#install), then:
 
 ```sh
 arrabon init --repo owner/name
@@ -130,7 +130,7 @@ Run it in your project's folder. It saves your rules on Stellar and writes the G
 arrabon settle --repo owner/name
 ```
 
-The docs have [every step](https://milliebanned.github.io/arrabon/docs/#project).
+The docs have [every step](https://arrabon.milliebanned.xyz/docs/#project).
 
 ## For AI agents
 
@@ -154,7 +154,7 @@ Set up Arrabon for me. You need Node.js 22.12 or newer and Git. Clone https://gi
 
 **It can help a maintainer too.** Ask it: `Run "arrabon settle --repo owner/name --dry-run" and show me the list. Settle only after I say yes.`
 
-[A real session](evidence/agent-run.md) shows an agent reading the rules, explaining the risk and paying for a pull request. [All settings](client/README.md#use-it-from-an-ai-agent-mcp) · [Step by step](https://milliebanned.github.io/arrabon/docs/#agent) · [Agent page in the app](https://milliebanned.github.io/arrabon/app/agent/)
+[A real session](evidence/agent-run.md) shows an agent reading the rules, explaining the risk and paying for a pull request. [All settings](client/README.md#use-it-from-an-ai-agent-mcp) · [Step by step](https://arrabon.milliebanned.xyz/docs/#agent) · [Agent page in the app](https://arrabon.milliebanned.xyz/app/agent/)
 
 ## Verify it on Stellar
 
@@ -199,7 +199,7 @@ flowchart LR
 |---|---|---|
 | [GitHub Action](action/README.md) | Maintainers | Comments, labels and closes. It only reads Stellar |
 | [`arrabon` command](client/README.md) | Maintainers, contributors | Sets up a project, pays, settles |
-| [Web app](https://milliebanned.github.io/arrabon/app/) | Maintainers, contributors | Sets up a project, shows the rules and past decisions, locks the deposit, accepts or marks spam |
+| [Web app](https://arrabon.milliebanned.xyz/app/) | Maintainers, contributors | Sets up a project, shows the rules and past decisions, locks the deposit, accepts or marks spam |
 | [MCP server](client/README.md#use-it-from-an-ai-agent-mcp) | AI agents | Reads the rules, pays and checks, inside a spending limit |
 
 **Who pays, and how much**

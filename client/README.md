@@ -71,7 +71,7 @@ it cannot be undone, so `slash`, `settle` and `post` ask before they sign. `--ye
 ## Use it from an AI agent (MCP)
 
 The quick way: `arrabon agent --max-amount 10` creates the agent's key and prints these settings with your own paths filled in
-([guide](https://milliebanned.github.io/arrabon/docs/#agent)). By hand:
+([guide](https://arrabon.milliebanned.xyz/docs/#agent)). By hand:
 
 ```json
 {

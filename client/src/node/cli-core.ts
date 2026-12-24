@@ -21,7 +21,7 @@ Start here:
   agent           [--max-amount 10] [--token XLM|USDC]
                   give an AI agent its own test account and spending limit
 
-Guide: https://milliebanned.github.io/arrabon/docs/
+Guide: https://arrabon.milliebanned.xyz/docs/
 
 Submitters:
   status <repo>             show a repo's rules

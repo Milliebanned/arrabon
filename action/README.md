@@ -7,7 +7,7 @@ It **only reads the chain**. It never holds, asks for or needs a secret key. Ste
 
 ## Install
 
-The quick way: run `arrabon init --repo owner/name` in your project's folder ([guide](https://milliebanned.github.io/arrabon/docs/#project)). It does the three steps below.
+The quick way: run `arrabon init --repo owner/name` in your project's folder ([guide](https://arrabon.milliebanned.xyz/docs/#project)). It does the three steps below.
 
 1. Register the repository on the contract with your maintainer key (see [`client/`](../client/)).
 2. Commit `.github/arrabon.json` to the default branch, from [`examples/arrabon.json`](examples/arrabon.json).
@@ -127,7 +127,7 @@ Read from the default branch, so only people who can push there can change it.
 | `trustMergedElsewhere` | no | someone whose pull requests were merged in this many different public projects of other people needs no deposit. Merges made by a bot do not count. Default `{"pullRequests": 3, "minStars": 100}`; `false` turns it off |
 | `repeatMultiplier` | no | `1` to `4`, default `2`: the deposit doubles for each earlier submission of the same author that still waits, up to 16 times the minimum. `1` turns it off |
 | `vouchFile` | no | path of a [Vouch](https://github.com/mitchellh/vouch) list, such as `.github/VOUCHED.td`. Vouched people need no deposit; denounced people always do |
-| `helpUrl` | no | address of the Arrabon app, `https://milliebanned.github.io/arrabon/app/`. The comment links to it with the repo, login and number (or bond id) filled in |
+| `helpUrl` | no | address of the Arrabon app, `https://arrabon.milliebanned.xyz/app/`. The comment links to it with the repo, login and number (or bond id) filled in |
 | `rpcUrl`, `network` | no | default `https://soroban-testnet.stellar.org`, `testnet` (the only one supported) |
 
 Setting `trusted` or `trustedAssociations` replaces the default list. Inputs and outputs are described in
