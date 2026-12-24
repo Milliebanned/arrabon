@@ -2,9 +2,10 @@ import { appLink } from "../src/forward.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { depositToPay, duration, newIssueUrl, prefillFrom, record, stageOf, decimal } from "../src/format.js";
-import { fill } from "../src/guide.js";
+import { depositToPay, duration, newFileUrl, newIssueUrl, prefillFrom, record, stageOf, decimal } from "../src/format.js";
+import { fill, projectFrom } from "../src/guide.js";
 import { carve, shapes } from "../src/sculpt.js";
+import { projectFiles } from "../../client/src/browser.js";
 import { Store } from "../src/store.js";
 
 const kv = () => {
@@ -116,5 +117,27 @@ test("the two figures on the front page are whole: no holes, feet on the ground,
     assert.ok(index.length > 3000 && [...uses.values()].every((n) => n % 2 === 0));
     const heights = position.filter((_, i) => i % 3 === 1);
     assert.ok(Math.abs(heights.reduce((a, b) => Math.min(a, b))) < 0.05 && Math.abs(heights.reduce((a, b) => Math.max(a, b)) - 3.53) < 0.05);
+  }
+});
+
+test("the setup form accepts a pasted GitHub address and refuses anything it would have to guess", () => {
+  const ok = { repo: " https://github.com/Acme/Widgets.git ", amount: "7.5", token: "USDC", days: "14", branch: "main" };
+  assert.deepEqual(projectFrom(ok), { repo: "acme/widgets", branch: "main", minAmount: 75_000_000n, token: "USDC", timeoutSecs: 1_209_600n });
+  assert.equal(projectFrom({ ...ok, branch: "release/1.0" }).branch, "release/1.0");
+  for (const bad of [{ repo: "acme" }, { repo: "a/b/c" }, { amount: "0" }, { amount: "-1" }, { amount: "" }, { days: "0" }, { days: "31" }, { days: "1.5" }, { branch: "" }, { branch: "../x" }, { branch: "a?b" }])
+    assert.throws(() => projectFrom({ ...ok, ...bad }), JSON.stringify(bad));
+});
+
+test("the setup page hands over the bot's own example files, whole", () => {
+  const example = (w: string) => readFileSync(new URL(`../../action/examples/${w}`, import.meta.url), "utf8");
+  const files = projectFiles({ contract: "C1", repo: "acme/widgets", maintainer: "G1", token: "C2" }, new Date("2026-12-24T08:00:00Z"), example);
+  assert.deepEqual(files.map(([path]) => path), [".github/arrabon.json", ".github/workflows/arrabon.yml", ".github/workflows/arrabon-pr.yml"]);
+  const config = JSON.parse(files[0]![1]);
+  assert.deepEqual([config.maintainer, config.repo, config.enforceFrom], ["G1", "acme/widgets", "2026-12-24"]);
+  for (const [path, text] of files) {
+    const u = new URL(newFileUrl("acme/widgets", "main", path, text));
+    assert.equal(u.pathname, "/acme/widgets/new/main");
+    assert.deepEqual([u.searchParams.get("filename"), u.searchParams.get("value")], [path, text]);
+    assert.ok(u.href.length < 7000, `${path}: the link must stay short enough for GitHub`);
   }
 });

@@ -51,7 +51,7 @@ cd client && npm ci && npm run typecheck && npm test && npm run build     # 99 t
 cd action && npm ci && npm run lint && npm test && npm run check-dist     # 208 tests; dist must match source
 
 # web page (needs client/ installed first)
-cd web && npm ci && npm run typecheck && npm test && npm run build        # 13 tests
+cd web && npm ci && npm run typecheck && npm test && npm run build        # 15 tests
 
 # linter for client, action, web and scripts (rules in biome.json; also runs in CI)
 npx --yes @biomejs/biome@2.6.12 lint --error-on-warnings

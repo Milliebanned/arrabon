@@ -4,6 +4,7 @@ import { startCheck } from "./check.js";
 import { $ } from "./dom.js";
 import { prefillFrom } from "./format.js";
 import { startPlayground } from "./play.js";
+import { startProject } from "./project.js";
 import { startPost } from "./post.js";
 
 const prefill = prefillFrom(location.search);
@@ -19,4 +20,5 @@ if (first) {
 startPlayground();
 const check = startCheck(prefill);
 startPost(prefill, check.refreshList);
+startProject();
 if (first) scrollTo(0, 0);

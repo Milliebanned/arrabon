@@ -81,5 +81,8 @@ export function prefillFrom(search: string): Prefill {
 
 export const itemUrl = (repo: string, item: number) => `https://github.com/${repo}/issues/${item}`;
 
+/** GitHub's "create a file" page, filled in. It needs the branch by name: HEAD is "not found" there. */
+export const newFileUrl = (repo: string, branch: string, path: string, text: string) => `https://github.com/${repo}/new/${branch}?${new URLSearchParams({ filename: path, value: text })}`;
+
 export const newIssueUrl = (repo: string, marker: string) =>
   `https://github.com/${repo}/issues/new?${new URLSearchParams({ title: "Trying Arrabon", body: `Write your report here.\n\n${marker}\n` })}`;

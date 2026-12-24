@@ -78,7 +78,18 @@
 
 <section id="project">
   <h2>Protect your project</h2>
-  <p>You need a GitHub repository where you are an admin. Setup takes four steps. Fill this in and the commands below change to match:</p>
+  <p>You need a GitHub repository where you are an admin. </p>
+  <h3>The easy way: in your browser</h3>
+  <p>You need the <a href="https://varialwallet.com">Varial wallet</a>, set to Test Net.</p>
+  <ol class="steps">
+    <li><p>Open <a href="../app/#project">Protect your project</a> in the app, fill in the form and press <b>Save my rules with Varial</b>. Your rules are now on Stellar.</p></li>
+    <li><p>The page shows three links. Each opens GitHub with a file already filled in. Press <b>Commit changes</b> on each one.</p></li>
+    <li><p><a href="#allow">Allow the pull request check</a>.</p></li>
+  </ol>
+  <p class="note">The Varial account you sign with decides on every deposit. To accept work or mark spam, open the deposit in <a href="../app/#check">Check a deposit</a> and sign there. To change the deposit later, fill in the same form again.</p>
+
+  <h3>With the command</h3>
+  <p>Choose this to settle many deposits at once with <code>arrabon settle</code>. Fill this in and the commands below change to match:</p>
   <div class="fill">
     <label>Your repository<input id="f-repo" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="owner/name"></label>
     <label>Deposit<input id="f-amount" inputmode="decimal" autocomplete="off" value="5"></label>
@@ -119,10 +130,10 @@ JSON</code></pre></details>
       <tr><td>Add the label <code>spam</code></td><td>Is locked for good</td></tr>
     </tbody>
   </table>
-  <p>If your project doesn't have these two labels yet, type the name in GitHub's label menu to create it. Then run this whenever you like, for example once a week:</p>
+  <p>If your project doesn't have these two labels yet, type the name in GitHub's label menu to create it. If you set up your project with the command, run this whenever you like, for example once a week:</p>
   <pre><code>arrabon settle --repo <i data-v="repo">owner/name</i></code></pre>
   <p>It lists every deposit you have decided on, asks once, and settles them all. Add <code>--dry-run</code> to see the list without changing anything.</p>
-  <p class="note">Merging or labelling alone doesn't move the money. Run <code>arrabon settle</code> before the time runs out. After that a deposit can only go back.</p>
+  <p class="note">Merging or labelling alone doesn't move the money. Run <code>arrabon settle</code>, or decide in the app with Varial, before the time runs out. After that a deposit can only go back.</p>
   <details><summary>Settle one deposit by its id</summary><p>The id is in the bot's comment.</p>
   <pre><code>arrabon accept DEPOSIT-ID
 arrabon slash DEPOSIT-ID</code></pre><p><code>accept</code> returns it. <code>slash</code> marks the work as spam and locks the deposit for good.</p></details>
@@ -199,7 +210,7 @@ arrabon slash DEPOSIT-ID</code></pre><p><code>accept</code> returns it. <code>sl
 
 <section id="install">
   <h2>Install the command</h2>
-  <p>You need this to protect a project or to set up an AI agent yourself. You don't need it to pay a deposit in your browser.</p>
+  <p>You need this to protect a project from the command line or to set up an AI agent yourself. You don't need it to pay a deposit in your browser.</p>
   <ol class="steps">
     <li><p>Install <a href="https://nodejs.org">Node.js</a> (version 22.12 or newer) and <a href="https://git-scm.com/downloads">Git</a>.</p></li>
     <li><p>Open a terminal. On a Mac it's the <b>Terminal</b> app. On Windows it's <b>PowerShell</b>.</p></li>

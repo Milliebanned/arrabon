@@ -2,38 +2,22 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ConfigError } from "../errors.js";
+import { PROJECT_CONFIG_PATH, projectFiles, type ProjectRules } from "../project-files.js";
 
-export const APP_URL = "https://milliebanned.github.io/arrabon/app/";
 export const GUIDE_URL = "https://milliebanned.github.io/arrabon/docs/";
 
 /** The clone this command was built in: client/src/node and client/dist/node are both three levels down. */
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
-const CONFIG = ".github/arrabon.json";
-const WORKFLOWS = ["arrabon.yml", "arrabon-pr.yml"];
 
 /** Refuse before anything is signed when the files could not be written afterwards. */
 export function checkProjectFolder(dir: string): void {
   if (!existsSync(join(dir, ".git"))) throw new ConfigError("This is not the main folder of a git project. Open your project's folder first (cd path/to/project), then run this again.");
-  if (existsSync(join(dir, CONFIG))) throw new ConfigError(`${CONFIG} already exists here, so this project is already set up. To change the deposit, use "arrabon update-repo".`);
+  if (existsSync(join(dir, PROJECT_CONFIG_PATH))) throw new ConfigError(`${PROJECT_CONFIG_PATH} already exists here, so this project is already set up. To change the deposit, use "arrabon update-repo".`);
 }
 
 /** Write the project's rules and the bot's workflows. Files that are already there are kept. Returns the paths written. */
-export function writeProjectFiles(dir: string, rules: { contract: string; repo: string; maintainer: string; token: string }, today: Date): string[] {
-  const file = {
-    version: 1,
-    network: "testnet",
-    contract: rules.contract,
-    repo: rules.repo,
-    maintainer: rules.maintainer,
-    token: rules.token,
-    enforceFrom: today.toISOString().slice(0, 10), // older submissions never need a deposit
-    graceHours: 24,
-    helpUrl: APP_URL,
-  };
-  const wanted: [string, string][] = [
-    [CONFIG, JSON.stringify(file, null, 2) + "\n"],
-    ...WORKFLOWS.map((w): [string, string] => [`.github/workflows/${w}`, readFileSync(join(ROOT, "action/examples", w), "utf8").replace(/^# Copy to .*\n/, "")]),
-  ];
+export function writeProjectFiles(dir: string, rules: ProjectRules, today: Date): string[] {
+  const wanted = projectFiles(rules, today, (w) => readFileSync(join(ROOT, "action/examples", w), "utf8"));
   const written: string[] = [];
   for (const [path, text] of wanted) {
     const full = join(dir, path);

@@ -19,6 +19,7 @@
     <a href="#try">Practice</a>
     <a href="#post">Post a deposit</a>
     <a href="#check">Check a deposit</a>
+    <a href="#project">Protect a project</a>
     <a href="../docs/">Docs</a>
   </nav>
 </header>
@@ -26,7 +27,7 @@
 <main id="main">
   <section id="try">
     <h1>Try a deposit <em>from both sides</em></h1>
-    <p class="lead">First you lock <span id="play-amount">5 XLM</span> as the contributor. Then you decide what happens to it as the maintainer. <a href="../docs/#project">Add Arrabon to your own project</a></p>
+    <p class="lead">First you lock <span id="play-amount">5 XLM</span> as the contributor. Then you decide what happens to it as the maintainer. <a href="#project">Protect your own project</a></p>
     <div class="play">
       <p>Runs on Stellar testnet with free test money. You don't need a wallet.</p>
       <div id="play-track" class="track" data-at="you" aria-hidden="true">
@@ -63,6 +64,23 @@
     </form>
     <div id="check-result" aria-live="polite"></div>
     <div id="check-list"></div>
+  </section>
+
+  <section id="project">
+    <h2>Protect your project</h2>
+    <p>For the owner of a GitHub project. Choose the deposit newcomers pay and sign with your Varial wallet, set to Test Net. That account then decides on every deposit, so use one you will keep.</p>
+    <form id="project-form">
+      <label for="project-repo">Your project on GitHub</label>
+      <input id="project-repo" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="owner/name">
+      <div class="fields">
+        <div><label for="project-amount">Deposit</label><input id="project-amount" required inputmode="decimal" autocomplete="off" value="5"></div>
+        <div><label for="project-token">Currency</label><select id="project-token"><option>XLM</option><option>USDC</option></select></div>
+        <div><label for="project-days">Days to decide</label><input id="project-days" required inputmode="numeric" autocomplete="off" value="14"></div>
+        <div><label for="project-branch">Main branch</label><input id="project-branch" required autocomplete="off" autocapitalize="none" spellcheck="false" value="main"></div>
+      </div>
+      <button type="submit" id="project-go" class="primary">Save my rules with Varial</button>
+    </form>
+    <div id="project-result" aria-live="polite"></div>
   </section>
 </main>
 

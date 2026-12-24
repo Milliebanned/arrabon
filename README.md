@@ -98,7 +98,9 @@ Arrabon runs on GitHub, so projects outside Stellar can use it too.
 
 ### Use it in your project or with your agent
 
-[Install the `arrabon` command](https://milliebanned.github.io/arrabon/docs/#install), then:
+**In your browser:** [Protect your project](https://milliebanned.github.io/arrabon/app/#project) saves your rules on Stellar with the Varial wallet, then opens GitHub with the three files filled in.
+
+**From the command line:** [install the `arrabon` command](https://milliebanned.github.io/arrabon/docs/#install), then:
 
 ```sh
 arrabon init --repo owner/name      # run in your project's folder: saves your rules on Stellar and writes the GitHub files
@@ -127,7 +129,7 @@ flowchart LR
 |---|---|---|
 | [GitHub Action](action/README.md) | Maintainers | Comments, labels and closes. It only reads Stellar |
 | [`arrabon` command](client/README.md) | Maintainers, contributors | Sets up a project, pays, settles |
-| [Web app](https://milliebanned.github.io/arrabon/app/) | Contributors | Shows the rules and past decisions, locks the deposit |
+| [Web app](https://milliebanned.github.io/arrabon/app/) | Maintainers, contributors | Sets up a project, shows the rules and past decisions, locks the deposit, accepts or marks spam |
 | [MCP server](client/README.md#use-it-from-an-ai-agent-mcp) | AI agents | Reads the rules, pays and checks, inside a spending limit |
 
 **Who pays, and how much**
@@ -181,7 +183,7 @@ If someone gains from a lost deposit, contributors have to trust them not to cal
 
 ## Tests and security
 
-* **371 automated tests:** 51 for the contract, 99 for the command and MCP server, 208 for the GitHub Action, 13 for the website. All run on every push, with type checks and a linter.
+* **373 automated tests:** 51 for the contract, 99 for the command and MCP server, 208 for the GitHub Action, 15 for the website. All run on every push, with type checks and a linter.
 * **The tests are tested.** [`break-the-contract.py`](scripts/break-the-contract.py) breaks the contract in 34 ways, one at a time. The tests catch all 34.
 * **Every transaction we cite is checked.** [`verify-evidence.mjs`](scripts/verify-evidence.mjs) compares each one with the live network: the call, the money moved and the contract's code.
 * **[Threat model](docs/THREAT_MODEL.md):** who could attack what, which test covers it, and what a contract cannot prevent. It hasn't had an outside audit.

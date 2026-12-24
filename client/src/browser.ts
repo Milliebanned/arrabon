@@ -9,6 +9,7 @@ export * from "./tokens.js";
 export * from "./types.js";
 export * from "./serialize.js";
 export * from "./repofile.js";
+export * from "./project-files.js";
 export * from "./github.js";
 export * from "./signer.js";
 export * from "./auth-check.js";

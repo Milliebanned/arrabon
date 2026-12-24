@@ -20,6 +20,7 @@ await build({
   platform: "browser",
   target: ["es2022"],
   define: { global: "globalThis" },
+  loader: { ".yml": "text" }, // the bot's example workflows, offered on the setup page
   legalComments: "eof",
   logLevel: "warning",
 });
