@@ -449,13 +449,70 @@
           "asset_issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
         }
       ]
+    },
+    {
+      "id": "agent-setup-register",
+      "hash": "3e56f2aeccb8bbc4d0d8f60082ec24e01ebad95456caa5c333b36fd0d970df83",
+      "what": "Agent test project: an AI agent saves the owner's rules, 12.5 XLM and 7 days",
+      "call": "register_repo",
+      "moves": []
+    },
+    {
+      "id": "agent-setup-issue2-post",
+      "hash": "c748a3f65e7cca8418e8aee5a01a9fb9c383191869c45ae6e589083b5039695d",
+      "what": "Agent test project: issue #2, 12.5 XLM deposit",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "amount": "12.5000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "agent-setup-pr3-post",
+      "hash": "c3eca087f9fe51bdaa0595490e3b3ca1bbabb319a1fe380a0609558417de301b",
+      "what": "Agent test project: pull request #3, a raised deposit, 25 XLM",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "amount": "25.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "agent-setup-pr3-accept",
+      "hash": "8a52301e9206fce2d695084816e279247b521b4a71cefaa40f5d84a8f5f9ef01",
+      "what": "Agent test project: pull request #3 merged, then paid back",
+      "call": "accept",
+      "moves": [
+        {
+          "from": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "to": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+          "amount": "25.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "agent-setup-issue2-slash",
+      "hash": "f3816caa76db3b8bc40b8fb0914447010e400da85ecb3829ddd4193a56cefd22",
+      "what": "Agent test project: issue #2 labelled as spam, then locked for good",
+      "call": "slash",
+      "moves": []
     }
   ],
   "github": {
     "pullRequests": [
       "https://github.com/Milliebanned/submission-bond-sandbox/pull/7",
       "https://github.com/Milliebanned/submission-bond-sandbox/pull/15",
-      "https://github.com/Milliebanned/submission-bond-sandbox/pull/17"
+      "https://github.com/Milliebanned/submission-bond-sandbox/pull/17",
+      "https://github.com/Milliebanned/arrabon-agent-test/pull/3"
     ],
     "issues": [
       "https://github.com/Milliebanned/submission-bond-sandbox/issues/8",
@@ -466,7 +523,8 @@
       "https://github.com/Milliebanned/submission-bond-sandbox/issues/13",
       "https://github.com/Milliebanned/submission-bond-sandbox/issues/14",
       "https://github.com/Milliebanned/submission-bond-sandbox/issues/16",
-      "https://github.com/Milliebanned/submission-bond-sandbox/issues/18"
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/18",
+      "https://github.com/Milliebanned/arrabon-agent-test/issues/2"
     ]
   },
   "superseded": [

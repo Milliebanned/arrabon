@@ -144,7 +144,7 @@ The docs have [every step](https://arrabon.milliebanned.xyz/docs/#project).
 
 An agent can do two jobs:
 
-* **Protect a project.** Give it [this message](#use-it-in-your-project). It installs Arrabon, saves the rules on Stellar and adds the bot.
+* **Protect a project.** Give it [this message](#use-it-in-your-project). It installs Arrabon, saves the rules on Stellar and adds the bot. [See a project an agent set up this way](https://github.com/Milliebanned/arrabon-agent-test).
 * **Pay a deposit.** Connect it as shown here, and it can read a project's rules and pay by itself.
 
 To pay, the agent gets its own Stellar test account and a small [MCP](https://modelcontextprotocol.io) server with three tools:
@@ -191,7 +191,7 @@ One real transaction for everything a deposit can do:
 | 5 USDC locked | [`a449b866e64681721263964cd4ed3bf6f8129a6fcf89ab5e789a9a1492b531ab`](https://stellar.expert/explorer/testnet/tx/a449b866e64681721263964cd4ed3bf6f8129a6fcf89ab5e789a9a1492b531ab) |
 | Accepted: the 5 USDC goes back | [`d8abe05ccf9b81496c43c04e46343445bb24b2b9715ca763a2b1b347ce147439`](https://stellar.expert/explorer/testnet/tx/d8abe05ccf9b81496c43c04e46343445bb24b2b9715ca763a2b1b347ce147439) |
 
-To check all 35 recorded transactions against the live network, run `node scripts/verify-evidence.mjs`. It needs no install. The full list is in [`deployments.json`](deployments.json).
+To check all 40 recorded transactions against the live network, run `node scripts/verify-evidence.mjs`. It needs no install. The full list is in [`deployments.json`](deployments.json).
 
 ## How it works
 
@@ -250,6 +250,13 @@ The sandbox asks for 5 XLM. Your project can ask for any amount.
 | [Issue #8](https://github.com/Milliebanned/submission-bond-sandbox/issues/8) | Closed because nobody paid, reopened by a late deposit, then marked as spam | [paid](https://stellar.expert/explorer/testnet/tx/a2434a166f5cec2d4976e29165734a7de3c09ca2e7906032070b5361bf6f0008), [locked for good](https://stellar.expert/explorer/testnet/tx/0b232a46cdfac316f1e44b7e5d20dcc7c54d8e0f340458915c56d36d40abad5e) |
 | [Issue #9](https://github.com/Milliebanned/submission-bond-sandbox/issues/9) | Tried to reuse the deposit from #8. Refused and closed | |
 | [Issue #14](https://github.com/Milliebanned/submission-bond-sandbox/issues/14) | Asked for 20 XLM instead of 5, because two earlier ones were undecided. Paid and accepted | [paid](https://stellar.expert/explorer/testnet/tx/75964499f9e6d025263bcd2d4ae564bca536bd268d37c5ce97db027804c31296), [paid back](https://stellar.expert/explorer/testnet/tx/557ef3dab1e30ef14cef34bdf4c3360bc84531ce00bdc40ba2d78708072c6bcb) |
+
+**Set up by an AI agent.** Given only [our message](#use-it-in-your-project), an agent added Arrabon to a [separate test project](https://github.com/Milliebanned/arrabon-agent-test) and saved its rules, 12.5 XLM and 7 days, [on Stellar](https://stellar.expert/explorer/testnet/tx/3e56f2aeccb8bbc4d0d8f60082ec24e01ebad95456caa5c333b36fd0d970df83). Then we tested the bot it had installed:
+
+| Item | What happened | On Stellar |
+|---|---|---|
+| [Issue #2](https://github.com/Milliebanned/arrabon-agent-test/issues/2) | A junk issue. 12.5 XLM paid, labelled `spam`, locked for good | [paid](https://stellar.expert/explorer/testnet/tx/c748a3f65e7cca8418e8aee5a01a9fb9c383191869c45ae6e589083b5039695d), [locked for good](https://stellar.expert/explorer/testnet/tx/f3816caa76db3b8bc40b8fb0914447010e400da85ecb3829ddd4193a56cefd22) |
+| [Pull request #3](https://github.com/Milliebanned/arrabon-agent-test/pull/3) | Asked for 25 XLM, because the issue was still undecided. Paid, merged, paid back | [paid](https://stellar.expert/explorer/testnet/tx/c3eca087f9fe51bdaa0595490e3b3ca1bbabb319a1fe380a0609558417de301b), [paid back](https://stellar.expert/explorer/testnet/tx/8a52301e9206fce2d695084816e279247b521b4a71cefaa40f5d84a8f5f9ef01) |
 
 A USDC deposit, for a test project that is not on GitHub: 5 USDC [paid](https://stellar.expert/explorer/testnet/tx/a449b866e64681721263964cd4ed3bf6f8129a6fcf89ab5e789a9a1492b531ab) and [paid back](https://stellar.expert/explorer/testnet/tx/d8abe05ccf9b81496c43c04e46343445bb24b2b9715ca763a2b1b347ce147439).
 
