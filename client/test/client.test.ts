@@ -104,7 +104,8 @@ test("keys: hidden from output, sources in order, setup file is 0600 and never o
   chmodSync(path, 0o644);
   const warnings: string[] = [];
   loadSigner({ keyFile: path, env: {}, warn: (m) => warnings.push(m) });
-  assert.match(warnings.join(), /chmod 600/);
+  if (process.platform === "win32") assert.deepEqual(warnings, []);
+  else assert.match(warnings.join(), /chmod 600/);
 });
 
 test("the browser entry point reaches no Node built-in and no Node-only module", () => {

@@ -324,7 +324,7 @@ test("agent gives the agent its own key and prints settings with real paths and 
   const key = join(dir, "agent.key");
   const server = r.json()["config"].mcpServers.arrabon as { args: string[]; env: Record<string, string> };
   assert.deepEqual(server.env, { BOND_KEY_FILE: key, BOND_MAX_AMOUNT: "12", BOND_MAX_FEE: "1" });
-  assert.match(server.args[0]!, /client\/dist\/mcp\.js$/);
+  assert.match(server.args[0]!, /client[\\/]dist[\\/]mcp\.js$/);
   assert.ok(existsSync(key) && !r.out.includes(readFileSync(key, "utf8").trim()));
   assert.equal(existsSync(join(dir, "testnet.key")), false, "the owner's own key is not shared with the agent");
   assert.equal((await run(["agent", "--max-amount", "lots"])).code, EXIT.USAGE);
