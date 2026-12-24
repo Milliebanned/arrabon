@@ -110,7 +110,7 @@
       <p class="note">Keep the key file it names. It is the only thing that can accept work or mark spam for your project.</p></li>
     <li><h3>Send the files to GitHub</h3><pre><code>git add .github
 git commit -m "Add Arrabon"
-git push</code></pre><p>They must reach your main branch.</p></li>
+git push</code></pre><p>They must reach your main branch. If GitHub refuses with <b>without "workflow" scope</b>, run <code>gh auth refresh -h github.com -s workflow</code>, approve it in the browser and push again.</p></li>
     <li id="allow"><h3>Allow the pull request check</h3><p>GitHub blocks this kind of check in public repositories until an admin allows it. On your repository's page, open <b>Settings</b>, <b>Actions</b>, <b>Policies</b> and create a policy:</p>
       <ul><li>Set it to <b>Active</b>.</li><li>Target only this workflow file: <code>.github/workflows/arrabon-pr.yml</code></li><li>Restrict events to <code>pull_request_target</code>.</li><li>Leave actors unrestricted.</li></ul>
       <details><summary>Or do it with one command on Mac or Linux</summary><p>This needs <a href="https://cli.github.com">GitHub's own command, <code>gh</code></a>.</p>

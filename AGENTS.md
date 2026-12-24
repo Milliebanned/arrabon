@@ -22,7 +22,8 @@ It installs, builds and serves the website. Open the address it prints (normally
 
 **Pay a deposit** (read a project's rules, pay, check it): see [client/README.md](client/README.md#use-it-from-an-ai-agent-mcp).
 
-**Protect the owner's project.** Needs Node 22.12 or newer, Git, and an owner who is an admin of the GitHub repository. No wallet.
+**Protect the owner's project.** Needs Node 22.12 or newer, Git, and an owner who is an admin of the GitHub repository. GitHub's `gh`
+command helps with steps 5 and 6. No wallet.
 
 1. Ask the owner for the deposit (any amount above 0), the currency (`XLM` or `USDC`, which can't be changed later) and the days to decide (1 to 30).
 2. Clone this repo outside the owner's project and keep it there, because the command runs from it. If it is already there, use it.
@@ -57,6 +58,9 @@ It installs, builds and serves the website. Open the address it prints (normally
    git add .github && git commit -m "Add Arrabon" && git push
    ```
 
+   If GitHub refuses with "without `workflow` scope", its login may not add workflow files yet. Ask the owner to run
+   `gh auth refresh -h github.com -s workflow` and approve it in the browser, then push again. Pushing over SSH works too.
+
 5. **Allow the pull request check.** GitHub blocks it in public repositories until an admin allows it. Ask the owner again, then run this
    with GitHub's `gh` signed in as an admin. Run it once: if `gh api repos/owner/name/actions/policies` already lists it, skip this step.
 
@@ -73,10 +77,24 @@ It installs, builds and serves the website. Open the address it prints (normally
 
    It worked if the answer has an `id` and `"enforcement": "active"`. Without `gh`, or if it answers 403 or 404 (not an admin), the owner
    can [do it on GitHub](https://arrabon.milliebanned.xyz/docs/#allow).
-6. **Check that the bot runs.** The push starts it. `gh run list -R owner/name -w arrabon.yml` should show `completed success`, or look in the
-   project's **Actions** tab. Then tell the owner where the key file is and to keep a copy: only that key can accept work or mark spam, and
-   nobody can replace it.
-7. **Settle later.** The owner merges, or adds the label `accepted` or `spam`. Show the list first, and settle only after a yes, because spam can't be undone:
+6. **Check that the bot runs.** The push starts it, and it takes about half a minute. Wait until this shows `completed success`:
+
+   ```sh
+   gh run list -R owner/name -w arrabon.yml
+   ```
+
+   Then open that run's log. If it has a warning, the bot could not read the rules or reach Stellar, so fix that first. The pull request check
+   runs for the first time when somebody opens a pull request. Create the two labels the owner will use:
+
+   ```sh
+   gh label create accepted -R owner/name
+   gh label create spam -R owner/name
+   ```
+
+   Without `gh`, use the project's **Actions** and **Labels** pages. Then tell the owner where the key file is and to keep a copy: only that
+   key can accept work or mark spam, and nobody can replace it.
+7. **Settle later.** The owner merges a pull request, or adds the label `accepted` or `spam`. That alone moves no money: run `settle` before the
+   days to decide run out, because after that a deposit can only go back. Show the list first, and settle only after a yes, because spam can't be undone:
 
    ```sh
    node ~/arrabon/client/dist/cli.js settle --repo owner/name --dry-run
