@@ -92,6 +92,12 @@ Arrabon runs on GitHub, so projects outside Stellar can use it too.
 
 **To test it without a browser,** run `node scripts/demo.mjs --check`. It loads every page, checks the contract and our transactions on Stellar, prints `OK` and exits with code 0. Our automated checks run it on Linux, macOS and Windows.
 
+**With Docker,** this one command does everything:
+
+```sh
+docker run --rm --init -p 4173:4173 -e HOST=0.0.0.0 node:24 sh -c "git clone https://github.com/Milliebanned/arrabon && cd arrabon && node scripts/demo.mjs"
+```
+
 **Environment variables:** none are needed. `PORT` and `HOST` change the address the demo uses. The AI agent server has [its own settings](client/README.md#use-it-from-an-ai-agent-mcp), and `arrabon agent` fills them in for you.
 
 **Nothing is mocked.** The page, the command, the agent server and the bot all use the live contract on Stellar testnet. Stand-ins exist only inside the automated tests.

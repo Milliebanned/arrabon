@@ -112,7 +112,7 @@ test("the total budget survives restarts and is not restored by slashing or refu
     for (const b of s.bonds.values()) b.status = "Slashed";
   }
   assert.equal(posted, 3);
-  assert.equal(statSync(state).mode & 0o777, 0o600);
+  if (process.platform !== "win32") assert.equal(statSync(state).mode & 0o777, 0o600); // Windows has no such modes
 });
 
 test("fees have their own budget, so tiny deposits cannot burn the balance", async () => {

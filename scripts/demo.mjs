@@ -32,13 +32,15 @@ const npm = (dir, ...args) => {
 
 /** npm writes this file last, so it is missing after an interrupted install and older than the lock file after an update. */
 const installed = (dir) => {
+  // A folder copied or mounted from another kind of computer has the wrong build tool in it.
+  if (dir === "web" && !existsSync(join(root, "web/node_modules/@esbuild", `${process.platform}-${process.arch}`))) return false;
   const done = join(root, dir, "node_modules/.package-lock.json");
   return existsSync(done) && statSync(done).mtimeMs > statSync(join(root, dir, "package-lock.json")).mtimeMs - 60_000; // "npm install" writes both
 };
 for (const dir of ["client", "web"]) {
   if (installed(dir)) continue;
   console.log(`Installing ${dir}/ (first run only)...`);
-  npm(dir, "ci", "--no-audit", "--no-fund", "--loglevel=error");
+  npm(dir, "ci", "--include=dev", "--no-audit", "--no-fund", "--loglevel=error");
 }
 console.log("Building the page...");
 npm("web", "run", "build");
@@ -75,6 +77,7 @@ server.on("listening", async () => {
   process.exit(problems.length === 0 ? 0 : 1);
 });
 server.listen(wanted, host);
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(0)); // also when it is a container's main process
 
 /** Open each page and every local file it names, then check the contract and transactions on Stellar. */
 async function findProblems(base) {

@@ -94,7 +94,7 @@ test("keys: hidden from output, sources in order, setup file is 0600 and never o
   assert.throws(() => loadSigner({ env: {}, fallbackKeyFile: path }), /arrabon setup/);
   const made = loadOrCreateKeyFile(path);
   assert.equal(made.created, true);
-  assert.equal(statSync(path).mode & 0o777, 0o600);
+  if (process.platform !== "win32") assert.equal(statSync(path).mode & 0o777, 0o600); // Windows has no such modes
   const before = readFileSync(path, "utf8");
   assert.equal(loadOrCreateKeyFile(path).created, false);
   assert.equal(readFileSync(path, "utf8"), before);
