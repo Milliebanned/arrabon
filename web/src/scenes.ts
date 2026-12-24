@@ -14,7 +14,10 @@ const attempt = (f: () => void) => {
   }
 };
 
-attempt(() => hero(el("ground")));
+attempt(() => {
+  const step = hero(el("ground"));
+  for (const who of ["human", "agent"] as const) el(`who-${who}`).addEventListener("change", () => step(who));
+});
 attempt(() => {
   const play = vault(el("vault"), { sender: el("tag-sender"), contract: el("tag-contract") });
   const chosen = () => document.querySelector<HTMLInputElement>("input[name=end]:checked")!.id.slice(4) as Ending;

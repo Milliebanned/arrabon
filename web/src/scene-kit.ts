@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 export const COLOR = { blue: 0x0439a6, bright: 0x0b55cf, sand: 0xeee0c3, night: 0x0a0f1f };
@@ -71,38 +72,25 @@ export function stage(host: HTMLElement, fov: number): Stage {
 
 const flat = (color: number, metalness: number, roughness: number) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
 
-/** The Arrabon coin: ridged edge, raised rim, and the logo on both faces. Radius 1, facing +z. */
-export function coin(): THREE.Group {
+/** The deposit, drawn as a key: it is what gets a newcomer in. About 2 tall, flat side facing +z. */
+export function keyPiece(): THREE.Group {
+  const pale = flat(0xf6e9cb, 0.1, 0.4);
   const g = new THREE.Group();
-  const edge = new THREE.Shape();
-  const ridges = 84;
-  for (let i = 0; i <= ridges * 4; i++) {
-    const a = (i / (ridges * 4)) * Math.PI * 2;
-    const r = i % 4 < 2 ? 0.985 : 0.945;
-    edge[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r);
-  }
-  const body = new THREE.ExtrudeGeometry(edge, { depth: 0.2, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.03, bevelSegments: 2 });
-  body.translate(0, 0, -0.1);
-  g.add(new THREE.Mesh(body, flat(COLOR.night, 0.55, 0.38)));
-
-  const at = (x: number, y: number) => new THREE.Vector2(((x - 16) / 24) * 1.02, ((16 - y) / 24) * 1.02);
-  const letter = new THREE.Shape([[12, 4], [20, 4], [29, 28], [21.5, 28], [16, 12.5], [10.5, 28], [3, 28]].map(([x, y]) => at(x!, y!)));
-  const dot = new THREE.Shape();
-  const c = at(16, 24);
-  dot.absarc(c.x, c.y, (3 / 24) * 1.02, 0, Math.PI * 2, false);
-  const logo = new THREE.ExtrudeGeometry([letter, dot], { depth: 0.035, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.015, bevelSegments: 3, curveSegments: 32 });
-  const pale = flat(COLOR.sand, 0.15, 0.45);
-  for (const side of [0, Math.PI]) {
-    const face = new THREE.Group();
-    const mark = new THREE.Mesh(logo, pale);
-    mark.position.z = 0.125;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.018, 10, 96), pale);
-    rim.position.z = 0.13;
-    face.add(mark, rim);
-    face.rotation.y = side;
-    g.add(face);
-  }
-  return g;
+  const bar = (w: number, h: number, x: number, y: number) => {
+    const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, 0.18, 4, 0.05), pale);
+    m.position.set(x, y, 0);
+    g.add(m);
+  };
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.12, 24, 72), pale);
+  ring.position.y = 0.6;
+  g.add(ring);
+  bar(0.19, 1.4, 0, -0.42);
+  bar(0.46, 0.17, 0.27, -0.95);
+  bar(0.33, 0.17, 0.2, -0.63);
+  g.rotation.z = -0.5;
+  const whole = new THREE.Group();
+  whole.add(g);
+  return whole;
 }
 
 export const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);

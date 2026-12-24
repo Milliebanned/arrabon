@@ -12,7 +12,7 @@ if (!existsSync(join(root, "../client/node_modules/@stellar/stellar-sdk"))) {
 rmSync(join(root, "dist"), { recursive: true, force: true });
 mkdirSync(join(root, "dist"));
 await build({
-  entryPoints: [join(root, "src/main.ts"), join(root, "src/landing.ts"), join(root, "src/scenes.ts"), join(root, "src/docs.ts")],
+  entryPoints: [join(root, "src/main.ts"), join(root, "src/landing.ts"), join(root, "src/scenes.ts"), join(root, "src/docs.ts"), join(root, "src/sculptor.ts")],
   outdir: join(root, "dist"),
   bundle: true,
   minify: true,

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { depositToPay, duration, newIssueUrl, prefillFrom, record, stageOf, decimal } from "../src/format.js";
 import { fill } from "../src/guide.js";
+import { carve, shapes } from "../src/sculpt.js";
 import { Store } from "../src/store.js";
 
 const kv = () => {
@@ -101,4 +102,19 @@ test("every link inside the site's pages leads somewhere", () => {
       assert.ok(to !== undefined, `${at} links to ${href}`);
       if (u.hash) assert.ok(to.includes(`id="${u.hash.slice(1)}"`), `${at} links to ${href}`);
     }
+});
+
+test("the two figures on the front page are whole: no holes, feet on the ground, equally tall", () => {
+  for (const shape of [shapes.human(), shapes.agent()]) {
+    const { position, index } = carve(shape, 0.06);
+    const uses = new Map<string, number>();
+    for (let i = 0; i < index.length; i += 3)
+      for (const [a, b] of [[0, 1], [1, 2], [2, 0]] as const) {
+        const edge = [index[i + a]!, index[i + b]!].sort((x, y) => x - y).join();
+        uses.set(edge, (uses.get(edge) ?? 0) + 1);
+      }
+    assert.ok(index.length > 3000 && [...uses.values()].every((n) => n % 2 === 0));
+    const heights = position.filter((_, i) => i % 3 === 1);
+    assert.ok(Math.abs(heights.reduce((a, b) => Math.min(a, b))) < 0.05 && Math.abs(heights.reduce((a, b) => Math.max(a, b)) - 3.53) < 0.05);
+  }
 });

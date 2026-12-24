@@ -1,7 +1,7 @@
 :root {
   color-scheme: light;
   --bg: #eee0c3; --panel: #f9f2e2; --ink: #0a2a6b; --soft: #3f568a; --line: #0439a633; --blue: #0439a6;
-  --coin: #0439a6; --good: #0a5c3d; --bad: #a52c17; --focus: #e2551f; --btn: #0439a6; --btn-ink: #ffffff;
+  --deposit: #0439a6; --good: #0a5c3d; --bad: #a52c17; --focus: #e2551f; --btn: #0439a6; --btn-ink: #ffffff;
 }
 * { box-sizing: border-box; }
 html { scroll-padding-top: 1rem; }
@@ -29,9 +29,9 @@ section + section { border-top: 1px solid var(--line); }
 .track::before { content: ""; position: absolute; top: 1.5rem; left: 16.666%; right: 16.666%; border-top: 2px dashed var(--line); }
 .track b, .track span { display: block; padding: 0 .25rem; }
 .track span { color: var(--soft); font-size: .875rem; }
-.coin { position: absolute; top: 0; left: 16.666%; width: 3rem; height: 3rem; margin-left: -1.5rem; border-radius: 50%; background: var(--coin); color: #fff; border: 3px solid var(--panel); outline: 2px solid var(--coin); font: 600 1.125rem/2.625rem "Instrument Sans", sans-serif; transition: left .7s cubic-bezier(.3, .8, .3, 1); }
-.track[data-at="contract"] .coin { left: 50%; }
-.track[data-at="locked"] .coin { left: 83.333%; }
+.deposit { position: absolute; top: 0; left: 16.666%; width: 4.5rem; height: 2.5rem; margin: .25rem 0 0 -2.25rem; border-radius: 4px; background: var(--deposit); color: #fff; border: 3px solid var(--panel); outline: 2px solid var(--deposit); font: 600 1rem/2.125rem "Instrument Sans", sans-serif; font-style: normal; transition: left .7s cubic-bezier(.3, .8, .3, 1); }
+.track[data-at="contract"] .deposit { left: 50%; }
+.track[data-at="locked"] .deposit { left: 83.333%; }
 .play-stage { font-weight: 600; min-height: 1.6em; font-variant-numeric: tabular-nums; }
 .log { margin: 1.25rem 0 0; padding: 0; list-style: none; font-size: .9375rem; }
 .log li { padding: .4rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -80,4 +80,4 @@ footer { padding-block: 2rem 3rem; border-top: 1px solid var(--line); color: var
   .facts dd { margin-bottom: .75rem; }
   .play { padding: 1.25rem 1rem; }
 }
-@media (prefers-reduced-motion: reduce) { .coin { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .deposit { transition: none; } }

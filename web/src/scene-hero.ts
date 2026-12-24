@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { calm, coin, COLOR, drag, stage } from "./scene-kit.js";
+import { figures, sculpt, type Who } from "./figures.js";
+import { calm, COLOR, drag, ease, stage } from "./scene-kit.js";
 
 const R = 242; // the plain is the top of a very large ball, so its horizon curves
 const EYE = new THREE.Vector3(0, 8, 15.7);
@@ -43,8 +44,11 @@ void main() { if (length(gl_PointCoord - .5) > .5) discard; gl_FragColor = vec4(
 #include <colorspace_fragment>
 }`;
 
-/** The front picture: a coin standing on a rippling plain. Spin it, tap it, or touch the ground. */
-export function hero(host: HTMLElement): void {
+/**
+ * The front picture: a person and an AI agent on a rippling plain. Tap one of them or touch the ground.
+ * Returns a function that makes one of them step forward.
+ */
+export function hero(host: HTMLElement): (who: Who) => void {
   const s = stage(host, 35);
   const { scene, camera } = s;
   camera.position.copy(EYE);
@@ -66,12 +70,23 @@ export function hero(host: HTMLElement): void {
   const grains = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT }));
   grains.frustumCulled = false;
   scene.add(grains);
+  let pair: ReturnType<typeof figures> | undefined;
+  sculpt().then(
+    (solids) => {
+      pair = figures(solids);
+      pair.grain(Math.min(devicePixelRatio, 2));
+      pair.show(shown);
+      scene.add(pair.group);
+    },
+    (e) => console.warn("The figures are missing:", e),
+  );
   const ray = new THREE.Raycaster();
   const hit = new THREE.Vector3();
   // Grains are spread evenly over the screen, not over the plain, so they look equally fine near and far.
   let spread = 0;
   s.onSize((w, h) => {
     uniforms.uSize.value = Math.min(devicePixelRatio, 2) * 1.6;
+    pair?.grain(Math.min(devicePixelRatio, 2));
     const key = Math.round((w / h) * 20);
     if (key === spread) return;
     spread = key;
@@ -98,31 +113,23 @@ export function hero(host: HTMLElement): void {
     grains.geometry.setAttribute("seed", new THREE.BufferAttribute(seed.subarray(0, n), 1));
   });
 
-  const key = new THREE.DirectionalLight(0xffffff, 1.7);
-  key.position.set(-6, 9, 8);
-  scene.add(key);
-  const piece = coin();
-  const flip = new THREE.Group();
-  flip.add(piece);
-  scene.add(flip);
-  const shade = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: COLOR.blue, transparent: true, depthWrite: false }));
-  shade.rotation.x = -Math.PI / 2;
-  scene.add(shade);
-
   let next = 0;
   const ripple = (x: number, z: number, power: number) => void uniforms.uHits.value[next++ % HITS]!.set(x, z, uniforms.uTime.value, power);
 
-  let height = calm ? 0 : 9;
-  let speed = 0;
-  let tumble = 0; // turns still to make in the air
-  let yaw = -0.5;
-  let spin = calm ? 0 : 7;
-  let held = false;
-  const toss = () => {
-    if (calm || height > 0.05) return;
-    speed = 11;
-    tumble = Math.PI * 2;
-    spin += 5;
+  /** Where each figure stands, how far through a step it is, and where the step goes. */
+  const feet = {
+    human: { x: -0.95, z: 0, from: 0, to: 0, t: 1, hop: 0 },
+    agent: { x: 0.95, z: 0, from: 0, to: 0, t: 1, hop: 0 },
+  };
+  const names = ["human", "agent"] as const;
+  const step = (who: Who) => {
+    for (const n of names) {
+      const f = feet[n];
+      const to = n === who ? 0.85 : -0.35;
+      if (f.to === to) continue;
+      Object.assign(f, { from: f.z, to, t: calm ? 1 : 0 });
+      if (calm) f.z = to;
+    }
   };
 
   const pointer = new THREE.Vector2(0, 0);
@@ -131,64 +138,69 @@ export function hero(host: HTMLElement): void {
     pointer.set(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2);
     ray.setFromCamera(pointer, camera);
   };
+  /** The figure under the pointer. A tall box around each is close enough, and far cheaper than its triangles. */
+  const box = new THREE.Box3();
+  const under = () => names.find((n) => ray.ray.intersectsBox(box.set(new THREE.Vector3(feet[n].x - 0.65, 0, feet[n].z - 0.4), new THREE.Vector3(feet[n].x + 0.65, 3.6, feet[n].z + 0.4))));
   const lastTrail = new THREE.Vector3(99, 0, 99);
   s.canvas.addEventListener("pointermove", (e) => {
     point(e);
-    s.canvas.style.cursor = ray.intersectObject(piece).length ? "grab" : "";
+    s.canvas.style.cursor = under() ? "pointer" : "";
     if (!calm && ray.ray.intersectSphere(ball, hit) && hit.distanceTo(lastTrail) > 1.1) {
       lastTrail.copy(hit);
       ripple(hit.x, hit.z, 0.3);
     }
   });
   drag(s.canvas, {
-    move: (dx) => {
-      held = true;
-      yaw += dx * 0.012;
-      spin = dx * 0.6;
-    },
-    end: () => {
-      held = false;
-    },
     tap: (e) => {
       point(e);
-      if (ray.intersectObject(piece).length) toss();
-      else if (ray.ray.intersectSphere(ball, hit)) ripple(hit.x, hit.z, 1);
+      const who = under();
+      if (who) {
+        feet[who].hop = 1;
+        ripple(feet[who].x, feet[who].z, 1.3);
+      } else if (ray.ray.intersectSphere(ball, hit)) ripple(hit.x, hit.z, 1);
     },
   });
 
-  let idle = 0;
-  s.onFrame((dt, now) => {
-    idle = held || height > 0 ? 0 : idle + dt;
-    if (idle > 7) toss();
-    if (!calm) uniforms.uTime.value += dt;
-    if (height > 0 || speed > 0) {
-      speed -= 26 * dt;
-      height += speed * dt;
-      if (height <= 0) {
-        height = 0;
-        ripple(0, 0, Math.min(1.4, -speed / 9));
-        speed = speed < -5 ? -speed * 0.28 : 0;
+  let shown = calm ? 1 : 0;
+  let beat = 0;
+  const live = (dt: number, now: number) => {
+    if (!pair) return;
+    if (shown < 1) {
+      shown = Math.min(1, shown + dt / 1.9);
+      pair.show(shown);
+    }
+    beat += dt;
+    if (!calm && beat > 5) {
+      beat = 0;
+      for (const n of names) ripple(feet[n].x, feet[n].z, 0.55);
+    }
+    for (const n of names) {
+      const f = feet[n];
+      if (f.t < 1) {
+        f.t = Math.min(1, f.t + dt / 0.75);
+        f.z = f.from + (f.to - f.from) * ease(f.t);
+        if (f.t === 1 && f.to > 0) ripple(f.x, f.z, 1.2);
       }
+      f.hop = Math.max(0, f.hop - dt * 2.4);
+      const up = Math.max(f.t < 1 ? Math.sin(f.t * Math.PI) * 0.09 : 0, Math.sin(f.hop * Math.PI) * 0.28);
+      pair.each[n].position.z = f.z;
+      const body = pair.each[n].getObjectByName("body")!;
+      body.position.y = up;
+      body.scale.y = calm ? 1 : 1 + Math.sin(now * 1.5 + f.x) * 0.0035; // breathing
     }
-    if (tumble > 0) tumble = Math.max(0, tumble - dt * 7.6);
-    if (!held) {
-      yaw += spin * dt;
-      spin *= Math.exp(-dt * 1.5);
-      const rest = -0.45 + (calm ? 0 : Math.sin(now * 0.7) * 0.22);
-      const away = Math.atan2(Math.sin(yaw - rest), Math.cos(yaw - rest));
-      if (Math.abs(spin) < 1.2) yaw -= away * Math.min(1, dt * 2.2);
-    }
-    piece.rotation.y = yaw;
-    flip.rotation.x = -tumble;
-    flip.position.y = 1 + height;
-    const high = 1 / (1 + height * 0.35);
-    shade.position.set(0.95 + height * 0.25, 0.05, 0.28 + height * 0.1);
-    shade.scale.set(1.15 * high, 0.2 * high + 0.06 * Math.abs(Math.sin(yaw)), 1);
-    shade.material.opacity = 0.85 * high;
+    // The visor glows, and now and then it blinks.
+    const blink = calm ? 1 : Math.min(1, Math.abs(((now + 1) % 4.6) - 0.12) * 9);
+    pair.visor.scale.set(blink, 1, 1);
+    (pair.visor.material as THREE.MeshBasicMaterial).color.setScalar(calm ? 1 : 0.86 + 0.14 * Math.sin(now * 2.2));
+  };
+  s.onFrame((dt, now) => {
+    if (!calm) uniforms.uTime.value += dt;
+    live(dt, now);
     if (!calm) {
       camera.position.x += (pointer.x * 0.8 - camera.position.x) * Math.min(1, dt * 2.5);
       camera.quaternion.copy(aim);
       camera.rotateY(camera.position.x * 0.06);
     }
   });
+  return step;
 }

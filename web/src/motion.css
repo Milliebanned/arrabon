@@ -1,6 +1,9 @@
 /* Every part of the page acts out what it says. Drawings rest in their finished state, so nothing is lost without motion. */
 .sprite { position: absolute; }
-.c-n, .ink { fill: var(--night); } .c-r { fill: none; stroke: var(--sand); stroke-width: .9; } .c-s, .paper { fill: var(--sand); }
+.ink { fill: var(--night); } .paper { fill: var(--sand); }
+/* The key stands for the deposit. Its edge keeps it readable on top of anything. */
+.k-line, .k-edge { fill: none; stroke: var(--key, var(--blue)); stroke-width: 3.8; stroke-linecap: round; stroke-linejoin: round; } .k-edge { stroke: var(--key-edge, transparent); stroke-width: 7; }
+.deep { --key: var(--sand); --key-edge: #0439a6; } .window { --key: var(--blue); --key-edge: var(--sand); } .lock { --key: var(--sand); } .rail { --key-edge: var(--pale); }
 .fig { display: block; width: 100%; height: auto; margin-bottom: 1.6rem; overflow: visible; }
 .fig * { transform-box: fill-box; transform-origin: center; }
 .fig text { fill: currentColor; font: 500 13px "Instrument Sans", Arial, sans-serif; text-anchor: middle; }
@@ -18,7 +21,7 @@
 
 .pile .cap, .gauge .cap { font-size: 14px; opacity: .85; }
 .tick { fill: var(--sand); } .ring { fill: none; stroke: var(--sand); stroke-width: 3; } .hand, .hour { stroke: var(--sand); stroke-width: 4; stroke-linecap: round; }
-.fig .hand { transform-origin: 50% 100%; }
+.fig .hand, .fig .chip { transform-origin: 50% 100%; }
 .ground-line, .frame, .door { stroke: var(--sand); stroke-width: 3; fill: none; stroke-linecap: round; } .door { stroke-width: 4; }
 .step { max-width: 15rem; margin-bottom: 1.4rem; } .step .dots { fill: var(--blue); opacity: 0; } .bubble { fill: var(--pale); }
 .four li::before { margin-bottom: 1.4rem; }
@@ -26,7 +29,7 @@
 .bar, .bar-bg { stroke: var(--bright); stroke-width: 7; stroke-linecap: round; fill: none; } .bar-bg { opacity: .18; } .window .tiny { fill: var(--blue); text-anchor: start; }
 .arc, .arc-bg { fill: none; stroke: #ffffff3d; stroke-width: 16; } .arc { stroke: var(--sand); stroke-dasharray: 80 200; } .stop { stroke: #fff; stroke-width: 4; stroke-linecap: round; }
 .needle { stroke: var(--sand); stroke-width: 4; stroke-linecap: round; } .fig .needle { transform-origin: 100% 50%; transform: rotate(144deg); }
-.dash { stroke: var(--blue); stroke-width: 2.5; stroke-dasharray: 2 9; stroke-linecap: round; } .hole { fill: #021a52; }
+.dash { stroke: var(--blue); stroke-width: 2.5; stroke-dasharray: 2 9; stroke-linecap: round; } .hole { fill: var(--pale); }
 .track { max-width: 20rem; } .kept .go { transform: translateX(220px); } .kept .safe { fill: var(--night); stroke: var(--night); }
 .pays div { grid-template-columns: minmax(0, 1fr) 19rem 7.5rem; align-items: center; } .tag { margin: 0; } .tag .chip { fill: var(--blue); }
 .rail { position: relative; height: 2px; background: var(--line); margin: 3.5rem 12.5% -2.2rem; } .rail svg { position: absolute; left: 0; top: 0; width: 2.6rem; translate: -50% -50%; }
@@ -112,8 +115,8 @@
 
 .on .tag .draw { animation: draw 7s calc(var(--n) * .25s) both infinite; } .on .tag .drop { animation: drop 7s .7s both infinite; }
 @keyframes drop { 0% { transform: translateY(-70px) rotate(-.6turn); opacity: 0; } 5% { opacity: 1; animation-timing-function: cubic-bezier(.4, 0, 1, .7); } 9% { transform: none; } 12% { transform: translateY(-9px); } 15%, 88% { transform: none; opacity: 1; } 92%, 100% { transform: none; opacity: 0; } }
-.on .chip { animation: stack 9s calc(.4s + var(--k) * .2s) both infinite; }
-@keyframes stack { 0% { transform: translateY(-34px); opacity: 0; } 5%, 60% { transform: none; opacity: 1; } 65%, 100% { transform: none; opacity: 0; } }
+.on .chip { animation: stack 9s calc(.4s + var(--k) * .55s) both infinite; }
+@keyframes stack { 0% { transform: scaleY(0); } 9%, 80% { transform: none; } 90%, 100% { transform: scaleY(0); } }
 
 .on .chip-l { animation: pop var(--T) calc(.4s + var(--n, 0) * .9s) both infinite; } .on .b { --n: 1; } .on .c { --n: 2; }
 .on .strike { animation: draw var(--T) 2.6s both infinite; }

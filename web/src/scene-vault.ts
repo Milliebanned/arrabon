@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { calm, coin, COLOR, drag, ease, stage } from "./scene-kit.js";
+import { calm, COLOR, drag, ease, keyPiece, stage } from "./scene-kit.js";
 
 export type Ending = "held" | "yes" | "none" | "spam";
 
-/** The deposit's whole life with real objects: the sender's wallet, the contract as a vault, and one coin between them. */
+/** The deposit's whole life with real objects: the sender's wallet, the contract as a vault, and one key between them: the deposit. */
 export function vault(host: HTMLElement, labels: { sender: HTMLElement; contract: HTMLElement }): (e: Ending) => void {
   const s = stage(host, 28);
   const { scene, camera } = s;
@@ -82,7 +82,7 @@ export function vault(host: HTMLElement, labels: { sender: HTMLElement; contract
     clock.geometry.setIndex(new THREE.BufferAttribute(sorted, 1));
   }
 
-  // The sender's wallet: two leather sides with a gap for the coin.
+  // The sender's wallet: two leather sides with a gap for the key.
   const WX = -3.05;
   const wallet = new THREE.Group();
   wallet.position.set(WX, 0.62, 0);
@@ -99,7 +99,7 @@ export function vault(host: HTMLElement, labels: { sender: HTMLElement; contract
   shadow(VX, 1.95, 0.95);
   shadow(WX, 1.4, 0.6);
 
-  const money = coin();
+  const money = keyPiece();
   money.scale.setScalar(0.6);
   world.add(money);
   const HOME = new THREE.Vector3(WX, 1.42, 0);
