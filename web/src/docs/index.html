@@ -167,7 +167,7 @@ arrabon slash DEPOSIT-ID</code></pre><p><code>accept</code> returns it. <code>sl
 
   <h3>The easy way: let your agent install it</h3>
   <p>Paste this into Claude Code, or any coding agent that can run commands on your computer:</p>
-  <pre><code>Set up Arrabon for me. Clone https://github.com/Milliebanned/arrabon, then run "npm ci" and "npm run build" in its client folder. Then run "node dist/cli.js agent --max-amount 10" there. Add the MCP server it prints to your settings, and tell me when to restart you.</code></pre>
+  <pre><code>Set up Arrabon for me. You need Node.js 22.12 or newer and Git. Clone https://github.com/Milliebanned/arrabon into my home folder and keep it there. Run "npm ci" and "npm run build" in its client folder, then "node dist/cli.js agent --max-amount 10". Add the MCP server it prints to your settings, and tell me when to restart you.</code></pre>
 
   <h3>The manual way</h3>
   <ol class="steps">
@@ -189,8 +189,13 @@ arrabon slash DEPOSIT-ID</code></pre><p><code>accept</code> returns it. <code>sl
     <li>Lock more than your limit in one deposit.</li>
     <li>Lock more than five times that limit in total.</li>
     <li>Have more than three deposits waiting at once.</li>
-    <li>Change any of these limits itself.</li>
+    <li>Change these limits with any of its Arrabon tools.</li>
   </ul>
+  <p>These limits apply to the Arrabon tools you connected. An agent that can also run commands or edit files on your computer could go around them, so keep only a little money in its account.</p>
+
+  <h3>If you run a project</h3>
+  <p>Your agent can help you settle deposits. It needs the <a href="#install"><code>arrabon</code> command</a> and a project that was set up with it. Ask it:</p>
+  <pre><code>Run "arrabon settle --repo <i data-v="repo">owner/name</i> --dry-run" and show me the list. Settle only after I say yes.</code></pre>
   <p class="note">Check your agent's work before it is sent. <a href="https://github.com/stellar/.github/blob/HEAD/CONTRIBUTING.md">Stellar's own rules</a> ask for a human to review AI contributions first. <a href="https://github.com/Milliebanned/arrabon/tree/main/client#use-it-from-an-ai-agent-mcp">All agent settings</a></p>
 </section>
 
@@ -230,7 +235,7 @@ npm link</code></pre></li>
   <details><summary>The bot didn't comment on a pull request</summary><p>Leave any comment on it, which starts a check. If that works, the instant check isn't allowed yet: see <a href="#allow">Allow the pull request check</a>. If nothing happens, open the <b>Actions</b> tab of the repository and read the latest Arrabon run.</p></details>
   <details><summary>I paid, but the bot still asks for a deposit</summary><p>Check three things. The line is in the description, not in a comment. It's on a line of its own. The deposit was made for the GitHub name that opened the pull request.</p></details>
   <details><summary>The bot closed my pull request</summary><p>The deposit didn't arrive within 24 hours, which is the usual limit. Pay it and add the line. The pull request reopens by itself.</p></details>
-  <details><summary>My AI tool can't find Arrabon</summary><p>Restart the tool. If that doesn't help, check that the <code>arrabon</code> folder hasn't moved, then run <code>arrabon agent</code> again and use what it prints.</p></details>
+  <details><summary>My AI tool can't find Arrabon</summary><p>Restart the tool. If that doesn't help, check that the <code>arrabon</code> folder hasn't moved, then run <code>arrabon agent</code> again and use what it prints. If Claude Code says <code>arrabon</code> already exists, run <code>claude mcp remove arrabon --scope user</code> first. Do the same to change the limit.</p></details>
   <details><summary>Something else</summary><p><a href="https://github.com/Milliebanned/arrabon/issues">Open an issue on GitHub</a>.</p></details>
 </section>
 

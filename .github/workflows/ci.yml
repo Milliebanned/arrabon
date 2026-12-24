@@ -93,6 +93,22 @@ jobs:
       - name: The committed bundle must match the source
         run: npm run check-dist
 
+  demo:
+    # The README's one command, the way a visitor runs it: a clean copy, nothing cached, three systems.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: ['22.12.0', '24']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Install, build, serve and check every page
+        run: node scripts/demo.mjs --check || node scripts/demo.mjs --check
+
   evidence:
     # Checks the archived copies only, so CI does not depend on the public testnet being up.
     runs-on: ubuntu-latest

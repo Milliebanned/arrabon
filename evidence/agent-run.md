@@ -1,6 +1,6 @@
 # A real agent run
 
-Claude Haiku 4.5 (`claude-haiku-4-5-20251001`, run with Claude Code) on 2026-12-23, given only the `bond-mcp` server and this prompt.
+Claude Haiku 4.5 (`claude-haiku-4-5-20251001`, run with Claude Code) on 2026-12-23, given only the `bond-mcp` server (now called `arrabon-mcp`) and this prompt.
 The operator's limit was `BOND_MAX_AMOUNT=15`. The deposit was then used on [sandbox pull request #7](https://github.com/Milliebanned/submission-bond-sandbox/pull/7): we pasted the agent's line into the description, and later accepted it.
 Everything below is from the session's log. Only the steps where the host loaded the tools are left out.
 

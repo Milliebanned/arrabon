@@ -1,7 +1,7 @@
 import { contractExplorerUrl } from "../../client/src/browser.js";
 import { client } from "./app.js";
 import { startCheck } from "./check.js";
-import { $ } from "./dom.js";
+import { $, copyButton } from "./dom.js";
 import { prefillFrom } from "./format.js";
 import { startPlayground } from "./play.js";
 import { startProject } from "./project.js";
@@ -21,4 +21,5 @@ startPlayground();
 const check = startCheck(prefill);
 startPost(prefill, check.refreshList);
 startProject();
+$("agent-copy").prepend(copyButton($("agent-prompt").textContent!));
 if (first) scrollTo(0, 0);

@@ -286,6 +286,90 @@
       ]
     },
     {
+      "id": "wallet-post",
+      "hash": "622c62bdb92fc749f44f541653dca85f6763d64942022fbb583382368548b15e",
+      "what": "Varial wallet: 5 XLM deposit locked for the sandbox on the web page",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GC7XJK5SNIJVXLU7BDI7IEXFE46MJ5UX2N3B4IJO4SRAZ3I6LBKGISHT",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "wallet-post-accept",
+      "hash": "1f33348ac28f60c79752340e9619083348055519e7a605e5f4d5ef62be064f6d",
+      "what": "The same deposit accepted, paid back to the wallet",
+      "call": "accept",
+      "moves": [
+        {
+          "from": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "to": "GC7XJK5SNIJVXLU7BDI7IEXFE46MJ5UX2N3B4IJO4SRAZ3I6LBKGISHT",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "wallet-register",
+      "hash": "c6e71181b136e971b12e83d8c8c4c57d5d060769d54f1b1bb834c2f723c4dcf9",
+      "what": "Varial wallet: a test project registered on the web page, 5 XLM, 14 days to decide",
+      "call": "register_repo",
+      "moves": []
+    },
+    {
+      "id": "wallet-accept-post",
+      "hash": "cab3f53065a42aa3220020136e0187e483d3c2a2679b342cc3ae0116123834b3",
+      "what": "First deposit for that test project",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "wallet-accept",
+      "hash": "5f1e5dc91fb24dce785ee248f774c5b39f208839a75467e840bce2a7596a2248",
+      "what": "Varial wallet: its maintainer accepts the first deposit, paid back",
+      "call": "accept",
+      "moves": [
+        {
+          "from": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "to": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "wallet-slash-post",
+      "hash": "6e7c32ff30a25b1f965cab3040f3ffb80049c74d6fdd53210077de155679ab8d",
+      "what": "Second deposit for that test project",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GAYPPXMFFI3ENPDW6SZ6JFQO4LB2IVEWT5N672CX3EVRPRHD3OQR6G5N",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "wallet-slash",
+      "hash": "5312f787939207cfb48440088649c79f2174635d13f41c02306682c667e542ca",
+      "what": "Varial wallet: its maintainer marks the second as spam, no money moves",
+      "call": "slash",
+      "moves": []
+    },
+    {
       "id": "usdc-post",
       "hash": "a449b866e64681721263964cd4ed3bf6f8129a6fcf89ab5e789a9a1492b531ab",
       "what": "A 5 USDC deposit, paid with test USDC from Circle's faucet, for a test project that is not on GitHub",

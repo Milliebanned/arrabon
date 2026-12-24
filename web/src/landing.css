@@ -80,6 +80,8 @@ canvas { display: block; touch-action: pan-y; }
 .facts { --line: #ffffff40; }
 .facts b { font: 300 clamp(3rem, 5vw, 4.5rem)/1 "Fraunces", Georgia, serif; letter-spacing: -.04em; margin-bottom: 1.5rem; }
 .more { text-align: center; margin-top: 2.5rem; font-weight: 600; }
+.contract-id { text-align: center; margin-top: .75rem; font-size: .9375rem; }
+.contract-id code { overflow-wrap: anywhere; font-size: .875rem; }
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem 2rem; padding: 2rem max(1.25rem, calc((100vw - 75rem) / 2)); }
 footer a { margin-right: 1.5rem; }
 

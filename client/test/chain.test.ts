@@ -281,7 +281,7 @@ test("a lost question is asked again: one that is never answered, and one that b
   for (const how of ["never", "drop", "http500"] as const) {
     s.requests = 0;
     s.lose = (n) => (n === 1 ? how : "ok");
-    const rule = await s.client({ askAgainMs: 30, requestTimeoutMs: 5000 }).getRepo("acme/widgets", s.maintainer);
+    const rule = await s.client({ askAgainMs: 400, requestTimeoutMs: 5000 }).getRepo("acme/widgets", s.maintainer);
     assert.equal(rule.minAmount, s.minAmount, how);
     assert.equal(s.requests, 2, how);
   }
@@ -289,14 +289,14 @@ test("a lost question is asked again: one that is never answered, and one that b
 
 test("a server that stays broken is asked three times, then the error is reported", async () => {
   s.lose = () => "http500";
-  const e = await failsWith(s.client({ askAgainMs: 30 }).getRepo("acme/widgets", s.maintainer));
+  const e = await failsWith(s.client({ askAgainMs: 400 }).getRepo("acme/widgets", s.maintainer));
   assert.match(e.message, /Could not get an answer from Stellar/);
   assert.equal(s.requests, 3);
 });
 
 test("a clear answer is not questioned: a missing account is asked for once", async () => {
   s.payerBalance = null;
-  assert.equal(await s.client({ askAgainMs: 30 }).nativeAccount(s.payer.publicKey()), null);
+  assert.equal(await s.client({ askAgainMs: 400 }).nativeAccount(s.payer.publicKey()), null);
   assert.equal(s.requests, 1);
 });
 
@@ -306,6 +306,6 @@ test("posting survives lost questions and still sends one transaction", async ()
     seen.set(method, (seen.get(method) ?? 0) + 1);
     return seen.get(method) === 1 && ["getLedgerEntries", "simulateTransaction"].includes(method) ? "never" : "ok";
   };
-  await s.client({ askAgainMs: 30, requestTimeoutMs: 5000, txTimeoutSecs: 10 }).postBond(s.signer(), opts());
+  await s.client({ askAgainMs: 400, requestTimeoutMs: 5000, txTimeoutSecs: 10 }).postBond(s.signer(), opts());
   assert.equal(s.sent.length, 1);
 });

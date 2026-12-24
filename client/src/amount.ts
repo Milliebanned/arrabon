@@ -39,7 +39,7 @@ export function resolveCap(maxAmountEnv: string | undefined): bigint | undefined
 export function enforceCap(amount: bigint, cap: bigint): void {
   if (amount > cap) {
     throw new AmountCapError(
-      `Refusing to post ${formatAmount(amount)}: it exceeds the spending cap of ${formatAmount(cap)} (set BOND_MAX_AMOUNT to change the cap).`,
+      `Refusing to post ${formatAmount(amount)}: it exceeds the spending cap of ${formatAmount(cap)} (BOND_MAX_AMOUNT). Only the person who set this limit may raise it.`,
     );
   }
 }

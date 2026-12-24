@@ -1,6 +1,6 @@
 # Arrabon client
 
-Post, check and settle [Arrabon deposits](../README.md) from the command line (`arrabon`), from an AI agent
+Post, check and settle [Arrabon deposits](../README.md) from the command line (`arrabon`), from an [AI agent](#use-it-from-an-ai-agent-mcp)
 (`arrabon-mcp`) or from code. Stellar **testnet only**: the tokens used have no value.
 
 Needs Node 22.12 or newer. It is not published on npm, so build it from a clone:
@@ -8,16 +8,19 @@ Needs Node 22.12 or newer. It is not published on npm, so build it from a clone:
 ```sh
 git clone https://github.com/Milliebanned/arrabon && cd arrabon/client
 npm ci && npm run build
-npm link        # optional: puts arrabon and arrabon-mcp on your PATH; otherwise use "node dist/cli.js"
+npm link
 ```
+
+`npm link` is optional. It puts `arrabon` and `arrabon-mcp` on your PATH; otherwise use `node dist/cli.js`.
 
 ## Post a bond
 
 ```sh
-arrabon setup                                          # makes a testnet key file, funds it with free test XLM
-arrabon setup --token USDC                             # only if the project asks for USDC: lets the account hold it
+arrabon setup
 arrabon post --repo owner/name --login your-github-login
 ```
+
+`setup` makes a testnet key file and funds it with free test XLM. If the project asks for USDC, run `arrabon setup --token USDC` instead, so the account can hold it.
 
 Free test USDC comes from [Circle's faucet](https://faucet.circle.com): choose Stellar Testnet and paste the account that
 `setup` prints.
@@ -51,9 +54,10 @@ The deposit token is XLM unless you pass `--token USDC` or another token contrac
 To answer submissions, merge or label them on GitHub, then run:
 
 ```sh
-arrabon settle --repo owner/name --dry-run     # shows what it would do
-arrabon settle --repo owner/name               # asks once, then settles all of them
+arrabon settle --repo owner/name
 ```
+
+It shows the list, asks once, then settles all of them. With `--dry-run` it only shows the list. Both need the key that `init` made.
 
 A merged pull request or the label `accepted` returns the deposit. The label `spam` locks it. It reads GitHub without an account, up to 60
 requests an hour; set `GITHUB_TOKEN` for more, or for a private repo. To settle one deposit, use `arrabon accept <bond-id>` or `arrabon slash <bond-id>`.

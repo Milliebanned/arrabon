@@ -20,6 +20,7 @@
     <a href="#post">Post a deposit</a>
     <a href="#check">Check a deposit</a>
     <a href="#project">Protect a project</a>
+    <a href="#agent">AI agents</a>
     <a href="../docs/">Docs</a>
   </nav>
 </header>
@@ -44,7 +45,7 @@
 
   <section id="post">
     <h2>Post a deposit</h2>
-    <p>For a project that asked you for one. You can also pay for someone else: enter their GitHub name.</p>
+    <p>For a project that asked you for one. You can also pay for someone else: enter their GitHub name. <a href="#agent">Your AI agent can do this for you</a>.</p>
     <form id="post-form">
       <label for="post-repo">Project on GitHub</label>
       <div class="row"><input id="post-repo" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="owner/name"><button type="submit">Show its rules</button></div>
@@ -81,6 +82,13 @@
       <button type="submit" id="project-go" class="primary" disabled>Save my rules with Varial</button>
     </form>
     <div id="project-result" aria-live="polite"></div>
+  </section>
+
+  <section id="agent">
+    <h2>Let your AI agent pay</h2>
+    <p>Your agent can read a project's rules, lock the deposit and check on it by itself. It gets its own test account and a spending limit that you set. Paste this into Claude Code, or any coding agent that can run commands on your computer:</p>
+    <pre><code id="agent-prompt">Set up Arrabon for me. You need Node.js 22.12 or newer and Git. Clone https://github.com/Milliebanned/arrabon into my home folder and keep it there. Run "npm ci" and "npm run build" in its client folder, then "node dist/cli.js agent --max-amount 10". Add the MCP server it prints to your settings, and tell me when to restart you.</code></pre>
+    <p id="agent-copy" class="row"><a href="../docs/#agent">Every step, and what your agent can't do</a></p>
   </section>
 </main>
 

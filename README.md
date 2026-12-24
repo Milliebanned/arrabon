@@ -4,13 +4,13 @@
 
 **Arrabon protects open source projects on Stellar from spam pull requests. Someone the project doesn't know, human or AI agent, locks a small refundable deposit in a Stellar smart contract before their work is reviewed. Accepted work gets it back. Spam doesn't, and nobody else can take it either.**
 
-It works today on Stellar's test network, with free test money: [website](https://milliebanned.github.io/arrabon/) · [app](https://milliebanned.github.io/arrabon/app/) · [docs](https://milliebanned.github.io/arrabon/docs/) · [contract](https://stellar.expert/explorer/testnet/contract/CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F)
+It works today on Stellar's test network, with free test money: [website](https://milliebanned.github.io/arrabon/) · [app](https://milliebanned.github.io/arrabon/app/) · [docs](https://milliebanned.github.io/arrabon/docs/) · [for AI agents](#for-ai-agents) · [contract and transactions](#verify-it-on-stellar)
 
 ## The problem
 
 Sending a pull request is free, and AI has made writing one almost free. Reading one still costs a maintainer their time. Stellar's own teams say so:
 
-* **JavaScript library:** more outside pull requests are ["taking up a significant amount of reviewer time that could be spent on higher priority issues"](https://github.com/stellar/js-stellar-sdk/pull/1728).
+* **JavaScript library:** more outside pull requests, on low priority issues or ones with wide impact, are ["taking up a significant amount of reviewer time that could be spent on higher priority issues"](https://github.com/stellar/js-stellar-sdk/pull/1728).
 * **Wallet:** ["Reviewer time is the scarcest resource this project has"](https://github.com/stellar/freighter/blob/HEAD/CONTRIBUTING.md), and human review capacity "does not scale" with AI output.
 * **All Stellar repositories:** outside pull requests are taken only on issues marked `help wanted`, or where a project says otherwise. The rest ["will be closed without an explanation and reported as spam"](https://github.com/stellar/.github/blob/HEAD/CONTRIBUTING.md).
 
@@ -70,7 +70,7 @@ Arrabon runs on GitHub, so projects outside Stellar can use it too.
 
 **Live, nothing to install:** open [the app](https://milliebanned.github.io/arrabon/app/) and press **Lock a test deposit**. You play both sides in about a minute, without a wallet.
 
-**See the bot work:** [open an issue in our sandbox](https://github.com/Milliebanned/submission-bond-sandbox/issues/new). It answers in under a minute.
+**See the bot work:** [open an issue in our sandbox](https://github.com/Milliebanned/submission-bond-sandbox/issues/new). You need a GitHub account. It answers in under a minute.
 
 **On your computer:**
 
@@ -90,25 +90,77 @@ Arrabon runs on GitHub, so projects outside Stellar can use it too.
 
 4. Open the address it prints, normally `http://localhost:4173`. Press **Launch app**, then **Lock a test deposit**.
 
-**To check our Stellar transactions** against the live network, run `node scripts/verify-evidence.mjs`.
+**To test it without a browser,** run `node scripts/demo.mjs --check`. It loads every page, checks the contract and our transactions on Stellar, prints `OK` and exits with code 0. Our automated checks run it on Linux, macOS and Windows.
 
 **Environment variables:** none are needed. `PORT` and `HOST` change the address the demo uses. The AI agent server has [its own settings](client/README.md#use-it-from-an-ai-agent-mcp), and `arrabon agent` fills them in for you.
 
 **Nothing is mocked.** The page, the command, the agent server and the bot all use the live contract on Stellar testnet. Stand-ins exist only inside the automated tests.
 
-### Use it in your project or with your agent
+### Use it in your project
 
 **In your browser:** [Protect your project](https://milliebanned.github.io/arrabon/app/#project) saves your rules on Stellar with the Varial wallet, then opens GitHub with the three files filled in.
 
 **From the command line:** [install the `arrabon` command](https://milliebanned.github.io/arrabon/docs/#install), then:
 
 ```sh
-arrabon init --repo owner/name      # run in your project's folder: saves your rules on Stellar and writes the GitHub files
-arrabon settle --repo owner/name    # after you merge or label: settles every decided deposit
-arrabon agent --max-amount 10       # gives your AI agent its own test account and limit, and prints how to connect it
+arrabon init --repo owner/name
 ```
 
-The docs have every step for [projects](https://milliebanned.github.io/arrabon/docs/#project) and [AI agents](https://milliebanned.github.io/arrabon/docs/#agent).
+Run it in your project's folder. It saves your rules on Stellar and writes the GitHub files. Later, after you merge or label, this settles every decided deposit:
+
+```sh
+arrabon settle --repo owner/name
+```
+
+The docs have [every step](https://milliebanned.github.io/arrabon/docs/#project).
+
+## For AI agents
+
+An AI agent can use Arrabon by itself. It gets its own Stellar test account and a small [MCP](https://modelcontextprotocol.io) server with three tools:
+
+| Tool | What it does |
+|---|---|
+| `get_repo_rule` | Reads a project's deposit, time limit and past decisions |
+| `post_bond` | Locks the deposit and returns the line to put in the pull request |
+| `check_bond` | Says whether a deposit is waiting, accepted, returned or lost |
+
+**Connect it.** Paste this into Claude Code, or any coding agent that can run commands:
+
+```text
+Set up Arrabon for me. You need Node.js 22.12 or newer and Git. Clone https://github.com/Milliebanned/arrabon into my home folder and keep it there. Run "npm ci" and "npm run build" in its client folder, then "node dist/cli.js agent --max-amount 10". Add the MCP server it prints to your settings, and tell me when to restart you.
+```
+
+**Then ask it:** `Does milliebanned/submission-bond-sandbox ask for an Arrabon deposit?`
+
+**Its owner stays in control.** With `--max-amount 10`, the agent can lock at most 10 XLM at a time, 50 XLM in total and three deposits at once. It pays at most 1 XLM in network fees each time. The server enforces these limits, and no tool call can change them. An agent that can also run commands on your computer could go around the server, so keep only a little money in its account.
+
+**It can help a maintainer too.** Ask it: `Run "arrabon settle --repo owner/name --dry-run" and show me the list. Settle only after I say yes.`
+
+[A real session](evidence/agent-run.md) shows an agent reading the rules, explaining the risk and paying for a pull request. [All settings](client/README.md#use-it-from-an-ai-agent-mcp) · [Step by step](https://milliebanned.github.io/arrabon/docs/#agent)
+
+## Verify it on Stellar
+
+| Network | Stellar testnet |
+|---|---|
+| **Contract ID** | [`CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F`](https://stellar.expert/explorer/testnet/contract/CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F) |
+| **Contract code (SHA-256)** | `4513639dce67569d33ff23739c47d4536953998d0e4d0e40a5794affcc2cd437` |
+
+One real transaction for everything a deposit can do:
+
+| What happened | Transaction hash |
+|---|---|
+| Contract deployed | [`8e000e7648b671d004d439662acb330447a79d55a7f6e17e4d19990c9da20cef`](https://stellar.expert/explorer/testnet/tx/8e000e7648b671d004d439662acb330447a79d55a7f6e17e4d19990c9da20cef) |
+| Project registered with its rules | [`8aaeaea9e792280368e574739b9d0973fc9bec1719ce9f416f2d7c64411633d8`](https://stellar.expert/explorer/testnet/tx/8aaeaea9e792280368e574739b9d0973fc9bec1719ce9f416f2d7c64411633d8) |
+| AI agent locks 5 XLM by itself | [`33cf4a196f335bede588522a5af044b3a13c382e406d70d99875c114f6ab5344`](https://stellar.expert/explorer/testnet/tx/33cf4a196f335bede588522a5af044b3a13c382e406d70d99875c114f6ab5344) |
+| Accepted: the agent's 5 XLM goes back | [`383fed82ecf1492b4de139d5ebef5f826ac671ae5f9e705d765f3594419ee90e`](https://stellar.expert/explorer/testnet/tx/383fed82ecf1492b4de139d5ebef5f826ac671ae5f9e705d765f3594419ee90e) |
+| Person locks 5 XLM with the Varial wallet | [`622c62bdb92fc749f44f541653dca85f6763d64942022fbb583382368548b15e`](https://stellar.expert/explorer/testnet/tx/622c62bdb92fc749f44f541653dca85f6763d64942022fbb583382368548b15e) |
+| Accepted: the person's 5 XLM goes back | [`1f33348ac28f60c79752340e9619083348055519e7a605e5f4d5ef62be064f6d`](https://stellar.expert/explorer/testnet/tx/1f33348ac28f60c79752340e9619083348055519e7a605e5f4d5ef62be064f6d) |
+| Marked as spam: 80 XLM stays locked for good | [`5a492834f7e663074bfdae39a32ca639c6fcb42e70fa588b78cd2edc4cd2ca88`](https://stellar.expert/explorer/testnet/tx/5a492834f7e663074bfdae39a32ca639c6fcb42e70fa588b78cd2edc4cd2ca88) |
+| Nobody answered in time: the deposit goes back | [`3307d74ecd8721f276705ff369bc4d6e18ce5e7fa3f67debcdcf99c944a86cb2`](https://stellar.expert/explorer/testnet/tx/3307d74ecd8721f276705ff369bc4d6e18ce5e7fa3f67debcdcf99c944a86cb2) |
+| 5 USDC locked | [`a449b866e64681721263964cd4ed3bf6f8129a6fcf89ab5e789a9a1492b531ab`](https://stellar.expert/explorer/testnet/tx/a449b866e64681721263964cd4ed3bf6f8129a6fcf89ab5e789a9a1492b531ab) |
+| Accepted: the 5 USDC goes back | [`d8abe05ccf9b81496c43c04e46343445bb24b2b9715ca763a2b1b347ce147439`](https://stellar.expert/explorer/testnet/tx/d8abe05ccf9b81496c43c04e46343445bb24b2b9715ca763a2b1b347ce147439) |
+
+To check all 31 recorded transactions against the live network, run `node scripts/verify-evidence.mjs`. It needs no install. The full list is in [`deployments.json`](deployments.json).
 
 ## How it works
 
@@ -145,7 +197,7 @@ We ran an early version of these rules over [750 past pull requests from five we
 The deposit is held by a Soroban smart contract. It has no owner and cannot be upgraded, so nobody can change the rule that a
 deposit is only ever paid back to the person who paid it. Not the maintainer, not a platform, not us.
 
-* **It is cheap.** Posting a deposit cost at most 0.04 XLM in our runs ([receipts](evidence/tx/)), so a 5 XLM deposit makes sense.
+* **It is cheap.** Locking a deposit cost less than 0.06 XLM every time we did it ([receipts](evidence/tx/)), so a 5 XLM deposit makes sense.
 * **It is fast.** A payment is confirmed in seconds.
 * **It is safe for agents.** A signature covers one call and one transfer. Our tools check both and refuse to sign anything more.
 * **It takes XLM or USDC.** USDC tracks the dollar, so a project can set a deposit whose value stays steady.
@@ -159,7 +211,7 @@ These are in our [sandbox repository](https://github.com/Milliebanned/submission
 |---|---|---|
 | [Pull request #15](https://github.com/Milliebanned/submission-bond-sandbox/pull/15) | Merged on GitHub, then paid back by `arrabon settle` | [paid](https://stellar.expert/explorer/testnet/tx/01fd72f321d9f8a8e560b499cf8d071491267d0ee45bffca9d13f17aa1f66f6c), [paid back](https://stellar.expert/explorer/testnet/tx/c52df1d772a5f8db6ab727d95e5ffe7c882aa0405f6c641f778bf2dd6879ce35) |
 | [Issue #16](https://github.com/Milliebanned/submission-bond-sandbox/issues/16) | Labelled `spam` on GitHub, then locked for good by the same command. The bot closed it | [paid](https://stellar.expert/explorer/testnet/tx/4a4c44f24ccf79afa4bd024cbaede2e8e54d03f9568342fa8f2493a23ec662f1), [locked for good](https://stellar.expert/explorer/testnet/tx/5a492834f7e663074bfdae39a32ca639c6fcb42e70fa588b78cd2edc4cd2ca88) |
-| [Pull request #7](https://github.com/Milliebanned/submission-bond-sandbox/pull/7) | An AI agent read the rules, explained the risk and paid within its limit ([full session](evidence/agent-run.md)). The deposit was accepted and returned | [paid](https://stellar.expert/explorer/testnet/tx/33cf4a196f335bede588522a5af044b3a13c382e406d70d99875c114f6ab5344), [paid back](https://stellar.expert/explorer/testnet/tx/383fed82ecf1492b4de139d5ebef5f826ac671ae5f9e705d765f3594419ee90e) |
+| [Pull request #7](https://github.com/Milliebanned/submission-bond-sandbox/pull/7) | An AI agent read the rules, explained the risk and paid within its limit ([full session](evidence/agent-run.md)). The deposit was accepted and returned; the pull request itself is still open | [paid](https://stellar.expert/explorer/testnet/tx/33cf4a196f335bede588522a5af044b3a13c382e406d70d99875c114f6ab5344), [paid back](https://stellar.expert/explorer/testnet/tx/383fed82ecf1492b4de139d5ebef5f826ac671ae5f9e705d765f3594419ee90e) |
 | [Issue #8](https://github.com/Milliebanned/submission-bond-sandbox/issues/8) | Closed because nobody paid, reopened by a late deposit, then marked as spam | [paid](https://stellar.expert/explorer/testnet/tx/a2434a166f5cec2d4976e29165734a7de3c09ca2e7906032070b5361bf6f0008), [locked for good](https://stellar.expert/explorer/testnet/tx/0b232a46cdfac316f1e44b7e5d20dcc7c54d8e0f340458915c56d36d40abad5e) |
 | [Issue #9](https://github.com/Milliebanned/submission-bond-sandbox/issues/9) | Tried to reuse the deposit from #8. Refused and closed | |
 | [Issue #14](https://github.com/Milliebanned/submission-bond-sandbox/issues/14) | Asked for 20 XLM instead of 5, because two earlier ones were undecided. Paid and accepted | [paid](https://stellar.expert/explorer/testnet/tx/75964499f9e6d025263bcd2d4ae564bca536bd268d37c5ce97db027804c31296), [paid back](https://stellar.expert/explorer/testnet/tx/557ef3dab1e30ef14cef34bdf4c3360bc84531ce00bdc40ba2d78708072c6bcb) |
@@ -175,7 +227,7 @@ Refundable deposits for pull requests exist on other networks. We looked for one
 | | Who gets a lost deposit |
 |---|---|
 | **Arrabon** (Stellar) | **Nobody. The contract cannot pay it out** |
-| [slop.cash](https://github.com/SlopDotCash/slopdotcash) | The platform for stablecoins. Its own token is burned |
+| [slop.cash](https://github.com/SlopDotCash/slopdotcash) | [The platform, for stablecoins](https://github.com/SlopDotCash/slopdotcash/blob/9015a8062182ef6e709b2e1488366676dc5f4f5d/spec/fees/buyback.md?plain=1#L36). [Its own token is burned](https://github.com/SlopDotCash/slopdotcash/blob/9015a8062182ef6e709b2e1488366676dc5f4f5d/spec/fees/feeReport.md?plain=1#L232) |
 | [PatchBond](https://github.com/PatchBond/patchbond) (NEAR) | Mostly the project, with a cut for the platform |
 | [CodeReserve](https://news.ycombinator.com/item?id=46847310), as announced | The maintainer |
 

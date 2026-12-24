@@ -29,7 +29,7 @@ export function writeProjectFiles(dir: string, rules: ProjectRules, today: Date)
   return written;
 }
 
-/** Locking a deposit has cost at most 0.04 XLM; this leaves room without letting fees outgrow the deposits. */
+/** Locking a deposit has cost less than 0.06 XLM; this leaves room without letting fees outgrow the deposits. */
 export const AGENT_MAX_FEE_XLM = "1";
 
 /** What to paste into an AI tool so that it can use this clone's MCP server with this key and limit. */

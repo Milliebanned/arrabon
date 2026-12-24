@@ -13,8 +13,13 @@ cd arrabon
 node scripts/demo.mjs
 ```
 
+To check that it works without a browser, add `--check`: it loads every page, checks our transactions on Stellar, prints `OK` and exits 0.
+
 It installs, builds and serves the website. Open the address it prints (normally `http://localhost:4173`), press "Launch app", then
 "Lock a test deposit". Set `PORT` to use another port, and `HOST=0.0.0.0` inside a container. Live version: https://milliebanned.github.io/arrabon/app/
+
+**To use Arrabon as an agent** (read a project's rules, pay a deposit, check it), see
+[client/README.md](client/README.md#use-it-from-an-ai-agent-mcp).
 
 ## What this repo is
 
@@ -34,30 +39,59 @@ so a person or an AI agent can post one. Stellar **testnet only**, with free tes
 | `study/` | look back at 750 public pull requests; `node study/analyse.mjs` prints every number offline (`collect.mjs` and `elsewhere.mjs` need `gh`) | Node 22+ |
 | `scripts/verify-evidence.mjs` | checks each recorded transaction's function, payments and success, and the live Wasm hash | Node 18+ |
 
-## Commands (run from the repo root unless noted)
+## Commands
+
+Each block can be pasted as it is, from the repo root.
+
+**Contract, 51 tests.** Needs [rustup](https://rustup.rs). `rust-toolchain.toml` pins 1.96.0 and installs it on first use.
 
 ```sh
-# contract: needs rustup; rust-toolchain.toml pins 1.96.0 and installs it on first use
-cargo test                                   # 51 tests
+cargo test
 cargo clippy --all-targets -- -D warnings
 cargo fmt --all -- --check
-python3 scripts/break-the-contract.py        # about 3 minutes: breaks the contract 34 ways, the tests must catch each
-stellar contract build                       # optional; needs stellar-cli 30.x. Wasm 16.1 KB
+```
 
-# client
-cd client && npm ci && npm run typecheck && npm test && npm run build     # 99 tests
+**Do the contract tests catch mistakes?** Breaks the contract in 34 ways, one at a time; the tests must catch each. Takes 3 to 5 minutes.
 
-# action
-cd action && npm ci && npm run lint && npm test && npm run check-dist     # 208 tests; dist must match source
+```sh
+python3 scripts/break-the-contract.py
+```
 
-# web page (needs client/ installed first)
-cd web && npm ci && npm run typecheck && npm run build && npm test        # 16 tests
+**The contract as deployed.** Optional, needs stellar-cli 30.x. The file it builds has the same SHA-256 as `wasmHash` in `deployments.json` (checked on macOS).
 
-# linter for client, action, web and scripts (rules in biome.json; also runs in CI)
+```sh
+stellar contract build
+shasum -a 256 target/wasm32v1-none/release/submission_bond.wasm
+```
+
+**Client: command line, MCP server and library, 99 tests**
+
+```sh
+(cd client && npm ci && npm run typecheck && npm test && npm run build)
+```
+
+**Website, 16 tests.** Needs the client installed first, with the block above.
+
+```sh
+(cd web && npm ci && npm run typecheck && npm run build && npm test)
+```
+
+**GitHub Action, 208 tests.** The last step fails if the committed `dist` does not match the source.
+
+```sh
+(cd action && npm ci && npm run lint && npm test && npm run check-dist)
+```
+
+**Linter** for client, action, web and scripts. Rules are in `biome.json`.
+
+```sh
 npx --yes @biomejs/biome@2.6.12 lint --error-on-warnings
+```
 
-# on-chain evidence
-node scripts/verify-evidence.mjs             # needs network; --offline checks the archived copies only
+**Transactions on Stellar.** Needs nothing installed but Node. Add `--offline` to check only the archived copies.
+
+```sh
+node scripts/verify-evidence.mjs
 ```
 
 ## Rules for changing this repo

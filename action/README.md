@@ -169,10 +169,12 @@ Setting `trusted` or `trustedAssociations` replaces the default list. Inputs and
 
 ```sh
 npm ci
-npm run lint        # types + the text check above
+npm run lint
 npm test
-npm run check-dist  # rebuild; fails if dist/ differs from git
+npm run check-dist
 ```
+
+`lint` checks the types and runs the text check above. `check-dist` rebuilds and fails if `dist/` differs from git.
 
 `src/core/` is pure policy (no network, no clock), `src/io/` talks to GitHub and the chain, `test/doubles/` holds the fakes.
 `test/run.test.ts` runs the whole Action with the real Octokit against a fake GitHub API.

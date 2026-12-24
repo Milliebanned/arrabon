@@ -83,6 +83,8 @@ const agent: Command = async (session) => {
       "",
       setup.claude,
       "",
+      "If it says arrabon already exists, run this first: claude mcp remove arrabon --scope user",
+      "",
       "Any other AI tool: add this to its MCP settings",
       "",
       JSON.stringify(setup.config, null, 2),
