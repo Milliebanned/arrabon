@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SLASH_NOTICE, createStellarClient, parseRepoConfigFile, usdcTokenId } from "../src/index.js";
@@ -313,6 +313,10 @@ test("init registers the project once and writes files the bot accepts; it never
   assert.deepEqual([file["repo"], file["maintainer"], file["token"], file["contract"]], ["acme/new", signedBy, usdcTokenId(), BOND_CONTRACT]);
   assert.equal(parseRepoConfigFile(JSON.stringify(file)).repo, "acme/new");
   for (const w of ["arrabon.yml", "arrabon-pr.yml"]) assert.match(readFileSync(join(dir, ".github/workflows", w), "utf8"), /uses: Milliebanned\/arrabon\/action@[0-9a-f]{40} /);
+  rmSync(join(dir, ".github"), { recursive: true });
+  const shown = (await run([...args, "--timeout", "7d"])).out;
+  assert.match(shown, /time limit: +7 days to decide/, "the owner can check the days as well as the amount");
+  assert.match(shown, /Then run: (arrabon|node ".*cli\.js") settle --repo acme\/new/);
   const sent = s.sent.length;
   assert.match((await run(args)).err, /already set up/);
   assert.equal(s.sent.length, sent);

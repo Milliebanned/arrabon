@@ -25,23 +25,39 @@ It installs, builds and serves the website. Open the address it prints (normally
 **Protect the owner's project.** Needs Node 22.12 or newer, Git, and an owner who is an admin of the GitHub repository. No wallet.
 
 1. Ask the owner for the deposit (any amount above 0), the currency (`XLM` or `USDC`, which can't be changed later) and the days to decide (1 to 30).
-2. Clone this repo outside the owner's project and keep it there, because the command runs from it:
+2. Clone this repo outside the owner's project and keep it there, because the command runs from it. If it is already there, use it.
+   Installing can take several minutes on a slow connection. Let it finish:
 
    ```sh
    git clone https://github.com/Milliebanned/arrabon ~/arrabon
    cd ~/arrabon/client && npm ci && npm run build
    ```
 
-3. From the main folder of the owner's project, with their answers:
+3. From the main folder of the owner's project, run this with their GitHub name (`git remote get-url origin` shows it) and their answers.
+   This example is 12.5 USDC and 7 days:
 
    ```sh
-   node ~/arrabon/client/dist/cli.js init --repo owner/name --min-amount 5 --token XLM --timeout 14d
+   node ~/arrabon/client/dist/cli.js init --repo owner/name --min-amount 12.5 --token USDC --timeout 7d
    ```
 
    It makes the owner's test key, saves the rules on Stellar and writes `.github/arrabon.json`, `.github/workflows/arrabon.yml` and
-   `.github/workflows/arrabon-pr.yml`. Tell the owner where the key file is. Never print or commit what is inside it.
-4. Show the owner the three files. After a yes, commit them and push to the default branch.
-5. **Allow the pull request check.** GitHub blocks it in public repositories until an admin allows it. After a yes, with GitHub's `gh` signed in as the owner:
+   `.github/workflows/arrabon-pr.yml`. It never overwrites a file, and it is safe to run again if it stopped halfway. If it says the
+   project is already set up, stop and tell the owner. Never print or commit what is inside the key file.
+4. Read the rules back from Stellar and show them to the owner with the three files:
+
+   ```sh
+   node ~/arrabon/client/dist/cli.js status owner/name --config .github/arrabon.json
+   ```
+
+   If the project's default branch is not `main` or `master`, put its name under `branches` in `arrabon.yml`. To let the owner see what the
+   bot would do before it comments in public, set `dry-run` to `'true'` in both workflow files. After a yes, push to the default branch:
+
+   ```sh
+   git add .github && git commit -m "Add Arrabon" && git push
+   ```
+
+5. **Allow the pull request check.** GitHub blocks it in public repositories until an admin allows it. Ask the owner again, then run this
+   with GitHub's `gh` signed in as an admin. Run it once: if `gh api repos/owner/name/actions/policies` already lists it, skip this step.
 
    ```sh
    gh api -X POST repos/owner/name/actions/policies --input - <<'JSON'
@@ -54,8 +70,12 @@ It installs, builds and serves the website. Open the address it prints (normally
    JSON
    ```
 
-   Without `gh`, the owner can [do it on GitHub](https://arrabon.milliebanned.xyz/docs/#allow).
-6. **Settle later.** The owner merges, or adds the label `accepted` or `spam`. Show the list first, and settle only after a yes, because spam can't be undone:
+   It worked if the answer has an `id` and `"enforcement": "active"`. Without `gh`, or if it answers 403 or 404 (not an admin), the owner
+   can [do it on GitHub](https://arrabon.milliebanned.xyz/docs/#allow).
+6. **Check that the bot runs.** The push starts it. `gh run list -R owner/name -w arrabon.yml` should show `completed success`, or look in the
+   project's **Actions** tab. Then tell the owner where the key file is and to keep a copy: only that key can accept work or mark spam, and
+   nobody can replace it.
+7. **Settle later.** The owner merges, or adds the label `accepted` or `spam`. Show the list first, and settle only after a yes, because spam can't be undone:
 
    ```sh
    node ~/arrabon/client/dist/cli.js settle --repo owner/name --dry-run

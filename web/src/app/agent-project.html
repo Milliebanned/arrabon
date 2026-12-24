@@ -4,8 +4,8 @@
 </section>
 <section>
   <h2>1. Paste this to your agent</h2>
-  <p>Open your project in Claude Code, or any coding agent that can run commands on your computer. Then paste:</p>
-  <pre data-copy><code>Protect this GitHub project from spam pull requests with Arrabon. First ask me three things: the deposit amount, the currency (XLM or USDC) and how many days I want to decide (1 to 30). You need Node.js 22.12 or newer and Git. Clone https://github.com/Milliebanned/arrabon into my home folder, not into this project, and keep it there. Run "npm ci" and "npm run build" in its client folder. Then, from this project's main folder, run "node HOME/arrabon/client/dist/cli.js init --repo OWNER/NAME --min-amount AMOUNT --token CURRENCY --timeout DAYSd" with my home folder, this project's GitHub name and my answers filled in. Show me the files it wrote in .github. When I say yes, push them to the main branch, then do the step "Allow the pull request check" in Arrabon's AGENTS.md. Tell me where my key file is, and never show what is inside it.</code></pre>
+  <p>Open your project in Claude Code, or any coding agent that can run commands on your computer. Then paste this. Installing can take a few minutes.</p>
+  <pre data-copy><code>Protect this GitHub project from spam pull requests with Arrabon. First ask me three things: the deposit amount, the currency (XLM or USDC, which can't be changed later) and how many days I want to decide (1 to 30). You need Node.js 22.12 or newer and Git. If my home folder has no "arrabon" folder yet, clone https://github.com/Milliebanned/arrabon there, not into this project, and keep it. Follow "Protect the owner's project" in its AGENTS.md. Save my rules on Stellar with my answers, then show me the rules and the files it wrote. Ask me before you push the files to GitHub, and ask me again before you allow the pull request check. At the end, check that the bot runs, tell me where my key file is and that I need to keep a copy, and never show what is inside it.</code></pre>
 </section>
 <section>
   <h2>2. Answer its questions</h2>
@@ -14,7 +14,7 @@
     <dt>Currency</dt><dd>XLM or USDC. This can't be changed later.</dd>
     <dt>Days to decide</dt><dd>From 1 to 30. If you say nothing in that time, the deposit goes back.</dd>
   </dl>
-  <p>It makes a free test account for you, so you don't need a wallet. Keep the key file it names, because only that key can accept work or mark spam for your project.</p>
+  <p>It makes a free test account for you, so you don't need a wallet. Keep a copy of the key file it names. Only that key can accept work or mark spam for your project, and nobody can replace it.</p>
 </section>
 <section>
   <h2>3. Let it settle deposits</h2>

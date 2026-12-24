@@ -2,7 +2,7 @@
 # Checks a pull request the moment it is opened, edited or reopened.
 #
 # In a public repository GitHub blocks pull_request_target until an admin allows it for this file:
-# see "Pull requests" in the README.
+# see https://github.com/Milliebanned/arrabon/tree/main/action#pull-requests
 #
 # This file must stay safe: never check out or run the pull request's code here, and never add other triggers or steps.
 name: Arrabon (pull requests)

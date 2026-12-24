@@ -120,10 +120,10 @@ The first start downloads everything, so give it a few minutes. Then open `http:
 
 **In your browser:** [Protect your project](https://arrabon.milliebanned.xyz/app/project/) saves your rules on Stellar with the Varial wallet, then opens GitHub with the three files filled in.
 
-**With your AI agent:** open your project in Claude Code, or any coding agent that can run commands, and paste this. It asks for your deposit, sets everything up and waits for your yes before it changes anything on GitHub.
+**With your AI agent:** open your project in Claude Code, or any coding agent that can run commands, and paste this. It asks for your deposit, saves your rules on Stellar, and waits for your yes before it changes anything on GitHub.
 
 ```text
-Protect this GitHub project from spam pull requests with Arrabon. First ask me three things: the deposit amount, the currency (XLM or USDC) and how many days I want to decide (1 to 30). You need Node.js 22.12 or newer and Git. Clone https://github.com/Milliebanned/arrabon into my home folder, not into this project, and keep it there. Run "npm ci" and "npm run build" in its client folder. Then, from this project's main folder, run "node HOME/arrabon/client/dist/cli.js init --repo OWNER/NAME --min-amount AMOUNT --token CURRENCY --timeout DAYSd" with my home folder, this project's GitHub name and my answers filled in. Show me the files it wrote in .github. When I say yes, push them to the main branch, then do the step "Allow the pull request check" in Arrabon's AGENTS.md. Tell me where my key file is, and never show what is inside it.
+Protect this GitHub project from spam pull requests with Arrabon. First ask me three things: the deposit amount, the currency (XLM or USDC, which can't be changed later) and how many days I want to decide (1 to 30). You need Node.js 22.12 or newer and Git. If my home folder has no "arrabon" folder yet, clone https://github.com/Milliebanned/arrabon there, not into this project, and keep it. Follow "Protect the owner's project" in its AGENTS.md. Save my rules on Stellar with my answers, then show me the rules and the files it wrote. Ask me before you push the files to GitHub, and ask me again before you allow the pull request check. At the end, check that the bot runs, tell me where my key file is and that I need to keep a copy, and never show what is inside it.
 ```
 
 **From the command line:** [install the `arrabon` command](https://arrabon.milliebanned.xyz/docs/#install), then:

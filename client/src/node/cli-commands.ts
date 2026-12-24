@@ -6,7 +6,7 @@ import { serializeBond, serializeRepo } from "../serialize.js";
 import { describeAmount, parseToken, tokenSymbol } from "../tokens.js";
 import type { TxResult } from "../types.js";
 import { defaultKeyFile, loadOrCreateKeyFile } from "./keys.js";
-import { AGENT_MAX_FEE_XLM, agentSetup, checkProjectFolder, GUIDE_URL, writeProjectFiles } from "./onboard.js";
+import { AGENT_MAX_FEE_XLM, agentSetup, checkProjectFolder, commandName, GUIDE_URL, writeProjectFiles } from "./onboard.js";
 import { ensureFunded } from "../funding.js";
 import { dirname, join } from "node:path";
 
@@ -45,7 +45,8 @@ const init: Command = async (session) => {
     [
       already ? `${repo} was already registered on Stellar; its rules were left as they are.` : `${repo} is registered on Stellar.`,
       `deposit:     ${describeAmount(rules.minAmount, token, c.passphrase)}`,
-      `your key:    ${path} (keep it: only this key can accept work or mark spam)`,
+      `time limit:  ${formatDuration(rules.timeoutSecs)} to decide`,
+      `your key:    ${path} (keep a copy: only this key can accept work or mark spam, and nobody can replace it)`,
       ...(tx ? txLines(tx) : []),
       "",
       "Files written:",
@@ -54,7 +55,7 @@ const init: Command = async (session) => {
       "Next:",
       '  1. git add .github && git commit -m "Add Arrabon" && git push',
       `  2. Allow the pull request check on GitHub: ${GUIDE_URL}#allow`,
-      `  3. When deposits arrive, merge the pull request or add the label "accepted" or "spam". Then run: arrabon settle --repo ${repo}`,
+      `  3. When deposits arrive, merge the pull request or add the label "accepted" or "spam". Then run: ${commandName()} settle --repo ${repo}`,
     ],
     { repo, maintainer: s.publicKey, token, minAmount: rules.minAmount, timeoutSecs: rules.timeoutSecs, alreadyRegistered: already, files, keyFile: path, ...(tx ?? {}) },
   );

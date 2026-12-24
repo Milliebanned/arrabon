@@ -6,6 +6,11 @@ import { PROJECT_CONFIG_PATH, projectFiles, type ProjectRules } from "../project
 
 export const GUIDE_URL = "https://arrabon.milliebanned.xyz/docs/";
 
+/** How to run this command again: `arrabon` after "npm link", otherwise with node and the full path. */
+export function commandName(script = process.argv[1] ?? ""): string {
+  return /cli\.js$/.test(script) ? `node "${script}"` : "arrabon";
+}
+
 /** The clone this command was built in: client/src/node and client/dist/node are both three levels down. */
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
