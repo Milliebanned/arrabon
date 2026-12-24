@@ -1,6 +1,6 @@
 import { appLink } from "../src/forward.js";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { depositToPay, duration, newFileUrl, newIssueUrl, prefillFrom, record, stageOf, decimal } from "../src/format.js";
 import { fill, projectFrom } from "../src/guide.js";
@@ -139,5 +139,13 @@ test("the setup page hands over the bot's own example files, whole", () => {
     assert.equal(u.pathname, "/acme/widgets/new/main");
     assert.deepEqual([u.searchParams.get("filename"), u.searchParams.get("value")], [path, text]);
     assert.ok(u.href.length < 7000, `${path}: the link must stay short enough for GitHub`);
+  }
+});
+
+test("a built page names its scripts and styles by content, so it never runs an older version's code", { skip: !existsSync(new URL("../dist/app/index.html", import.meta.url)) }, () => {
+  for (const page of ["index.html", "app/index.html", "docs/index.html"]) {
+    const html = readFileSync(new URL(`../dist/${page}`, import.meta.url), "utf8");
+    const local = [...html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="([^":]+\.(?:js|css)[^"]*)"/g)].map((m) => m[1]!);
+    assert.ok(local.length >= 2 && local.every((u) => /\?v=[0-9a-f]{10}$/.test(u)), `${page}: ${local.join(" ")}`);
   }
 });

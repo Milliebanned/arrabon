@@ -72,8 +72,8 @@ jobs:
       - run: npm ci --prefix client
       - run: npm ci --prefix web
       - run: npm run typecheck --prefix web
-      - run: npm test --prefix web
       - run: npm run build --prefix web
+      - run: npm test --prefix web
 
   action:
     runs-on: ubuntu-latest

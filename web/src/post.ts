@@ -1,6 +1,6 @@
 import { loadRepoPolicy, TESTNET, toBondError, txExplorerUrl, type RepoPolicy, type RepoRecord, type Signer } from "../../client/src/browser.js";
 import { client, errorText, walletSigner, fund, nowSecs, store, testSigner } from "./app.js";
-import { $, busy, copyButton, h, link, show } from "./dom.js";
+import { $, busy, copyButton, h, link, show, walletHint } from "./dom.js";
 import { depositToPay, duration, itemUrl, newIssueUrl, record, when, decimal, type Prefill } from "./format.js";
 import { SANDBOX, symbolOf } from "./config.js";
 
@@ -61,7 +61,11 @@ export function startPost(prefill: Prefill, onPosted: () => void): void {
       ),
       lock,
     );
-    lock.addEventListener("click", () => void busy(lock, "Locking… this takes a few seconds", () => post(lock, repo, file.maintainer, rules, units, () => (wallet.checked ? walletSigner() : Promise.resolve(testSigner("you"))))));
+    lock.addEventListener("click", () => void busy(lock, "Locking… this takes a few seconds", () => post(lock, repo, file.maintainer, rules, units, () => {
+      if (!wallet.checked) return Promise.resolve(testSigner("you"));
+      show(result, walletHint());
+      return walletSigner();
+    })));
   };
 
   const post = async (lock: HTMLElement, repo: string, maintainer: string, rules: RepoPolicy["rules"], amount: bigint, getSigner: () => Promise<Signer>) => {

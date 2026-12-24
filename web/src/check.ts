@@ -1,6 +1,6 @@
 import { TESTNET, txExplorerUrl, type Bond, type Signer, type TxResult } from "../../client/src/browser.js";
 import { client, errorText, walletSigner, fund, nowSecs, store, testSigner } from "./app.js";
-import { $, busy, h, link, show } from "./dom.js";
+import { $, busy, h, link, show, walletHint } from "./dom.js";
 import { duration, short, STAGE_TEXT, stageOf, when, decimal, type Prefill } from "./format.js";
 import { symbolOf } from "./config.js";
 
@@ -25,7 +25,7 @@ export function startCheck(prefill: Prefill): { refreshList: () => void } {
 
   const draw = (id: string, bond: Bond, afterHash?: string) => {
     const stage = stageOf(bond, nowSecs());
-    const msg = h("p", { role: "status" }, afterHash ? link(txExplorerUrl(afterHash), "See the transaction") : null);
+    const msg = h("div", { role: "status" }, afterHash ? link(txExplorerUrl(afterHash), "See the transaction") : null);
     const run = (b: HTMLButtonElement, label: string, work: () => Promise<TxResult>) =>
       busy(b, label, async () => {
         show(msg);
@@ -52,7 +52,10 @@ export function startCheck(prefill: Prefill): { refreshList: () => void } {
         }
         armed = false;
         b.textContent = label;
-        void run(b, "Waiting for Varial…", async () => act(await walletSigner()));
+        void run(b, "Waiting for Varial…", async () => {
+          show(msg, walletHint());
+          return act(await walletSigner());
+        });
       });
       return b;
     };

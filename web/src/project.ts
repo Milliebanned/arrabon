@@ -3,7 +3,7 @@ import mainWorkflow from "../../action/examples/arrabon.yml";
 import pullWorkflow from "../../action/examples/arrabon-pr.yml";
 import { client, errorText, fund, walletSigner } from "./app.js";
 import { symbolOf } from "./config.js";
-import { $, busy, copyButton, h, link, show } from "./dom.js";
+import { $, busy, copyButton, h, link, show, walletHint } from "./dom.js";
 import { decimal, newFileUrl } from "./format.js";
 import { projectFrom, type Project } from "./guide.js";
 
@@ -20,7 +20,7 @@ export function startProject(): void {
   /** Runs one signed step; the wallet is asked again each time, so the account shown is the account used. */
   const sign = (b: HTMLButtonElement, p: Project, change: boolean) =>
     busy(b, "Waiting for Varial…", async () => {
-      if (!change) show(result);
+      show(result, walletHint());
       try {
         const token = parseToken(p.token, TESTNET.passphrase);
         const signer = await walletSigner();
@@ -95,4 +95,5 @@ export function startProject(): void {
     void sign(button, p, false);
   });
   form.addEventListener("input", () => show(result)); // never leave another project's files next to changed text
+  button.disabled = false;
 }

@@ -24,6 +24,9 @@ export const show = (parent: HTMLElement, ...children: Child[]) => parent.replac
 
 export const link = (href: string, text: string) => h("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
 
+/** A wallet window can open behind the browser, so say where to look. */
+export const walletHint = () => h("p", { class: "muted" }, "Approve it in Varial. If you don't see its window, look behind this one or press the Varial icon in your browser's toolbar.");
+
 export function copyButton(text: string): HTMLButtonElement {
   const b = h("button", { type: "button", class: "small" }, "Copy");
   b.addEventListener("click", async () => {
