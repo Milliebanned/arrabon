@@ -26,7 +26,8 @@ It installs, builds and serves the website. Open the address it prints (normally
 
 1. Ask the owner for the deposit (any amount above 0), the currency (`XLM` or `USDC`, which can't be changed later) and the days to decide (1 to 30).
 2. Clone this repo outside the owner's project and keep it there, because the command runs from it. If it is already there, use it.
-   Installing can take several minutes on a slow connection. Let it finish:
+   Installing can take several minutes on a slow connection. Let it finish. If `npm ci` stops with a network error, run it again: it keeps
+   what it has downloaded.
 
    ```sh
    git clone https://github.com/Milliebanned/arrabon ~/arrabon

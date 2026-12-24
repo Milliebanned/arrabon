@@ -22,11 +22,19 @@ if (!Number.isInteger(wanted) || wanted < 0 || wanted > 65535) {
 }
 
 const npm = (dir, ...args) => {
-  try {
-    execFileSync("npm", args, { cwd: join(root, dir), stdio: ["ignore", "ignore", "inherit"], shell: process.platform === "win32" });
-  } catch {
-    console.error(`\n"npm ${args[0]}" did not finish in ${dir}/. Check the internet connection and the message above, then run this again.`);
-    process.exit(1);
+  // A dropped connection stops an install. npm keeps what it has downloaded, so trying again picks up from there.
+  for (let left = args[0] === "ci" ? 2 : 0; ; left--) {
+    try {
+      execFileSync("npm", args, { cwd: join(root, dir), stdio: ["ignore", "ignore", "inherit"], shell: process.platform === "win32" });
+      return;
+    } catch {
+      if (left > 0) {
+        console.log("That did not finish. Trying again...");
+        continue;
+      }
+      console.error(`\n"npm ${args[0]}" did not finish in ${dir}/. Check the internet connection and the message above, then run this again.`);
+      process.exit(1);
+    }
   }
 };
 
