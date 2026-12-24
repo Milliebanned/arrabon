@@ -1,5 +1,9 @@
-/** The app used to be the front page. Links the bot posted back then still point there: say where they go now. */
-export function appLink(search: string, hash: string): string | undefined {
+/**
+ * Each task in the app has its own page. The bot's comments, and links from when it was all one page, name the task after
+ * the # or give the project or deposit it is about: say which page that is now, seen from app/.
+ */
+export function taskPage(search: string, hash: string): string | undefined {
   const q = new URLSearchParams(search);
-  return q.has("repo") || q.has("bond") || ["#try", "#post", "#check"].includes(hash) ? `app/${search}${hash}` : undefined;
+  const page = q.has("bond") ? "check" : q.has("repo") ? "post" : /^#(project|agent|try|post|check)$/.exec(hash)?.[1];
+  return page && `${page}/${search}`;
 }

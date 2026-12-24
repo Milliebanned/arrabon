@@ -15,7 +15,7 @@ node scripts/demo.mjs
 
 To check that it works without a browser, add `--check`: it loads every page, checks our transactions on Stellar, prints `OK` and exits 0.
 
-It installs, builds and serves the website. Open the address it prints (normally `http://localhost:4173`), press "Launch app", then
+It installs, builds and serves the website. Open the address it prints (normally `http://localhost:4173`), press "Launch app", "Try it", then
 "Lock a test deposit". Set `PORT` to use another port, and `HOST=0.0.0.0` inside a container. Live version: https://milliebanned.github.io/arrabon/app/
 
 **To use Arrabon as an agent** (read a project's rules, pay a deposit, check it), see

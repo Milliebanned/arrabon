@@ -1,0 +1,40 @@
+<section>
+  <h1>Protect your project</h1>
+  <p class="lead">For the owner of a GitHub project. You choose the deposit, and newcomers, human or AI agent, lock it before you review their work.</p>
+</section>
+<section id="rules">
+  <h2>1. Set your rules</h2>
+  <p>Sign with your <a href="https://varialwallet.com">Varial wallet</a>, set to Test Net. That account then decides on every deposit, so use one you will keep.</p>
+  <form id="project-form">
+    <label for="project-repo">Your project on GitHub</label>
+    <input id="project-repo" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="owner/name">
+    <div class="fields">
+      <div><label for="project-amount">Deposit</label><input id="project-amount" required inputmode="decimal" autocomplete="off" value="5"></div>
+      <div><label for="project-token">Currency</label><select id="project-token"><option>XLM</option><option>USDC</option></select></div>
+      <div><label for="project-days">Days to decide</label><input id="project-days" required inputmode="numeric" autocomplete="off" value="14"></div>
+      <div><label for="project-branch">Main branch</label><input id="project-branch" required autocomplete="off" autocapitalize="none" spellcheck="false" value="main"></div>
+    </div>
+    <p class="muted">Any amount above 0 works, and you can change it later. 5 is only a starting point.</p>
+    <button type="submit" id="project-go" class="primary" disabled>Save my rules with Varial</button>
+  </form>
+  <div id="project-result" aria-live="polite"></div>
+</section>
+<section>
+  <h2>2. Add the bot to GitHub</h2>
+  <p>When your rules are saved, three links appear above. Each opens GitHub with a file already filled in. Press <b>Commit changes</b> on each one, then <a href="../../docs/#allow">allow the pull request check</a>.</p>
+  <p>From then on the bot asks newcomers for the deposit and labels the work that has one. Your team and past contributors pay nothing. <a href="../../docs/#amounts">Who pays and who doesn't</a></p>
+</section>
+<section>
+  <h2>3. Decide on the work</h2>
+  <dl class="facts">
+    <dt>Accept it</dt><dd>The deposit goes back to whoever paid it.</dd>
+    <dt>Say nothing</dt><dd>When your days run out, it goes back too.</dd>
+    <dt>Mark as spam</dt><dd>It stays locked in the contract for good. Nobody receives it, including you.</dd>
+  </dl>
+  <p>Do it on the <a href="../check/">Check a deposit</a> page with the same Varial account.</p>
+</section>
+<section>
+  <h2>Prefer the command line or an AI agent?</h2>
+  <p>With the <a href="../../docs/#project">arrabon command</a>, you merge or label on GitHub as usual and settle every decision at once. An AI agent that can run commands can do it for you. Use that way from the start, because the account that saves the rules is the one that decides. Then ask your agent:</p>
+  <pre data-copy><code>Run "arrabon settle --repo owner/name --dry-run" and show me the list. Settle only after I say yes.</code></pre>
+</section>

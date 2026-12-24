@@ -13,6 +13,8 @@ em { font: 300 1em/1 "Fraunces", Georgia, serif; }
 .brand svg { width: 1.6rem; height: 1.5rem; fill: currentColor; }
 nav { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; font-size: .9375rem; }
 a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+nav a[aria-current] { text-decoration-thickness: 3px; font-weight: 600; }
+nav a:not([aria-current]) { text-decoration: none; }
 a:hover { text-decoration-thickness: 2px; }
 h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.1; font-weight: 400; letter-spacing: -.045em; margin: 1.5rem 0 1rem; text-wrap: balance; }
 h2 { font: 400 1.9rem/1.15 "Fraunces", Georgia, serif; letter-spacing: -.025em; margin: 0 0 .5rem; }
@@ -43,6 +45,8 @@ button, input, select { font: inherit; }
 button { min-height: 2.75rem; padding: .5rem 1.1rem; border-radius: 3px; border: 1px solid var(--soft); background: var(--panel); color: var(--ink); font-weight: 600; cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--ink); }
 button.primary { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
+.button { display: inline-block; padding: .6rem 1.1rem; border-radius: 3px; font-weight: 600; text-decoration: none; }
+.button.primary { background: var(--btn); color: var(--btn-ink); }
 button.good { border-color: var(--good); color: var(--good); }
 button.bad { border-color: var(--bad); color: var(--bad); }
 button.small { min-height: 2.25rem; padding: .25rem .8rem; font-size: .9375rem; }
@@ -59,7 +63,7 @@ form .row input { flex: 1 1 14rem; width: auto; min-width: 0; }
 .files summary { cursor: pointer; color: var(--soft); font-size: .9375rem; }
 pre { margin: .5rem 0; padding: .75rem; max-height: 18rem; overflow: auto; background: var(--bg); border-radius: 3px; }
 pre code { font-size: .8125rem; overflow-wrap: normal; }
-#agent pre { background: var(--panel); border: 1px solid var(--line); padding: 1rem; white-space: pre-wrap; }
+pre[data-copy] { background: var(--panel); border: 1px solid var(--line); padding: 1rem; white-space: pre-wrap; }
 #project-result, #post-rules, #post-result, #check-result { margin-top: 1.5rem; }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: .6rem 1.5rem; margin: 0 0 1.25rem; }
 .facts dt { font-weight: 600; }
@@ -76,14 +80,24 @@ code { font: .9375rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospa
 .stage { font-size: 1.25rem; font-weight: 700; }
 .stage.accepted, .stage.refunded { color: var(--good); }
 .stage.slashed { color: var(--bad); }
+.choices { list-style: none; margin: 2rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 1rem; }
+.choices li { grid-column: span 2; }
+.choices .main { grid-column: span 3; }
+.choices a { display: block; height: 100%; padding: 1.25rem; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; transition: transform .2s, border-color .2s; }
+.choices a:hover { border-color: var(--blue); transform: translateY(-3px); }
+.choices b { display: block; font: 400 1.35rem/1.2 "Fraunces", Georgia, serif; letter-spacing: -.02em; margin-bottom: .5rem; }
+.choices span { color: var(--soft); font-size: .9375rem; line-height: 1.45; display: block; }
+.choices .main a { background: var(--blue); color: #fff; padding: 1.75rem 1.5rem 2.25rem; }
+.choices .main b { font-size: 1.75rem; }
+.choices .main span { color: #ffffffd9; font-size: 1rem; }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0 2.5rem; }
 #limits li { margin-bottom: .6rem; }
 #limits ul, #check-list ul { padding-left: 1.2rem; }
 footer { padding-block: 2rem 3rem; border-top: 1px solid var(--line); color: var(--soft); font-size: .9375rem; }
-.task h1 { font-size: 1.75rem; }
 @media (max-width: 30rem) {
   .facts { grid-template-columns: 1fr; gap: 0; }
   .facts dd { margin-bottom: .75rem; }
   .play { padding: 1.25rem 1rem; }
+  .choices li, .choices .main { grid-column: 1 / -1; }
 }
-@media (prefers-reduced-motion: reduce) { .deposit { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .deposit, .choices a { transition: none; } }

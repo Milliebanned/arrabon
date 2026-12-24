@@ -1,0 +1,27 @@
+<section>
+  <h1>Let your AI agent pay</h1>
+  <p class="lead">Your agent can read a project's rules, lock the deposit and check on it by itself. It gets its own test account and a spending limit that you set.</p>
+</section>
+<section>
+  <h2>1. Connect it</h2>
+  <p>Paste this into Claude Code, or any coding agent that can run commands on your computer. Change the 10 to the most it may lock at a time, in XLM.</p>
+  <pre data-copy><code>Set up Arrabon for me. You need Node.js 22.12 or newer and Git. Clone https://github.com/Milliebanned/arrabon into my home folder and keep it there. Run "npm ci" and "npm run build" in its client folder, then "node dist/cli.js agent --max-amount 10". Add the MCP server it prints to your settings, and tell me when to restart you.</code></pre>
+</section>
+<section>
+  <h2>2. Ask it</h2>
+  <p>Restart your agent when it tells you to. Then try it on our practice project:</p>
+  <pre data-copy><code>Does milliebanned/submission-bond-sandbox ask for an Arrabon deposit?</code></pre>
+</section>
+<section>
+  <h2>What it can do</h2>
+  <dl class="facts">
+    <dt>Read the rules</dt><dd>The deposit, the time limit and how the project decided before.</dd>
+    <dt>Pay the deposit</dt><dd>It gets back the line to put in the pull request.</dd>
+    <dt>Check on it</dt><dd>Waiting, accepted, returned or lost.</dd>
+  </dl>
+</section>
+<section>
+  <h2>You stay in control</h2>
+  <p>With a limit of 10, your agent can lock at most 10 XLM at a time, 50 XLM in total and three deposits at once. The payment tool enforces these limits, and nothing written in a pull request can change them.</p>
+  <p>An agent that can also run commands on your computer could go around the tool, so keep only a little money in its account. <a href="../../docs/#agent">Every step, and what your agent can't do</a></p>
+</section>

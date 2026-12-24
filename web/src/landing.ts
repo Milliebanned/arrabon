@@ -1,8 +1,8 @@
-import { appLink } from "./forward.js";
+import { taskPage } from "./forward.js";
 import { startMotion } from "./motion.js";
 
-const to = appLink(location.search, location.hash);
-if (to) location.replace(to);
+const to = taskPage(location.search, location.hash); // the app used to be the front page
+if (to) location.replace(`app/${to}`);
 else if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
   addEventListener("DOMContentLoaded", () => {
     const root = document.documentElement;

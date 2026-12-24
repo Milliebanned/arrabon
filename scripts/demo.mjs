@@ -55,7 +55,7 @@ const files = new Map(
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2" };
 const server = createServer((req, res) => {
   const name = req.url.split("?")[0].slice(1).replace(/^$|\/$/, "$&index.html");
-  if (name === "app" || name === "docs") return res.writeHead(301, { location: `/${name}/` }).end();
+  if (files.has(`${name}/index.html`)) return res.writeHead(301, { location: `/${name}/` }).end();
   const body = files.get(name);
   if (!body) return res.writeHead(404).end("Not found");
   res.writeHead(200, { "content-type": `${TYPES[extname(name)]}; charset=utf-8`, "cache-control": "no-store" }).end(body);
@@ -71,7 +71,7 @@ server.on("error", (e) => {
 });
 server.on("listening", async () => {
   const at = `http://localhost:${server.address().port}`;
-  if (!check) return console.log(`\nOpen ${at} and press "Launch app", then "Lock a test deposit".\nPress Ctrl+C to stop.`);
+  if (!check) return console.log(`\nOpen ${at} and press "Launch app", "Try it", then "Lock a test deposit".\nPress Ctrl+C to stop.`);
   const problems = await findProblems(`http://127.0.0.1:${server.address().port}`).catch((e) => [String(e.cause ?? e)]);
   console.log(problems.length === 0 ? "\nOK: every page and file loads, and the contract and our transactions are on Stellar testnet." : `\nNOT OK\n${problems.join("\n")}`);
   process.exit(problems.length === 0 ? 0 : 1);
@@ -87,7 +87,7 @@ async function findProblems(base) {
     if (!res.ok) problems.push(`${res.status} ${url}`);
     return res.text();
   };
-  for (const page of ["/", "/app/", "/docs/"]) {
+  for (const page of [...files.keys()].filter((f) => f.endsWith("index.html")).map((f) => `/${f.slice(0, -"index.html".length)}`)) {
     const html = await load(base + page);
     const local = [...html.matchAll(/<(?:script|link|img)\b[^>]*\b(?:src|href)="([^":]+)"/g)].map((m) => new URL(m[1], base + page));
     if (local.length === 0) problems.push(`${page} names no files`);

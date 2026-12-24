@@ -31,7 +31,7 @@ Arrabon runs on GitHub, so projects outside Stellar can use it too.
 
 ## The solution
 
-1. A stranger opens a pull request or issue. The bot asks for a deposit, for example 5 XLM or 5 USDC, and links to a page where they can pay it.
+1. A stranger opens a pull request or issue. The bot asks for the deposit the project chose. It can be any amount, for example 5 XLM or 20 USDC. The bot links to a page where they can pay it.
 2. The contract on Stellar holds the money. The bot labels the work, so the maintainer knows which ones are worth opening first.
 3. The maintainer answers the way they already do, by merging or labelling. One command, `arrabon settle`, then settles every deposit at once.
 
@@ -68,7 +68,7 @@ Arrabon runs on GitHub, so projects outside Stellar can use it too.
 
 ## How to run
 
-**Live, nothing to install:** open [the app](https://milliebanned.github.io/arrabon/app/) and press **Lock a test deposit**. You play both sides in about a minute, without a wallet.
+**Live, nothing to install:** open [Try it](https://milliebanned.github.io/arrabon/app/try/) and press **Lock a test deposit**. You play both sides in about a minute, without a wallet.
 
 **See the bot work:** [open an issue in our sandbox](https://github.com/Milliebanned/submission-bond-sandbox/issues/new). You need a GitHub account. It answers in under a minute.
 
@@ -88,7 +88,7 @@ Arrabon runs on GitHub, so projects outside Stellar can use it too.
    node scripts/demo.mjs
    ```
 
-4. Open the address it prints, normally `http://localhost:4173`. Press **Launch app**, then **Lock a test deposit**.
+4. Open the address it prints, normally `http://localhost:4173`. Press **Launch app**, **Try it**, then **Lock a test deposit**.
 
 **To test it without a browser,** run `node scripts/demo.mjs --check`. It loads every page, checks the contract and our transactions on Stellar, prints `OK` and exits with code 0. Our automated checks run it on Linux, macOS and Windows.
 
@@ -104,7 +104,7 @@ docker run --rm --init -p 4173:4173 -e HOST=0.0.0.0 node:24 sh -c "git clone htt
 
 ### Use it in your project
 
-**In your browser:** [Protect your project](https://milliebanned.github.io/arrabon/app/#project) saves your rules on Stellar with the Varial wallet, then opens GitHub with the three files filled in.
+**In your browser:** [Protect your project](https://milliebanned.github.io/arrabon/app/project/) saves your rules on Stellar with the Varial wallet, then opens GitHub with the three files filled in.
 
 **From the command line:** [install the `arrabon` command](https://milliebanned.github.io/arrabon/docs/#install), then:
 

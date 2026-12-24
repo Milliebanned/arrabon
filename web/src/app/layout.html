@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://soroban-testnet.stellar.org https://friendbot.stellar.org https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="{{description}}">
+<title>{{title}} · Arrabon</title>
+<link rel="icon" href="{{up}}icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{up}}fonts.css">
+<link rel="stylesheet" href="{{up}}style.css">
+<script type="module" src="{{up}}main.js"></script>
+</head>
+<body data-page="{{page}}">
+<header>
+  <a class="brand" href="{{up}}"><svg viewBox="3 4 26 24" aria-hidden="true"><path d="M12 4h8l9 24h-7.5L16 12.5 10.5 28H3z"/><circle cx="16" cy="24" r="3"/></svg>Arrabon</a>
+  <nav aria-label="App">{{nav}}<a href="{{up}}docs/">Docs</a></nav>
+</header>
+
+<main id="main">
+{{main}}
+</main>
+
+<footer>
+  <p>Runs on Stellar testnet with test money. No tracking. Test accounts it makes are stored in this browser only. <a id="contract-link" href="#">The contract on Stellar testnet</a></p>
+</footer>
+<noscript><p class="error">This page needs JavaScript to talk to the Stellar network.</p></noscript>
+</body>
+</html>

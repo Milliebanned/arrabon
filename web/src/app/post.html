@@ -1,0 +1,12 @@
+<section>
+  <h1>Post a deposit</h1>
+  <p class="lead">For a project that asked you for one. You can also pay for someone else: enter their GitHub name. <a href="../agent/">Your AI agent can do this for you</a>.</p>
+  <form id="post-form">
+    <label for="post-repo">Project on GitHub</label>
+    <div class="row"><input id="post-repo" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="owner/name"><button type="submit">Show its rules</button></div>
+    <label for="post-login">GitHub name of the person sending the work</label>
+    <input id="post-login" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="octocat">
+  </form>
+  <div id="post-rules" aria-live="polite"></div>
+  <div id="post-result" aria-live="polite"></div>
+</section>

@@ -1,4 +1,5 @@
-import { appLink } from "../src/forward.js";
+import { APP_PAGES, appPage, appPath } from "../pages.mjs";
+import { taskPage } from "../src/forward.js";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -12,6 +13,7 @@ const kv = () => {
   const m = new Map<string, string>();
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 };
+const names = Object.keys(APP_PAGES) as (keyof typeof APP_PAGES)[];
 const ID = "ab".repeat(32);
 
 test("amounts and durations read naturally", () => {
@@ -65,8 +67,8 @@ test("damaged storage is ignored, deposits are not listed twice", () => {
 });
 
 test("the pages allow no inline code, the app only the three hosts it needs, the front page none", () => {
-  for (const [file, hosts] of [["app/index.html", 3], ["index.html", 0]] as const) {
-    const html = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+  const front = readFileSync(new URL("../src/index.html", import.meta.url), "utf8");
+  for (const [html, hosts] of [[front, 0], ...names.map((n) => [appPage(n), 3] as const)] as const) {
     const csp = /Content-Security-Policy" content="([^"]+)"/.exec(html)![1]!;
     assert.doesNotMatch(csp, /unsafe|\*/);
     assert.equal(csp.split("https://").length - 1, hosts);
@@ -78,12 +80,12 @@ test("a link can raise the deposit to what the bot may ask, and no further", () 
   assert.deepEqual([undefined, 0n, 4n, 5n, 10n, 80n, 81n].map((a) => depositToPay(5n, a)), [5n, 5n, 5n, 5n, 10n, 80n, 5n]);
 });
 
-test("links to the app from before the landing page existed still arrive", () => {
-  assert.equal(appLink("?repo=a%2Fb&login=c&item=9", "#post"), "app/?repo=a%2Fb&login=c&item=9#post");
-  assert.equal(appLink("?bond=ff", "#check"), "app/?bond=ff#check");
-  assert.equal(appLink("", "#try"), "app/#try");
-  assert.equal(appLink("", ""), undefined);
-  assert.equal(appLink("?utm_source=x", "#how"), undefined);
+test("the bot's links, and those from when the app was one page, arrive at the page for that task", () => {
+  assert.equal(taskPage("?repo=a%2Fb&login=c&item=9", "#post"), "post/?repo=a%2Fb&login=c&item=9");
+  assert.equal(taskPage("?bond=ff", "#check"), "check/?bond=ff");
+  for (const name of names.filter((n) => n !== "index")) assert.equal(taskPage("", `#${name}`), `${name}/`);
+  assert.equal(taskPage("", ""), undefined);
+  assert.equal(taskPage("?utm_source=x", "#how"), undefined);
 });
 
 test("the guide's commands only ever contain plain values", () => {
@@ -94,7 +96,8 @@ test("the guide's commands only ever contain plain values", () => {
 
 test("every link inside the site's pages leads somewhere", () => {
   const page = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
-  const pages: Record<string, string> = { "": page("index.html"), "app/": page("app/index.html"), "docs/": page("docs/index.html") };
+  const pages: Record<string, string> = { "": page("index.html"), "docs/": page("docs/index.html") };
+  for (const n of names) pages[appPath(n).replace("index.html", "")] = appPage(n);
   for (const [at, html] of Object.entries(pages))
     for (const [, href] of html.matchAll(/<a [^>]*href="([^"]+)"/g)) {
       if (/^https:/.test(href!) || href === "#") continue;
@@ -143,7 +146,7 @@ test("the setup page hands over the bot's own example files, whole", () => {
 });
 
 test("a built page names its scripts and styles by content, so it never runs an older version's code", { skip: !existsSync(new URL("../dist/app/index.html", import.meta.url)) }, () => {
-  for (const page of ["index.html", "app/index.html", "docs/index.html"]) {
+  for (const page of ["index.html", "docs/index.html", ...names.map(appPath)]) {
     const html = readFileSync(new URL(`../dist/${page}`, import.meta.url), "utf8");
     const local = [...html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="([^":]+\.(?:js|css)[^"]*)"/g)].map((m) => m[1]!);
     assert.ok(local.length >= 2 && local.every((u) => /\?v=[0-9a-f]{10}$/.test(u)), `${page}: ${local.join(" ")}`);

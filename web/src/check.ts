@@ -4,7 +4,7 @@ import { $, busy, h, link, show, walletHint } from "./dom.js";
 import { duration, short, STAGE_TEXT, stageOf, when, decimal, type Prefill } from "./format.js";
 import { symbolOf } from "./config.js";
 
-export function startCheck(prefill: Prefill): { refreshList: () => void } {
+export function startCheck(prefill: Prefill): void {
   const form = $<HTMLFormElement>("check-form");
   const input = $<HTMLInputElement>("check-id");
   const out = $("check-result");
@@ -128,5 +128,4 @@ export function startCheck(prefill: Prefill): { refreshList: () => void } {
     input.value = prefill.bond;
     void look();
   }
-  return { refreshList };
 }

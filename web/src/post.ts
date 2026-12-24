@@ -4,7 +4,7 @@ import { $, busy, copyButton, h, link, show, walletHint } from "./dom.js";
 import { depositToPay, duration, itemUrl, newIssueUrl, record, when, decimal, type Prefill } from "./format.js";
 import { SANDBOX, symbolOf } from "./config.js";
 
-export function startPost(prefill: Prefill, onPosted: () => void): void {
+export function startPost(prefill: Prefill): void {
   const form = $<HTMLFormElement>("post-form");
   const repoInput = $<HTMLInputElement>("post-repo");
   const loginInput = $<HTMLInputElement>("post-login");
@@ -99,7 +99,6 @@ export function startPost(prefill: Prefill, onPosted: () => void): void {
       });
       store.addDeposit({ bondId: r.bondId, repo, login, nonce: r.nonce, at: Date.now() });
       pending.clear();
-      onPosted();
       rulesBox.querySelector("fieldset")?.remove(); // done: do not invite a second deposit
       lock.remove();
       drawDone(repo, r.marker, r.bondId, r.hash, r.alreadyPosted);
@@ -140,7 +139,7 @@ export function startPost(prefill: Prefill, onPosted: () => void): void {
         { class: "row" },
         here ? link(itemUrl(repo, prefill.item!), `Open submission #${prefill.item}`) : link(newIssueUrl(repo, marker), "Open a new issue with it filled in"),
         hash ? link(txExplorerUrl(hash), "See the transaction") : null,
-        h("a", { href: `?bond=${bondId}#check` }, "Follow this deposit"),
+        h("a", { href: `../check/?bond=${bondId}` }, "Follow this deposit"),
       ),
     );
     show(result, box);

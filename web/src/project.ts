@@ -76,9 +76,9 @@ export function startProject(): void {
           h("li", {}, link(newFileUrl(p.repo, p.branch, path, text), path), h("details", {}, h("summary", {}, "Show the file"), h("pre", {}, h("code", {}, text)), copyButton(text))),
         ),
       ),
-      h("p", {}, "Then ", h("a", { href: "../docs/#allow" }, "allow the pull request check on GitHub"), "."),
+      h("p", {}, "Then ", h("a", { href: "../../docs/#allow" }, "allow the pull request check on GitHub"), "."),
       h("h3", {}, "Accept work or mark it as spam"),
-      h("p", {}, "Open a deposit under ", h("a", { href: "#check" }, "Check a deposit"), " and sign with this same Varial account. No other account can decide for your project."),
+      h("p", {}, "Open a deposit under ", h("a", { href: "../check/" }, "Check a deposit"), " and sign with this same Varial account. No other account can decide for your project."),
     );
     show(result, box);
     box.focus();
