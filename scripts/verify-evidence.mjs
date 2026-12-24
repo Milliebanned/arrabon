@@ -19,10 +19,17 @@ function rawId(address) {
   return Buffer.from(bits.match(/.{8}/g).slice(1, 33).map((b) => parseInt(b, 2)));
 }
 
-async function json(url, init) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(20_000), ...init });
-  if (!r.ok) throw new Error(`HTTP ${r.status} from ${url}`);
-  return r.json();
+/** Public servers sometimes drop or limit a request, so each one gets four tries. A wrong answer is never retried. */
+async function json(url, init, tries = 4) {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(20_000), ...init });
+    if (!r.ok) throw new Error(`HTTP ${r.status} from ${url}`);
+    return await r.json();
+  } catch (e) {
+    if (tries <= 1) throw e;
+    await new Promise((done) => setTimeout(done, (5 - tries) * 1000 + Math.random() * 1000));
+    return json(url, init, tries - 1);
+  }
 }
 
 function problems(expected, { transaction, operation }) {

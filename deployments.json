@@ -258,6 +258,55 @@
       "moves": []
     },
     {
+      "id": "pr17-post",
+      "hash": "d573532b57594380abe01b08428904606e95d5329bd713ae8e80ac9f7d5c8e19",
+      "what": "Pull request #17: the usual deposit, 5 XLM",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GAXBCHQ77DY6O5ZC36J372EPZHQ2CJAFQNFJOBGQE7IJAEU7RQJ5R2O5",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "pr17-accept",
+      "hash": "ae6544a76dc5667b9cb52f614116277c13720d8494f1b47aee018c6fba9490c4",
+      "what": "Pull request #17: merged, then paid back",
+      "call": "accept",
+      "moves": [
+        {
+          "from": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "to": "GAXBCHQ77DY6O5ZC36J372EPZHQ2CJAFQNFJOBGQE7IJAEU7RQJ5R2O5",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "issue18-post",
+      "hash": "3b99e06ada32f6517ab7aeadfbecbd12784363c1c589584ce81b0d5f30a4fa93",
+      "what": "Issue #18: the usual deposit, 5 XLM",
+      "call": "post_bond",
+      "moves": [
+        {
+          "from": "GDCMIYIV3GAEQLWE3DRPB3DA7ZGNYUDRHQXCFI6WKMMEVQOLFXX7JRVB",
+          "to": "CDFBEUYYQXUOTFPMZX2JE3K3W24DQV5KXUWJAPGDU3QWGGJCUBOA4I5F",
+          "amount": "5.0000000",
+          "asset_type": "native"
+        }
+      ]
+    },
+    {
+      "id": "issue18-slash",
+      "hash": "071d76dc4b9e02628a7848e567f49f99fda5ed694b2e69ed524eb1a1a463d580",
+      "what": "Issue #18: labelled as spam, then locked for good",
+      "call": "slash",
+      "moves": []
+    },
+    {
       "id": "page-post",
       "hash": "d5191ae5db29cc010bde04e1ca14aadce1f104b364a96ff2e26b5e95c322830f",
       "what": "Deposit for the sandbox posted from the web page's form, never linked to an item",
@@ -405,7 +454,8 @@
   "github": {
     "pullRequests": [
       "https://github.com/Milliebanned/submission-bond-sandbox/pull/7",
-      "https://github.com/Milliebanned/submission-bond-sandbox/pull/15"
+      "https://github.com/Milliebanned/submission-bond-sandbox/pull/15",
+      "https://github.com/Milliebanned/submission-bond-sandbox/pull/17"
     ],
     "issues": [
       "https://github.com/Milliebanned/submission-bond-sandbox/issues/8",
@@ -415,7 +465,8 @@
       "https://github.com/Milliebanned/submission-bond-sandbox/issues/12",
       "https://github.com/Milliebanned/submission-bond-sandbox/issues/13",
       "https://github.com/Milliebanned/submission-bond-sandbox/issues/14",
-      "https://github.com/Milliebanned/submission-bond-sandbox/issues/16"
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/16",
+      "https://github.com/Milliebanned/submission-bond-sandbox/issues/18"
     ]
   },
   "superseded": [

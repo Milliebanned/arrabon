@@ -14,7 +14,14 @@ Sending a pull request is free, and AI has made writing one almost free. Reading
 * **Wallet:** ["Reviewer time is the scarcest resource this project has"](https://github.com/stellar/freighter/blob/HEAD/CONTRIBUTING.md), and human review capacity "does not scale" with AI output.
 * **All Stellar repositories:** outside pull requests are taken only on issues marked `help wanted`, or where a project says otherwise. The rest ["will be closed without an explanation and reported as spam"](https://github.com/stellar/.github/blob/HEAD/CONTRIBUTING.md).
 
-Volume is real too. Stellar Wave pays people to fix issues in Stellar projects, and its first ten days brought [over 3,000 merged pull requests](https://www.drips.network/blog/posts/wave-2-changelog) to more than 200 repositories. For the next round its organisers limited applications "to curb spam".
+It is the same across open source:
+
+* **Linux Foundation survey, October 2026:** maintainers estimate that [25% of incoming pull requests are low quality AI work](https://www.linuxfoundation.org/press/new-lf-research-survey-shows-generative-ai-cuts-open-source-coding-time-in-half-but-25-of-incoming-pull-requests-are-considered-ai-slop), and 31% in large projects.
+* **GitHub, February 2026:** it [considered letting projects switch pull requests off](https://www.theregister.com/software/2026/02/03/github-ponders-kill-switch-for-pull-requests-to-stop-ai-slop/4334869), because of low quality work that is often written by AI.
+* **Godot, February 2026:** a maintainer of the game engine said low quality AI pull requests are [wearing the team down](https://www.theregister.com/software/2026/02/18/godot-maintainers-struggle-with-demoralizing-ai-slop-prs/4206219).
+* **curl, January 2026:** it [ended its bug bounty](https://www.theregister.com/security/2026/01/21/curl-shutters-bug-bounty-program-to-stop-ai-slop/5063039) after a flood of poor reports, many made with AI.
+
+Stellar has the volume too. Stellar Wave pays people to fix issues in Stellar projects, and its first ten days brought [over 3,000 merged pull requests](https://www.drips.network/blog/posts/wave-2-changelog) to more than 200 repositories. For the next round its organisers limited applications "to curb spam".
 
 So a maintainer has two poor choices today: read everything, or shut strangers out and lose the good ones.
 
@@ -22,9 +29,9 @@ So a maintainer has two poor choices today: read everything, or shut strangers o
 
 | | Who they are | What they do with Arrabon |
 |---|---|---|
-| **Main user** | A maintainer of an open source project on Stellar who gets more outside pull requests than they can review | Adds the bot, sets the deposit, decides what is accepted |
+| **Main user** | A maintainer of an open source project on Stellar who gets more outside pull requests than they can review | Adds the bot, sets the deposit to any amount in XLM or USDC, decides what is accepted |
 | **Contributor** | A person the project doesn't know yet | Pays the deposit in the browser and gets it back when the work is accepted, or when nobody answers in time |
-| **AI agent** | A coding agent working for a contributor | Reads the project's rules and pays by itself, inside a limit its owner sets |
+| **AI agent** | A coding agent working for a contributor or a maintainer | For a contributor, it reads the project's rules and pays by itself, inside a limit its owner sets. For a maintainer, it lists the decided deposits and settles them after a yes |
 
 An agent's owner should still check its work before it is sent, as [Stellar's rules](https://github.com/stellar/.github/blob/HEAD/CONTRIBUTING.md) ask.
 Arrabon runs on GitHub, so projects outside Stellar can use it too.
@@ -47,7 +54,7 @@ Arrabon runs on GitHub, so projects outside Stellar can use it too.
 
 **A maintainer**
 
-* **Less to sort.** The bot closes unpaid work when its time is up, and paid work carries a label. One bad pull request risks 5 XLM. If one person sends ten and none is decided, the later ones cost up to 80 XLM each.
+* **Less to sort.** The bot closes unpaid work when its time is up, and paid work carries a label. Every bad pull request puts the sender's deposit at risk, and you choose how much that is. Each one still undecided doubles their next deposit, up to 16 times. At 5 XLM that is 80, at 20 USDC it is 320.
 * **Regulars notice nothing.** The team, past contributors and people with a record in other projects never pay.
 * **Nobody can accuse them of taking the money.** A maintainer who marks work as spam gains nothing, because the contract has no way to pay a lost deposit to anyone.
 * **It costs them nothing to run.** There is no server or subscription. The bot is a GitHub Action and never holds a key or money.
@@ -56,6 +63,11 @@ Arrabon runs on GitHub, so projects outside Stellar can use it too.
 
 * They get a way in where the door may otherwise be shut.
 * Silence can't cost them the deposit, and they can see how the project settled earlier ones before paying.
+
+**An AI agent and its owner**
+
+* It can pay without a card, a browser or someone pressing a button, because it signs with its own Stellar account.
+* The owner sets the most it can lock, so a mistake has a known cost.
 
 **Why not a free tool?** They solve different parts, and they work together:
 
@@ -142,7 +154,7 @@ Set up Arrabon for me. You need Node.js 22.12 or newer and Git. Clone https://gi
 
 **It can help a maintainer too.** Ask it: `Run "arrabon settle --repo owner/name --dry-run" and show me the list. Settle only after I say yes.`
 
-[A real session](evidence/agent-run.md) shows an agent reading the rules, explaining the risk and paying for a pull request. [All settings](client/README.md#use-it-from-an-ai-agent-mcp) · [Step by step](https://milliebanned.github.io/arrabon/docs/#agent)
+[A real session](evidence/agent-run.md) shows an agent reading the rules, explaining the risk and paying for a pull request. [All settings](client/README.md#use-it-from-an-ai-agent-mcp) · [Step by step](https://milliebanned.github.io/arrabon/docs/#agent) · [Agent page in the app](https://milliebanned.github.io/arrabon/app/agent/)
 
 ## Verify it on Stellar
 
@@ -166,7 +178,7 @@ One real transaction for everything a deposit can do:
 | 5 USDC locked | [`a449b866e64681721263964cd4ed3bf6f8129a6fcf89ab5e789a9a1492b531ab`](https://stellar.expert/explorer/testnet/tx/a449b866e64681721263964cd4ed3bf6f8129a6fcf89ab5e789a9a1492b531ab) |
 | Accepted: the 5 USDC goes back | [`d8abe05ccf9b81496c43c04e46343445bb24b2b9715ca763a2b1b347ce147439`](https://stellar.expert/explorer/testnet/tx/d8abe05ccf9b81496c43c04e46343445bb24b2b9715ca763a2b1b347ce147439) |
 
-To check all 31 recorded transactions against the live network, run `node scripts/verify-evidence.mjs`. It needs no install. The full list is in [`deployments.json`](deployments.json).
+To check all 35 recorded transactions against the live network, run `node scripts/verify-evidence.mjs`. It needs no install. The full list is in [`deployments.json`](deployments.json).
 
 ## How it works
 
@@ -203,7 +215,7 @@ We ran an early version of these rules over [750 past pull requests from five we
 The deposit is held by a Soroban smart contract. It has no owner and cannot be upgraded, so nobody can change the rule that a
 deposit is only ever paid back to the person who paid it. Not the maintainer, not a platform, not us.
 
-* **It is cheap.** Locking a deposit cost less than 0.06 XLM every time we did it ([receipts](evidence/tx/)), so a 5 XLM deposit makes sense.
+* **It is cheap.** Locking a deposit cost less than 0.06 XLM every time we did it ([receipts](evidence/tx/)), so even a small deposit isn't eaten by fees.
 * **It is fast.** A payment is confirmed in seconds.
 * **It is safe for agents.** A signature covers one call and one transfer. Our tools check both and refuse to sign anything more.
 * **It takes XLM or USDC.** USDC tracks the dollar, so a project can set a deposit whose value stays steady.
@@ -213,8 +225,12 @@ deposit is only ever paid back to the person who paid it. Not the maintainer, no
 
 These are in our [sandbox repository](https://github.com/Milliebanned/submission-bond-sandbox), on Stellar testnet. We opened them, paid the deposits and played the maintainer ourselves. The bot's answers and the transactions are real.
 
+The sandbox asks for 5 XLM. Your project can ask for any amount.
+
 | Item | What happened | On Stellar |
 |---|---|---|
+| [Pull request #17](https://github.com/Milliebanned/submission-bond-sandbox/pull/17) | A useful change. 5 XLM paid, merged, paid back | [paid](https://stellar.expert/explorer/testnet/tx/d573532b57594380abe01b08428904606e95d5329bd713ae8e80ac9f7d5c8e19), [paid back](https://stellar.expert/explorer/testnet/tx/ae6544a76dc5667b9cb52f614116277c13720d8494f1b47aee018c6fba9490c4) |
+| [Issue #18](https://github.com/Milliebanned/submission-bond-sandbox/issues/18) | A junk bug report. 5 XLM paid, labelled `spam`, locked for good. The bot closed it | [paid](https://stellar.expert/explorer/testnet/tx/3b99e06ada32f6517ab7aeadfbecbd12784363c1c589584ce81b0d5f30a4fa93), [locked for good](https://stellar.expert/explorer/testnet/tx/071d76dc4b9e02628a7848e567f49f99fda5ed694b2e69ed524eb1a1a463d580) |
 | [Pull request #15](https://github.com/Milliebanned/submission-bond-sandbox/pull/15) | Merged on GitHub, then paid back by `arrabon settle` | [paid](https://stellar.expert/explorer/testnet/tx/01fd72f321d9f8a8e560b499cf8d071491267d0ee45bffca9d13f17aa1f66f6c), [paid back](https://stellar.expert/explorer/testnet/tx/c52df1d772a5f8db6ab727d95e5ffe7c882aa0405f6c641f778bf2dd6879ce35) |
 | [Issue #16](https://github.com/Milliebanned/submission-bond-sandbox/issues/16) | Labelled `spam` on GitHub, then locked for good by the same command. The bot closed it | [paid](https://stellar.expert/explorer/testnet/tx/4a4c44f24ccf79afa4bd024cbaede2e8e54d03f9568342fa8f2493a23ec662f1), [locked for good](https://stellar.expert/explorer/testnet/tx/5a492834f7e663074bfdae39a32ca639c6fcb42e70fa588b78cd2edc4cd2ca88) |
 | [Pull request #7](https://github.com/Milliebanned/submission-bond-sandbox/pull/7) | An AI agent read the rules, explained the risk and paid within its limit ([full session](evidence/agent-run.md)). The deposit was accepted and returned; the pull request itself is still open | [paid](https://stellar.expert/explorer/testnet/tx/33cf4a196f335bede588522a5af044b3a13c382e406d70d99875c114f6ab5344), [paid back](https://stellar.expert/explorer/testnet/tx/383fed82ecf1492b4de139d5ebef5f826ac671ae5f9e705d765f3594419ee90e) |
@@ -224,7 +240,7 @@ These are in our [sandbox repository](https://github.com/Milliebanned/submission
 
 A USDC deposit, for a test project that is not on GitHub: 5 USDC [paid](https://stellar.expert/explorer/testnet/tx/a449b866e64681721263964cd4ed3bf6f8129a6fcf89ab5e789a9a1492b531ab) and [paid back](https://stellar.expert/explorer/testnet/tx/d8abe05ccf9b81496c43c04e46343445bb24b2b9715ca763a2b1b347ce147439).
 
-#15 and #16 cost 40 and 80 XLM because three earlier demos were still undecided. For #8 and #9 the time to pay was set to 3 minutes instead of 24 hours. All transactions are in [`deployments.json`](deployments.json).
+#15 and #16 cost 40 and 80 XLM because three earlier demos were still undecided. For #17 and #18 we switched that doubling off, so they show the usual amount. For #8 and #9 the time to pay was set to 3 minutes instead of 24 hours. All transactions are in [`deployments.json`](deployments.json).
 
 ## How it compares
 
