@@ -4,7 +4,7 @@
 
 **Arrabon protects open source projects on Stellar from spam pull requests. Someone the project doesn't know, human or AI agent, locks a small refundable deposit in a Stellar smart contract before their work is reviewed. Accepted work gets it back. Spam doesn't, and nobody else can take it either.**
 
-It works today on Stellar's test network, with free test money: [website](https://milliebanned.github.io/arrabon/) · [app](https://milliebanned.github.io/arrabon/app/) · [docs](https://milliebanned.github.io/arrabon/docs/) · [for AI agents](#for-ai-agents) · [contract and transactions](#verify-it-on-stellar)
+It works today on Stellar's test network, with free test money: [2.5 minute video](https://youtu.be/VeSl-OqAc3o) · [website](https://milliebanned.github.io/arrabon/) · [app](https://milliebanned.github.io/arrabon/app/) · [docs](https://milliebanned.github.io/arrabon/docs/) · [for AI agents](#for-ai-agents) · [contract and transactions](#verify-it-on-stellar)
 
 ## The problem
 
