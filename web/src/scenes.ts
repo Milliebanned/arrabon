@@ -1,4 +1,3 @@
-import { orbit } from "./scene-end.js";
 import { hero } from "./scene-hero.js";
 import { calm } from "./scene-kit.js";
 import { network } from "./scene-network.js";
@@ -56,7 +55,6 @@ attempt(() => {
   seen.observe(el("vault"));
 });
 attempt(() => network(el("network")));
-attempt(() => orbit(el("orbit")));
 
 // Cards lean towards the pointer.
 if (!calm && matchMedia("(hover: hover)").matches)

@@ -34,7 +34,7 @@
 .pays div { grid-template-columns: minmax(0, 1fr) 19rem 7.5rem; align-items: center; } .tag { margin: 0; } .tag .chip { fill: var(--blue); }
 .rail { position: relative; height: 2px; background: var(--line); margin: 3.5rem 12.5% -2.2rem; } .rail svg { position: absolute; left: 0; top: 0; width: 2.6rem; translate: -50% -50%; }
 .rail + .grid { margin-top: 5rem; }
-.end { position: relative; overflow: clip; display: grid; align-content: center; min-height: 46rem; } .end > :not(.orbit) { position: relative; } .orbit { position: absolute; inset: 0; } .orbit canvas { position: absolute; inset: 0; }
+.end { display: grid; align-content: center; min-height: 32rem; }
 .end .cta { width: fit-content; margin-inline: auto; }
 .word { width: 100%; font: 300 clamp(5rem, 24.5vw, 23rem)/.95 "Fraunces", Georgia, serif; letter-spacing: -.055em; text-align: center; overflow: clip; padding-bottom: .04em; user-select: none; }
 .word span { display: inline-block; }
@@ -157,5 +157,5 @@
 .halt *, .halt *::before { animation-play-state: paused !important; }
 
 @media (max-width: 62rem) { .rail { display: none; } .rail + .grid { margin-top: 3.5rem; } .four li { --s: 0s !important; } .grid > li > .deep { max-height: 20rem; } .step { max-width: 13rem; } }
-@media (max-width: 40rem) { .pays div { grid-template-columns: minmax(0, 1fr) 6rem; } .pays dt { grid-column: 1 / -1; } .end { min-height: 38rem; } }
+@media (max-width: 40rem) { .pays div { grid-template-columns: minmax(0, 1fr) 6rem; } .pays dt { grid-column: 1 / -1; } .end { min-height: 26rem; } }
 @media (prefers-reduced-motion: reduce) { .btn, .says p, .out span, .lead p, .who-for *, .who-for label::before { transition: none; } }
