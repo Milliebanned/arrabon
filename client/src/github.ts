@@ -14,6 +14,19 @@ export function repoConfigUrl(repo: string): string {
   return `https://raw.githubusercontent.com/${r}/HEAD/.github/arrabon.json`;
 }
 
+/** Read a page, trying again when the connection drops. An answer from the server, or a timeout, is never retried. */
+export async function getWithRetry(fetchImpl: FetchLike, url: string, init: RequestInit = {}, waits: number[] = [300, 1000]): Promise<Response> {
+  for (const wait of waits) {
+    try {
+      return await fetchImpl(url, { ...init, signal: AbortSignal.timeout(15_000) });
+    } catch (e) {
+      if (e instanceof Error && e.name === "TimeoutError") throw e;
+      await new Promise((done) => setTimeout(done, wait));
+    }
+  }
+  return fetchImpl(url, { ...init, signal: AbortSignal.timeout(15_000) });
+}
+
 /**
  * Read .github/arrabon.json from the repo's default branch, over HTTPS, and check that it is about that repo.
  * This is the only trustworthy source for a repo's maintainer address: issue text, forks and pull request branches are not.
@@ -23,7 +36,7 @@ export async function fetchRepoConfigFile(repo: string, fetchImpl: FetchLike = (
   const wanted = canonicalRepo(repo);
   let body: string;
   try {
-    const res = await fetchImpl(url, { redirect: "error", signal: AbortSignal.timeout(15_000) });
+    const res = await getWithRetry(fetchImpl, url, { redirect: "error" });
     if (res.status === 404) throw new ConfigError(`${wanted} has no .github/arrabon.json on its default branch, so it does not ask for deposits (or it is private).`);
     if (!res.ok) throw new RpcError(`GitHub answered ${res.status} for ${url}.`);
     body = await res.text();

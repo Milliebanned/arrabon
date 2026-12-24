@@ -4,6 +4,6 @@
  */
 export function taskPage(search: string, hash: string): string | undefined {
   const q = new URLSearchParams(search);
-  const page = q.has("bond") ? "check" : q.has("repo") ? "post" : /^#(project|agent|try|post|check)$/.exec(hash)?.[1];
+  const page = q.has("bond") ? "check" : q.has("repo") ? "post" : /^#(project|agent-project|agent|try|post|check)$/.exec(hash)?.[1];
   return page && `${page}/${search}`;
 }

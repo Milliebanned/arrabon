@@ -25,7 +25,7 @@
   <ul class="paths">
     <li><a href="#project"><b>Protect my project</b><span>You own or run a project. Add the Arrabon bot and set the deposit.</span></a></li>
     <li><a href="#contributor"><b>Send work to a project</b><span>A project that uses Arrabon asked you for a deposit. Nothing to install.</span></a></li>
-    <li><a href="#agent"><b>Use it with my AI agent</b><span>Let your agent pay the deposit when a project asks for one.</span></a></li>
+    <li><a href="#agent"><b>Use it with my AI agent</b><span>Let your agent protect your project, or pay the deposit when a project asks for one.</span></a></li>
   </ul>
 </div>
 
@@ -34,6 +34,7 @@
   <a href="#basics">How it works</a>
   <a href="#try">Try it first</a>
   <a href="#project">Protect your project</a>
+  <a href="#agent-project" class="sub">Let your agent do it</a>
   <a href="#allow" class="sub">Allow the check</a>
   <a href="#decide" class="sub">Accept or mark spam</a>
   <a href="#change" class="sub">Change the deposit</a>
@@ -88,7 +89,12 @@
   </ol>
   <p class="note">The Varial account you sign with decides on every deposit. To accept work or mark spam, open the deposit in <a href="../app/check/">Check a deposit</a> and sign there. To change the deposit later, fill in the same form again.</p>
 
-  <h3>With the command</h3>
+  <h3 id="agent-project">Let your AI agent do it</h3>
+  <p>Open your project in Claude Code, or any coding agent that can run commands on your computer. Then paste this:</p>
+  <pre><code>Protect this GitHub project from spam pull requests with Arrabon. First ask me three things: the deposit amount, the currency (XLM or USDC) and how many days I want to decide (1 to 30). You need Node.js 22.12 or newer and Git. Clone https://github.com/Milliebanned/arrabon into my home folder, not into this project, and keep it there. Run "npm ci" and "npm run build" in its client folder. Then, from this project's main folder, run "node HOME/arrabon/client/dist/cli.js init --repo OWNER/NAME --min-amount AMOUNT --token CURRENCY --timeout DAYSd" with my home folder, this project's GitHub name and my answers filled in. Show me the files it wrote in .github. When I say yes, push them to the main branch, then do the step "Allow the pull request check" in Arrabon's AGENTS.md. Tell me where my key file is, and never show what is inside it.</code></pre>
+  <p>It asks for your deposit, currency and days, and waits for your yes before it changes anything on GitHub. You don't need a wallet. Keep the key file it names, because only that key can accept work or mark spam.</p>
+
+  <h3 id="command">With the command</h3>
   <p>Choose this to settle many deposits at once with <code>arrabon settle</code>. Fill this in and the commands below change to match:</p>
   <div class="fill">
     <label>Your repository<input id="f-repo" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="owner/name"></label>
@@ -163,7 +169,8 @@ arrabon slash DEPOSIT-ID</code></pre><p><code>accept</code> returns it. <code>sl
 
 <section id="agent">
   <h2>Use an AI agent</h2>
-  <p>Your agent gets its own test account and a spending limit. It can then read a project's rules, pay a deposit and check on it.</p>
+  <p>An agent can do two jobs. If you own a project, it can <a href="#agent-project">set up Arrabon for you</a>. If you send work to projects, it can pay the deposit, as shown here.</p>
+  <p>To pay, your agent gets its own test account and a spending limit. It can then read a project's rules, pay a deposit and check on it.</p>
 
   <h3>The easy way: let your agent install it</h3>
   <p>Paste this into Claude Code, or any coding agent that can run commands on your computer:</p>
@@ -194,8 +201,8 @@ arrabon slash DEPOSIT-ID</code></pre><p><code>accept</code> returns it. <code>sl
   <p>These limits apply to the Arrabon tools you connected. An agent that can also run commands or edit files on your computer could go around them, so keep only a little money in its account.</p>
 
   <h3>If you run a project</h3>
-  <p>Your agent can help you settle deposits. It needs the <a href="#install"><code>arrabon</code> command</a> and a project that was set up with it. Ask it:</p>
-  <pre><code>Run "arrabon settle --repo <i data-v="repo">owner/name</i> --dry-run" and show me the list. Settle only after I say yes.</code></pre>
+  <p>Your agent can help you settle deposits. It needs a project that was set up <a href="#agent-project">by your agent</a> or <a href="#command">with the command</a>. Ask it:</p>
+  <pre><code>Use the Arrabon command we installed to run "settle" for this project with "--dry-run", and show me the list. Settle only after I say yes.</code></pre>
   <p class="note">Check your agent's work before it is sent. <a href="https://github.com/stellar/.github/blob/HEAD/CONTRIBUTING.md">Stellar's own rules</a> ask for a human to review AI contributions first. <a href="https://github.com/Milliebanned/arrabon/tree/main/client#use-it-from-an-ai-agent-mcp">All agent settings</a></p>
 </section>
 

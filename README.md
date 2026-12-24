@@ -31,7 +31,7 @@ So a maintainer has two poor choices today: read everything, or shut strangers o
 |---|---|---|
 | **Main user** | A maintainer of an open source project on Stellar who gets more outside pull requests than they can review | Adds the bot, sets the deposit to any amount in XLM or USDC, decides what is accepted |
 | **Contributor** | A person the project doesn't know yet | Pays the deposit in the browser and gets it back when the work is accepted, or when nobody answers in time |
-| **AI agent** | A coding agent working for a contributor or a maintainer | For a contributor, it reads the project's rules and pays by itself, inside a limit its owner sets. For a maintainer, it lists the decided deposits and settles them after a yes |
+| **AI agent** | A coding agent working for a contributor or a maintainer | For a contributor, it reads the project's rules and pays by itself, inside a limit its owner sets. For a maintainer, it sets up the bot and settles decided deposits, each after a yes |
 
 An agent's owner should still check its work before it is sent, as [Stellar's rules](https://github.com/stellar/.github/blob/HEAD/CONTRIBUTING.md) ask.
 Arrabon runs on GitHub, so projects outside Stellar can use it too.
@@ -110,6 +110,8 @@ Arrabon runs on GitHub, so projects outside Stellar can use it too.
 docker run --rm --init -p 4173:4173 -e HOST=0.0.0.0 node:24 sh -c "git clone https://github.com/Milliebanned/arrabon && cd arrabon && node scripts/demo.mjs"
 ```
 
+The first start downloads everything, so give it a few minutes. Then open `http://localhost:4173`.
+
 **Environment variables:** none are needed. `PORT` and `HOST` change the address the demo uses. The AI agent server has [its own settings](client/README.md#use-it-from-an-ai-agent-mcp), and `arrabon agent` fills them in for you.
 
 **Nothing is mocked.** The page, the command, the agent server and the bot all use the live contract on Stellar testnet. Stand-ins exist only inside the automated tests.
@@ -117,6 +119,12 @@ docker run --rm --init -p 4173:4173 -e HOST=0.0.0.0 node:24 sh -c "git clone htt
 ### Use it in your project
 
 **In your browser:** [Protect your project](https://arrabon.milliebanned.xyz/app/project/) saves your rules on Stellar with the Varial wallet, then opens GitHub with the three files filled in.
+
+**With your AI agent:** open your project in Claude Code, or any coding agent that can run commands, and paste this. It asks for your deposit, sets everything up and waits for your yes before it changes anything on GitHub.
+
+```text
+Protect this GitHub project from spam pull requests with Arrabon. First ask me three things: the deposit amount, the currency (XLM or USDC) and how many days I want to decide (1 to 30). You need Node.js 22.12 or newer and Git. Clone https://github.com/Milliebanned/arrabon into my home folder, not into this project, and keep it there. Run "npm ci" and "npm run build" in its client folder. Then, from this project's main folder, run "node HOME/arrabon/client/dist/cli.js init --repo OWNER/NAME --min-amount AMOUNT --token CURRENCY --timeout DAYSd" with my home folder, this project's GitHub name and my answers filled in. Show me the files it wrote in .github. When I say yes, push them to the main branch, then do the step "Allow the pull request check" in Arrabon's AGENTS.md. Tell me where my key file is, and never show what is inside it.
+```
 
 **From the command line:** [install the `arrabon` command](https://arrabon.milliebanned.xyz/docs/#install), then:
 
@@ -134,7 +142,12 @@ The docs have [every step](https://arrabon.milliebanned.xyz/docs/#project).
 
 ## For AI agents
 
-An AI agent can use Arrabon by itself. It gets its own Stellar test account and a small [MCP](https://modelcontextprotocol.io) server with three tools:
+An agent can do two jobs:
+
+* **Protect a project.** Give it [this message](#use-it-in-your-project). It installs Arrabon, saves the rules on Stellar and adds the bot.
+* **Pay a deposit.** Connect it as shown here, and it can read a project's rules and pay by itself.
+
+To pay, the agent gets its own Stellar test account and a small [MCP](https://modelcontextprotocol.io) server with three tools:
 
 | Tool | What it does |
 |---|---|
@@ -152,7 +165,7 @@ Set up Arrabon for me. You need Node.js 22.12 or newer and Git. Clone https://gi
 
 **Its owner stays in control.** With `--max-amount 10`, the agent can lock at most 10 XLM at a time, 50 XLM in total and three deposits at once. It pays at most 1 XLM in network fees each time. The server enforces these limits, and no tool call can change them. An agent that can also run commands on your computer could go around the server, so keep only a little money in its account.
 
-**It can help a maintainer too.** Ask it: `Run "arrabon settle --repo owner/name --dry-run" and show me the list. Settle only after I say yes.`
+**It can settle deposits for a maintainer too.** Ask it: `Use the Arrabon command we installed to run "settle" for this project with "--dry-run", and show me the list. Settle only after I say yes.`
 
 [A real session](evidence/agent-run.md) shows an agent reading the rules, explaining the risk and paying for a pull request. [All settings](client/README.md#use-it-from-an-ai-agent-mcp) · [Step by step](https://arrabon.milliebanned.xyz/docs/#agent) · [Agent page in the app](https://arrabon.milliebanned.xyz/app/agent/)
 
@@ -257,7 +270,7 @@ If someone gains from a lost deposit, contributors have to trust them not to cal
 
 ## Tests and security
 
-* **374 automated tests:** 51 for the contract, 99 for the command and MCP server, 208 for the GitHub Action, 16 for the website. All run on every push, with type checks and a linter.
+* **375 automated tests:** 51 for the contract, 100 for the command and MCP server, 208 for the GitHub Action, 16 for the website. All run on every push, with type checks and a linter.
 * **The tests are tested.** [`break-the-contract.py`](scripts/break-the-contract.py) breaks the contract in 34 ways, one at a time. The tests catch all 34.
 * **Every transaction we cite is checked.** [`verify-evidence.mjs`](scripts/verify-evidence.mjs) compares each one with the live network: the call, the money moved and the contract's code.
 * **[Threat model](docs/THREAT_MODEL.md):** who could attack what, which test covers it, and what a contract cannot prevent. It hasn't had an outside audit.

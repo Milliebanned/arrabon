@@ -8,6 +8,7 @@ import { inspect } from "node:util";
 import { Keypair } from "@stellar/stellar-sdk";
 import { formatDuration, parseDuration } from "../src/amount.js";
 import * as browser from "../src/browser.js";
+import { getWithRetry } from "../src/github.js";
 import { ConfigError, OFFICIAL_CONTRACT_ID, decodeBond, fetchRepoConfigFile, loadOrCreateKeyFile, loadRepoPolicy, loadSigner, parseRepoConfigFile, repoConfigUrl, resolveConfig, signerFromSecret } from "../src/index.js";
 import { BOND_CONTRACT, CLASSIC_TOKEN, RpcServerDouble, githubDouble } from "./rpc-server-double.js";
 
@@ -138,4 +139,25 @@ test("package facts agree: node version matches the SDK, version is in sync", ()
 
 test("time limits are shown in the largest unit that fits exactly", () => {
   assert.deepEqual(["14d", "1d", "90m", "24h", "1h", "61s"].map((t) => formatDuration(parseDuration(t))), ["14 days", "1 day", "90 minutes", "1 day", "1 hour", "61 seconds"]);
+});
+
+test("reading from GitHub survives a dropped connection, and reports one that stays down", async () => {
+  let calls = 0;
+  const flaky = async () => {
+    if (++calls < 3) throw new TypeError("fetch failed");
+    return new Response("ok");
+  };
+  assert.equal(await (await getWithRetry(flaky, "https://example.com", {}, [1, 1])).text(), "ok");
+  assert.equal(calls, 3);
+  const down = async () => {
+    calls++;
+    throw new TypeError("fetch failed");
+  };
+  calls = 0;
+  await assert.rejects(getWithRetry(down, "https://example.com", {}, [1, 1]), /fetch failed/);
+  assert.equal(calls, 3);
+  calls = 0;
+  const missing = async () => (calls++, new Response("", { status: 404 }));
+  assert.equal((await getWithRetry(missing, "https://example.com", {}, [1, 1])).status, 404);
+  assert.equal(calls, 1);
 });

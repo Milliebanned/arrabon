@@ -42,7 +42,7 @@ The key lives in `~/.arrabon/testnet.key`, readable only by you. To use another,
 
 ## Run a repo
 
-`arrabon init --repo owner/name`, run in your project's folder, registers it and writes the GitHub files for you. To register only:
+`arrabon init --repo owner/name`, run in your project's folder, registers it and writes the GitHub files for you. An AI agent can do this for you: [the steps](../AGENTS.md#use-arrabon-as-an-agent). To register only:
 
 ```sh
 arrabon register --repo owner/name --min-amount 5 --timeout 14d

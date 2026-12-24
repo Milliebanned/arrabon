@@ -18,8 +18,49 @@ To check that it works without a browser, add `--check`: it loads every page, ch
 It installs, builds and serves the website. Open the address it prints (normally `http://localhost:4173`), press "Launch app", "Try it", then
 "Lock a test deposit". Set `PORT` to use another port, and `HOST=0.0.0.0` inside a container. Live version: https://arrabon.milliebanned.xyz/app/
 
-**To use Arrabon as an agent** (read a project's rules, pay a deposit, check it), see
-[client/README.md](client/README.md#use-it-from-an-ai-agent-mcp).
+## Use Arrabon as an agent
+
+**Pay a deposit** (read a project's rules, pay, check it): see [client/README.md](client/README.md#use-it-from-an-ai-agent-mcp).
+
+**Protect the owner's project.** Needs Node 22.12 or newer, Git, and an owner who is an admin of the GitHub repository. No wallet.
+
+1. Ask the owner for the deposit (any amount above 0), the currency (`XLM` or `USDC`, which can't be changed later) and the days to decide (1 to 30).
+2. Clone this repo outside the owner's project and keep it there, because the command runs from it:
+
+   ```sh
+   git clone https://github.com/Milliebanned/arrabon ~/arrabon
+   cd ~/arrabon/client && npm ci && npm run build
+   ```
+
+3. From the main folder of the owner's project, with their answers:
+
+   ```sh
+   node ~/arrabon/client/dist/cli.js init --repo owner/name --min-amount 5 --token XLM --timeout 14d
+   ```
+
+   It makes the owner's test key, saves the rules on Stellar and writes `.github/arrabon.json`, `.github/workflows/arrabon.yml` and
+   `.github/workflows/arrabon-pr.yml`. Tell the owner where the key file is. Never print or commit what is inside it.
+4. Show the owner the three files. After a yes, commit them and push to the default branch.
+5. **Allow the pull request check.** GitHub blocks it in public repositories until an admin allows it. After a yes, with GitHub's `gh` signed in as the owner:
+
+   ```sh
+   gh api -X POST repos/owner/name/actions/policies --input - <<'JSON'
+   {
+     "name": "Arrabon pull request check",
+     "enforcement": "active",
+     "conditions": { "workflow_path": { "include": [".github/workflows/arrabon-pr.yml"], "exclude": [] } },
+     "rules": [{ "type": "restrict_action_events", "parameters": { "allowed_events": ["pull_request_target"] } }]
+   }
+   JSON
+   ```
+
+   Without `gh`, the owner can [do it on GitHub](https://arrabon.milliebanned.xyz/docs/#allow).
+6. **Settle later.** The owner merges, or adds the label `accepted` or `spam`. Show the list first, and settle only after a yes, because spam can't be undone:
+
+   ```sh
+   node ~/arrabon/client/dist/cli.js settle --repo owner/name --dry-run
+   node ~/arrabon/client/dist/cli.js settle --repo owner/name --yes
+   ```
 
 ## What this repo is
 
@@ -64,7 +105,7 @@ stellar contract build
 shasum -a 256 target/wasm32v1-none/release/submission_bond.wasm
 ```
 
-**Client: command line, MCP server and library, 99 tests**
+**Client: command line, MCP server and library, 100 tests**
 
 ```sh
 (cd client && npm ci && npm run typecheck && npm test && npm run build)

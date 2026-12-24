@@ -1,6 +1,6 @@
 import type { BondClient } from "../client.js";
 import { ConfigError, RpcError, toBondError } from "../errors.js";
-import type { FetchLike } from "../github.js";
+import { getWithRetry, type FetchLike } from "../github.js";
 
 const BOT = "github-actions[bot]";
 /** The hidden header of the bot's own comment (action/src/core/state.ts). Anchored: text further down is never read. */
@@ -51,9 +51,8 @@ export async function planSettlements(
     const url = `https://api.github.com/repos/${repo}/${path}`;
     let res: Response;
     try {
-      res = await (opts.fetch ?? fetch)(url, {
+      res = await getWithRetry(opts.fetch ?? fetch, url, {
         redirect: "error",
-        signal: AbortSignal.timeout(15_000),
         headers: { accept: "application/vnd.github+json", ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}) },
       });
     } catch (e) {
