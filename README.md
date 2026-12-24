@@ -181,7 +181,7 @@ If someone gains from a lost deposit, contributors have to trust them not to cal
 
 ## Tests and security
 
-* **367 automated tests:** 51 for the contract, 95 for the command and MCP server, 208 for the GitHub Action, 13 for the website. All run on every push, with type checks and a linter.
+* **371 automated tests:** 51 for the contract, 99 for the command and MCP server, 208 for the GitHub Action, 13 for the website. All run on every push, with type checks and a linter.
 * **The tests are tested.** [`break-the-contract.py`](scripts/break-the-contract.py) breaks the contract in 34 ways, one at a time. The tests catch all 34.
 * **Every transaction we cite is checked.** [`verify-evidence.mjs`](scripts/verify-evidence.mjs) compares each one with the live network: the call, the money moved and the contract's code.
 * **[Threat model](docs/THREAT_MODEL.md):** who could attack what, which test covers it, and what a contract cannot prevent. It hasn't had an outside audit.

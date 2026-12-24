@@ -49,6 +49,9 @@ export class RpcServerDouble {
 
   /** Accept connections but never answer. */
   silent = false;
+  /** Every request that arrived, and what to do with each one (1 is the first): answer, never answer, or break. */
+  requests = 0;
+  lose: (n: number, method: string) => Fault | "never" = () => "ok";
 
   readonly sent: Transaction[] = [];
   readonly landed = new Set<string>();
@@ -60,6 +63,9 @@ export class RpcServerDouble {
     req.on("data", (d) => (body += d)).on("end", () => {
       if (this.silent) return;
       const { id, method, params } = JSON.parse(body) as { id: number; method: string; params: Record<string, any> };
+      const lost = this.lose(++this.requests, method);
+      if (lost === "never") return;
+      if (lost !== "ok") return lost === "drop" ? req.socket.destroy() : res.writeHead(500).end("busy");
       const reply = (result: unknown) => res.setHeader("content-type", "application/json").end(JSON.stringify({ jsonrpc: "2.0", id, result }));
       const fault = (f: Fault) => (f === "drop" ? req.socket.destroy() : res.writeHead(500).end("busy"));
       if (method === "getLedgerEntries") return reply(this.#account(params));

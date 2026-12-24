@@ -16,15 +16,20 @@ export interface TransportTiming {
   resendIntervalMs: number;
   /** How long to wait for one answer from the server. */
   requestTimeoutMs: number;
+  /** Ask a question again when it has gone this long without an answer. */
+  askAgainMs: number;
   /** After the time limit, how long to wait for the server to confirm that it passed. */
   graceMs: number;
 }
 
-const DEFAULT_TIMING: TransportTiming = { txTimeoutSecs: 120, pollIntervalMs: 1500, resendIntervalMs: 10_000, requestTimeoutMs: 20_000, graceMs: 30_000 };
+const DEFAULT_TIMING: TransportTiming = { txTimeoutSecs: 120, pollIntervalMs: 1500, resendIntervalMs: 10_000, requestTimeoutMs: 20_000, askAgainMs: 4_000, graceMs: 30_000 };
 const HALF_XLM = 5_000_000n;
+const MAX_ASKS = 3;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** The server answered: there is no such account. */
+const isNotFound = (e: unknown) => /not found/i.test(text(e));
 
 /** Turn a failed simulation into a typed error, attributing the code to the contract that raised it. */
 export function simulationError(sim: { error: string; events?: xdr.DiagnosticEvent[] }, bondContract: string, called = bondContract): BondError {
@@ -71,6 +76,35 @@ export class StellarTransport implements Transport {
     }
   }
 
+  /**
+   * Ask the server something that changes nothing. One lost request is common and says little about the server, so ask
+   * up to three times and take the first answer. Earlier requests keep running: a slow answer is still an answer.
+   */
+  #ask<T>(question: () => Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const first = new Promise<T>((resolve, reject) => {
+      let asked = 0;
+      let failed = 0;
+      const next = () => {
+        clearTimeout(timer);
+        if (asked === MAX_ASKS) return;
+        asked++;
+        timer = setTimeout(next, this.#timing.askAgainMs);
+        question().then(resolve, (e: unknown) => {
+          failed++;
+          if (isNotFound(e) || failed === MAX_ASKS) return reject(e);
+          if (failed === asked) {
+            // Nothing else is on its way, so do not wait the full time.
+            clearTimeout(timer);
+            timer = setTimeout(next, Math.min(500, this.#timing.askAgainMs));
+          }
+        });
+      };
+      next();
+    });
+    return this.#answer(first).finally(() => clearTimeout(timer));
+  }
+
   get contractId(): string {
     return this.#cfg.contractId;
   }
@@ -81,9 +115,9 @@ export class StellarTransport implements Transport {
   async #simulate(tx: Transaction, called: string): Promise<rpc.Api.SimulateTransactionSuccessResponse> {
     let sim: rpc.Api.SimulateTransactionResponse;
     try {
-      sim = await this.#answer(this.#server.simulateTransaction(tx));
+      sim = await this.#ask(() => this.#server.simulateTransaction(tx));
     } catch (e) {
-      throw new RpcError(`RPC request failed: ${text(e)}`, { cause: e });
+      throw new RpcError(`Could not get an answer from Stellar: ${text(e)}. Please try again.`, { cause: e });
     }
     if (rpc.Api.isSimulationError(sim)) throw simulationError(sim, this.#cfg.contractId, called);
     if (rpc.Api.isSimulationRestore(sim)) throw new RpcError("The contract data has expired from storage and must be restored before this call can work.");
@@ -106,10 +140,10 @@ export class StellarTransport implements Transport {
 
   async nativeAccount(address: string): Promise<NativeAccount | null> {
     try {
-      const a = await this.#answer(this.#server.getAccountEntry(address));
+      const a = await this.#ask(() => this.#server.getAccountEntry(address));
       return { balance: a.balance, reserve: BigInt(2 + a.numSubEntries) * HALF_XLM };
     } catch (e) {
-      if (/not found/i.test(text(e))) return null;
+      if (isNotFound(e)) return null;
       throw new RpcError(`Cannot read account ${address}: ${text(e)}`, { cause: e });
     }
   }
@@ -118,9 +152,9 @@ export class StellarTransport implements Transport {
     const contract = opts.contract ?? this.#cfg.contractId;
     let account: Account;
     try {
-      account = await this.#answer(this.#server.getAccount(signer.publicKey));
+      account = await this.#ask(() => this.#server.getAccount(signer.publicKey));
     } catch (e) {
-      if (/not found/i.test(text(e))) throw new FundsError("AccountNotFound", `Account ${signer.publicKey} does not exist on testnet yet. Fund it with Friendbot ("arrabon setup" does this).`);
+      if (isNotFound(e)) throw new FundsError("AccountNotFound", `Account ${signer.publicKey} does not exist on testnet yet. Fund it with Friendbot ("arrabon setup" does this).`);
       throw new RpcError(`Cannot load account ${signer.publicKey}: ${text(e)}`, { cause: e });
     }
     const draft = this.#build(account, contract, method, args);
